@@ -5986,3 +5986,108 @@ iframe {
 :root[data-potato="1"] .ev.ev-holiday {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25) !important;
 }
+
+/* ==================== HETI ROTÁLÓ HÉTVÉGI MINIJÁTÉK ==================== */
+.weekend-rot {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: rgba(15, 23, 42, 0.42);
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+.weekend-rot-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--mut);
+}
+.weekend-rot-head span {
+  color: var(--fg);
+}
+.weekend-rot-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.weekend-rot-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  color: var(--mut);
+}
+.weekend-rot-pill b {
+  font-weight: 600;
+}
+.weekend-rot-pill.is-now {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--brand) 22%, transparent), color-mix(in srgb, var(--break) 18%, transparent));
+  border-color: color-mix(in srgb, var(--brand) 55%, var(--line));
+  color: var(--fg);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--brand) 20%, transparent);
+}
+.weekend-rot-pill.is-now em {
+  font-style: normal;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--brand) 25%, transparent);
+  color: var(--brand);
+}
+.weekend-rot-pill.is-next {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--break) 50%, var(--line));
+  color: color-mix(in srgb, var(--fg) 82%, var(--mut));
+}
+
+.weekend-duck-btn {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 4;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(92, 240, 255, 0.45);
+  background: rgba(7, 16, 31, 0.82);
+  color: #e2e8f0;
+  font: 700 0.78rem var(--f);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+.weekend-duck-btn:active {
+  transform: scale(0.95);
+  background: rgba(57, 255, 122, 0.28);
+  border-color: #39ff7a;
+}
+
+[data-theme="light"] .weekend-rot {
+  background: rgba(255, 255, 255, 0.68);
+}
+[data-theme="light"] .weekend-rot-pill {
+  background: rgba(20, 18, 46, 0.04);
+}
+[data-theme="light"] .weekend-rot-pill.is-now em {
+  color: #065f46;
+}
+[data-theme="light"] .weekend-duck-btn {
+  background: rgba(255, 255, 255, 0.9);
+  color: #14122e;
+  border-color: rgba(20, 18, 46, 0.25);
+}
+
+:root[data-potato="1"] .weekend-rot-pill.is-now {
+  box-shadow: none !important;
+}

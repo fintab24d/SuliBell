@@ -292,4 +292,25 @@ if (!resolveEventStyle('Farsang', 'other').isHoliday) {
   throw new Error('resolveEventStyle Farsang felismerés hibás')
 }
 
+const { weekIndexFor, weekendGameForDay, nextWeekendGameForDay, WEEKEND_GAMES } = await import('../src/lib/weekendGames.ts')
+if (weekIndexFor('2026-11-28') !== weekIndexFor('2026-11-29')) {
+  throw new Error('weekIndexFor: azonos hétvége szombatja és vasárnapja eltérő hétre esett')
+}
+if (weekendGameForDay('2026-11-28') !== weekendGameForDay('2026-11-29')) {
+  throw new Error('weekendGameForDay: szombat és vasárnap eltérő játékot kapott')
+}
+const rotIds = [
+  weekendGameForDay('2026-11-23'),
+  weekendGameForDay('2026-11-30'),
+  weekendGameForDay('2026-12-07'),
+  weekendGameForDay('2026-12-14'),
+  weekendGameForDay('2026-12-21'),
+]
+if (new Set(rotIds).size !== WEEKEND_GAMES.length || weekendGameForDay('2026-12-28') !== rotIds[0]) {
+  throw new Error(`Heti rotáció hibás sorozat: ${JSON.stringify(rotIds)}`)
+}
+if (nextWeekendGameForDay('2026-11-28').id !== weekendGameForDay('2026-12-05')) {
+  throw new Error('nextWeekendGameForDay nem egyezik a következő hétvége játékával')
+}
+
 console.log(`TZ=${process.env.TZ ?? '(rendszer)'}: ${n} teszt OK`)

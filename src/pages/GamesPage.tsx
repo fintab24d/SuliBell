@@ -67,9 +67,9 @@ const GamesPage = memo(function GamesPage({
           <div className="dash-col">
             {poll && <PollCard poll={poll} counts={pollCounts} tv={false} />}
             <section className="panel page-hint-card">
-              <div className="tag" style={{ marginBottom: 6 }}>🐍 Játékok, Toplista &amp; Bajnokság</div>
+              <div className="tag" style={{ marginBottom: 6 }}>🎮 Játékok, Rotáló Hétvége &amp; Bajnokság</div>
               <p className="meta" style={{ margin: 0 }}>
-                A Neon Snake már minden nap elérhető a Mini-Arénában külön napi toplistával! Hétvégén, ünnepnapokon és szünetekben az ünnepi minijáték is itt jelenik meg, a heti és havi legtöbb napi győzelmet szerző bajnokok pedig exkluzív jutalmakat kapnak.
+                A Neon Snake már minden nap elérhető a Mini-Arénában külön napi toplistával! Hétvégén 5 különleges minijáték rotálódik hetente (SuliDínó, Flappy Bell, Falbontó, Felhő-ugró, Űrvédő), a szünetekben ünnepi fogó-játék vár, a bajnokok pedig exkluzív jutalmakat kapnak.
               </p>
             </section>
           </div>

@@ -3,14 +3,16 @@ import { botTarget, H, newCatch, stepCatch, W, type C } from './lib/catch'
 import SnakeGame from './SnakeGame'
 import { useArenaLeaderboard } from './Arena'
 import { getChampionBadge, useChampions } from './lib/useChampions'
+import WeekendArcade from './WeekendArcade'
+import { WEEKEND_GAMES, nextWeekendGameForDay, weekendGameForDay } from './lib/weekendGames'
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
 
 
-export type Game = 'snake' | 'halloween' | 'christmas' | 'easter' | 'none'
+export type Game = 'weekend' | 'halloween' | 'christmas' | 'easter' | 'none'
 /** A szünet megnevezéséből dönti el, melyik játék jár hozzá (nyáron nincs játék). */
 export function gameFor(reason?: string): Game {
   const r = reason ?? ''
-  return /nyár/i.test(r) ? 'none' : /ősz|halloween|mindenszent/i.test(r) ? 'halloween' : /tél|karácsony/i.test(r) ? 'christmas' : /tavasz|húsvét/i.test(r) ? 'easter' : 'snake'
+  return /nyár/i.test(r) ? 'none' : /ősz|halloween|mindenszent/i.test(r) ? 'halloween' : /tél|karácsony/i.test(r) ? 'christmas' : /tavasz|húsvét/i.test(r) ? 'easter' : 'weekend'
 }
 const TH = {
   halloween: { title: 'Halloween: édességfogó', catcher: '🧙', good: ['🍬', '🍭', '🍫'], gold: '🎃', bad: '🕷️', bg: ['#150a26', '#3a1450'], glow: '#ff7a2e', hint: 'Kapd el az édességet, kerüld a pókokat' },
@@ -140,7 +142,7 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
 
 const QUIPS = ['Pihenj egy nagyot!', 'Ma nincs csengő, csak nyugi.', 'Tölts fel, jön az új hét!', 'Az ágy ma erősebb, mint a csengő.', 'Játsz egyet, a házi úgyis ráér.', 'Szünet van, a csengő is alszik.']
 
-/** Pihenő mód: ha nincs tanítás (hétvége, ünnep, szünet), vicces üzenet, a következő szünetig hátralévő idő és egy Snake-játék toplistával. */
+/** Pihenő mód: ha nincs tanítás (hétvége, ünnep, szünet), vicces üzenet, visszaszámláló és hetente rotálódó hétvégi minijáték (/display nézeten változatlanul Snake toplistával). */
 export default function RestMode({
   tv,
   reason,
@@ -158,9 +160,11 @@ export default function RestMode({
 }) {
   const game = gameFor(reason)
   const h = [...day].reduce((a, c) => a + c.charCodeAt(0), 0)
-  const { board, submitScore } = useArenaLeaderboard(schoolId, day)
-  const { champions, myTier, refresh: refreshChampions } = useChampions(schoolId, day)
-  const snakeBoard = board.filter(b => b.mode === 'snake').slice(0, 5)
+  const { board, submitScore } = useArenaLeaderboard(tv ? schoolId : undefined, day)
+  const { champions, myTier, refresh: refreshChampions } = useChampions(tv ? schoolId : undefined, day)
+  const snakeBoard = tv ? board.filter(b => b.mode === 'snake').slice(0, 5) : []
+  const wkId = weekendGameForDay(day)
+  const nextWk = nextWeekendGameForDay(day)
 
   return (
     <section className="panel full rest">
@@ -175,7 +179,7 @@ export default function RestMode({
               <em>{ev.note}</em>
             </div>
           )}
-          {game === 'snake' && snakeBoard.length > 0 && (
+          {game === 'weekend' && tv && snakeBoard.length > 0 && (
             <div className="snake-lb">
               <div className="snake-lb-title">🏆 Mai Snake Toplista</div>
               <ol className="arena-lb">
@@ -199,10 +203,35 @@ export default function RestMode({
               </ol>
             </div>
           )}
+          {game === 'weekend' && !tv && (
+            <div className="weekend-rot">
+              <div className="weekend-rot-head">
+                <span>🗓️ Heti rotáló hétvégi játék</span>
+                <small>Jövő héten: {nextWk.icon} {nextWk.shortTitle}</small>
+              </div>
+              <div className="weekend-rot-pills">
+                {WEEKEND_GAMES.map(g => {
+                  const isNow = g.id === wkId
+                  const isNext = g.id === nextWk.id
+                  return (
+                    <span
+                      key={g.id}
+                      className={`weekend-rot-pill${isNow ? ' is-now' : ''}${isNext ? ' is-next' : ''}`}
+                      title={g.title}
+                    >
+                      <span aria-hidden="true">{g.icon}</span>
+                      <b>{g.shortTitle}</b>
+                      {isNow && <em>Most</em>}
+                    </span>
+                  )
+                })}
+              </div>
+            </div>
+          )}
         </div>
-        {game === 'snake' && (
+        {game === 'weekend' && tv && (
           <SnakeGame
-            tv={tv}
+            tv
             schoolId={schoolId}
             championTier={myTier}
             sound={sound}
@@ -211,6 +240,9 @@ export default function RestMode({
               window.setTimeout(() => void refreshChampions(), 350)
             }}
           />
+        )}
+        {game === 'weekend' && !tv && (
+          <WeekendArcade gameId={wkId} tv={false} schoolId={schoolId} sound={sound} />
         )}
         {(game === 'halloween' || game === 'christmas' || game === 'easter') && <Catch tv={tv} theme={game} schoolId={schoolId} />}
       </div>
