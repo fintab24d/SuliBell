@@ -313,4 +313,10 @@ if (nextWeekendGameForDay('2026-11-28').id !== weekendGameForDay('2026-12-05')) 
   throw new Error('nextWeekendGameForDay nem egyezik a következő hétvége játékával')
 }
 
+const { parseLrc } = await import('../src/lib/lyrics.ts')
+const parsedLrc = parseLrc('[00:10.50] Hello world\n[00:12.00]Egy<00:12.30>kettő<00:12.60>három')
+if (parsedLrc.length !== 2 || parsedLrc[0].text !== 'Hello world' || parsedLrc[1].text !== 'Egy kettő három') {
+  throw new Error(`parseLrc szóköz megőrzés hibás: ${JSON.stringify(parsedLrc)}`)
+}
+
 console.log(`TZ=${process.env.TZ ?? '(rendszer)'}: ${n} teszt OK`)

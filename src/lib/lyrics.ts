@@ -18,12 +18,12 @@ export function splitSongTitle(raw: string): { artist: string; track: string } {
 }
 
 /** LRC formátum ("[01:23.45] szöveg") feldolgozása időrendbe rendezett sorokká. */
-function parseLrc(lrc: string): LyricLine[] {
+export function parseLrc(lrc: string): LyricLine[] {
   const out: LyricLine[] = []
   for (const row of lrc.split(/\r?\n/)) {
     const stamps = [...row.matchAll(/\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g)]
     if (!stamps.length) continue
-    const text = row.replace(/\[[^\]]*\]/g, '').trim()
+    const text = row.replace(/\[[^\]]*\]|<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
     for (const s of stamps) {
       const frac = s[3] ? Number(`0.${s[3]}`) : 0
       out.push({ t: Number(s[1]) * 60 + Number(s[2]) + frac, text })

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { currentLyricIndex, useLyrics } from './lib/lyrics'
 import { serverNowMs } from './lib/serverTime'
 import { isBellRinging, subscribeBellRinging } from './lib/sound'
@@ -351,11 +351,17 @@ export const MusicVisualizer = memo(function MusicVisualizer({
               className="now"
               style={{ '--ldur': `${lyricDurSec.toFixed(2)}s` } as CSSProperties}
             >
-              {(lyricNow || '♪').split(/\s+/).map((word, wi) => (
-                <span key={wi} className="lword" style={{ '--wi': wi } as CSSProperties}>
-                  {word}{' '}
-                </span>
-              ))}
+              {(lyricNow || '♪')
+                .split(/\s+/)
+                .filter(Boolean)
+                .map((word, wi) => (
+                  <Fragment key={wi}>
+                    {wi > 0 ? ' ' : ''}
+                    <span className="lword" style={{ '--wi': wi } as CSSProperties}>
+                      {word}
+                    </span>
+                  </Fragment>
+                ))}
             </p>
             {lyricNext && <p key={`x-${lyricIdx}`} className="next">{lyricNext}</p>}
             <span
