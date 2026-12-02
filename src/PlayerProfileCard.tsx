@@ -19,7 +19,7 @@ const knownNamesCache = new Map<string, { names: string[]; at: number }>()
 const KNOWN_NAMES_TTL_MS = 30_000
 
 export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, compact = false, modal = false, onSaved }: PlayerProfileCardProps) {
-  const { cleanName, valid, hasPin, hasSession, roles, hasStaffAccess, isAdminUnlocked, saving, saveError, clearSaveError, saveName, loginWithPin, requestPinReset, logout } = usePlayerProfile(schoolId)
+  const { cleanName, valid, hasPin, hasSession, roles, hasStaffAccess, isAdmin, isAllUnlocked, saving, saveError, clearSaveError, saveName, loginWithPin, requestPinReset, logout } = usePlayerProfile(schoolId)
   const [vipStatus, setVipStatus] = useState<VipStatus>(() => loadVipStatus())
   useEffect(() => {
     const syncVip = () => setVipStatus(loadVipStatus())
@@ -201,8 +201,8 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
                     {vipStatus.tier === 'top' ? '⭐ Top VIP' : '💎 VIP'}
                   </span>
                 )}
-                {isAdminUnlocked && (
-                  <span className="profile-god-pill" title="Minden prémium, VIP, bajnok és adventi extra feloldva">
+                {isAllUnlocked && (
+                  <span className="profile-god-pill" title="Tesztelő rang: minden prémium, VIP, bajnok és adventi extra feloldva">
                     🔓 Minden feloldva
                   </span>
                 )}
@@ -227,7 +227,7 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
                   openQuickAdminModal()
                 }}
               >
-                {isAdminUnlocked ? '🛡️ Admin menü' : '⚔️ Moderátor menü'}
+                {isAdmin ? '🛡️ Admin menü' : '⚔️ Moderátor menü'}
               </button>
             )}
             {!hasSession && (

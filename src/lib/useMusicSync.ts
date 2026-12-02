@@ -10,7 +10,7 @@ import {
   type SyncTrack,
   type SyncWish,
 } from './musicSync'
-import { getDailyRadioPlaylist, type RadioTrack } from './radio'
+import { getDailyRadioPlaylist, type DjNowOverride, type RadioTrack } from './radio'
 
 export interface MusicSyncResult {
   current?: MusicSlot
@@ -19,6 +19,7 @@ export interface MusicSyncResult {
   nowPlayingWishId?: string
   slotStartMs?: number
   slotEndMs?: number
+  isDjLive?: boolean
 }
 
 const EMPTY_WISH_SET = new Set<string>()
@@ -67,9 +68,10 @@ export function useMusicSync(params: {
   ghosts: SongWish[]
   christmas: boolean
   customRadio?: RadioTrack[]
+  djNow?: DjNowOverride | null
   enabled: boolean
 }): MusicSyncResult {
-  const { day, tz, secs, windows, wishes, ghosts, christmas, customRadio, enabled } = params
+  const { day, tz, secs, windows, wishes, ghosts, christmas, customRadio, djNow, enabled } = params
 
   const radio = useMemo<SyncTrack[]>(() => {
     if (!day) return []
@@ -142,12 +144,46 @@ export function useMusicSync(params: {
       radio,
       nowSec: secs,
     })
-    const current = enabled ? (timelineSlot ?? fallbackRadioAt(radio, secs)) : undefined
+
+    let djOverrideSlot: MusicSlot | undefined
+    let djStartMs: number | undefined
+    let djEndMs: number | undefined
+    if (enabled && djNow && djNow.day === day) {
+      const dz = zoned(new Date(djNow.startedAtMs), tz)
+      if (dz.date === day) {
+        const dur = Math.max(30, Math.min(900, Math.round(djNow.dur || 240)))
+        const startSec = dz.secs
+        const endSec = startSec + dur
+        if (secs >= startSec - 3 && secs < endSec) {
+          djOverrideSlot = {
+            kind: 'wish',
+            track: {
+              id: djNow.id,
+              title: djNow.title,
+              ytId: djNow.ytId,
+              by: djNow.by ? `🎧 ${djNow.by}` : '🎧 SuliDJ',
+              dur,
+              vip: false,
+            },
+            start: startSec,
+            end: endSec,
+            offset: Math.max(0, secs - startSec),
+            windowKey: 'dj-live',
+            wishId: djNow.id,
+          }
+          djStartMs = djNow.startedAtMs
+          djEndMs = djNow.startedAtMs + dur * 1000
+        }
+      }
+    }
+
+    const isDjLive = Boolean(djOverrideSlot)
+    const current = enabled ? (djOverrideSlot ?? timelineSlot ?? fallbackRadioAt(radio, secs)) : undefined
     const rawUpcoming = enabled
       ? (timelineSlot ? timelineUpcoming : fallbackUpcomingRadio(radio, secs, 3))
       : EMPTY_UPCOMING
-    const slotStartMs = current ? instantOf(day, current.start, tz) : undefined
-    const slotEndMs = current ? instantOf(day, current.end, tz) : undefined
+    const slotStartMs = djStartMs ?? (current ? instantOf(day, current.start, tz) : undefined)
+    const slotEndMs = djEndMs ?? (current ? instantOf(day, current.end, tz) : undefined)
     const nowPlayingWishId = current?.kind === 'wish' ? current.wishId : undefined
 
     const prev = prevRef.current
@@ -170,7 +206,8 @@ export function useMusicSync(params: {
       prev.startedWishIds === startedWishIds &&
       prev.nowPlayingWishId === nowPlayingWishId &&
       prev.slotStartMs === slotStartMs &&
-      prev.slotEndMs === slotEndMs
+      prev.slotEndMs === slotEndMs &&
+      Boolean(prev.isDjLive) === isDjLive
     ) {
       return prev
     }
@@ -182,8 +219,9 @@ export function useMusicSync(params: {
       nowPlayingWishId,
       slotStartMs,
       slotEndMs,
+      isDjLive,
     }
     prevRef.current = next
     return next
-  }, [day, tz, secs, windows, syncWishes, radio, enabled])
+  }, [day, tz, secs, windows, syncWishes, radio, djNow, enabled])
 }

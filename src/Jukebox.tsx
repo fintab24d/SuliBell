@@ -6,7 +6,9 @@ import { voterId } from './lib/voter'
 import { DISCORD_INVITE_URL, fetchDiscordSync, postToDiscord } from './lib/discord'
 import { weekdayOf } from './lib/engine'
 import { fetchYouTubeTitle, validateMediaSubmission } from './lib/moderation'
-import { ACCOUNT_SYNC_EVENT, isEffectiveAdminUnlocked } from './lib/accountSync'
+import { ACCOUNT_SYNC_EVENT, isEffectiveAllUnlocked, isEffectiveDj } from './lib/accountSync'
+import { callDjMusicAction, type DjNowOverride } from './lib/radio'
+import { useAdminBroadcaster } from './lib/useSchool'
 import { RoleBadges, usePlayerDirectory } from './lib/usePlayerDirectory'
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
 import { loadVipStatus } from './lib/vip'
@@ -242,7 +244,8 @@ export function useJukebox(schoolId: string | undefined, day: string, sound?: bo
   const [ghosts, setGhosts] = useState<SongWish[]>([])
   const [submitted, setSubmitted] = useState<string[]>(() => loadSubmittedList(day))
   const [isVip, setIsVip] = useState<boolean>(() => loadVipStatus().active)
-  const [isAdmin, setIsAdmin] = useState<boolean>(() => isEffectiveAdminUnlocked(schoolId))
+  const [allUnlocked, setAllUnlocked] = useState<boolean>(() => isEffectiveAllUnlocked())
+  const [isDj, setIsDj] = useState<boolean>(() => isEffectiveDj())
   const [discordChannels, setDiscordChannels] = useState<{ music: string }>({
     music: '#🎵-zenekérés-ötletek',
   })
@@ -258,7 +261,8 @@ export function useJukebox(schoolId: string | undefined, day: string, sound?: bo
   useEffect(() => {
     const syncVip = () => {
       setIsVip(loadVipStatus().active)
-      setIsAdmin(isEffectiveAdminUnlocked(schoolId))
+      setAllUnlocked(isEffectiveAllUnlocked())
+      setIsDj(isEffectiveDj())
     }
     syncVip()
     const onVipStorage = (e: StorageEvent) => {
@@ -290,7 +294,7 @@ export function useJukebox(schoolId: string | undefined, day: string, sound?: bo
     return () => window.removeEventListener('storage', onStorage)
   }, [day])
 
-  const maxSongsPerBreak = isAdmin ? 99 : isVip ? 2 : 1
+  const maxSongsPerBreak = (allUnlocked || isDj) ? 99 : isVip ? 2 : 1
 
   const submittedCountInBreak = useCallback((byName?: string) => {
     if (!breakKey) return 0
@@ -950,6 +954,7 @@ export default memo(function Jukebox({
   christmas,
   playedIds,
   nowPlayingId,
+  djNow,
 }: {
   schoolId?: string
   day: string
@@ -959,23 +964,32 @@ export default memo(function Jukebox({
   christmas?: boolean
   playedIds?: Set<string>
   nowPlayingId?: string
+  djNow?: DjNowOverride | null
 }) {
   const { songs, pendingSongs, channels, isVip, maxSongsPerBreak, submittedCountInBreak, hasSubmittedInBreak, addSong } = useJukebox(schoolId, day, sound, breakKey)
   const queue = songs.filter(s => !playedIds?.has(s.id) || s.id === nowPlayingId)
   const weekend = isJukeboxWeekend(day)
   const profile = usePlayerProfile(schoolId)
+  const isDj = !tv && profile.isDj
+  const { notifyAllClients } = useAdminBroadcaster()
   const { getRolesByName } = usePlayerDirectory(schoolId)
   const by = profile.valid ? profile.cleanName : ''
   const [ytUrl, setYtUrl] = useState('')
   const [pickedYtId, setPickedYtId] = useState<string | undefined>(undefined)
   const [autoTitle, setAutoTitle] = useState('')
+  const [djTitleOverride, setDjTitleOverride] = useState('')
   const [fetchingTitle, setFetchingTitle] = useState(false)
   const [titleError, setTitleError] = useState('')
   const [err, setErr] = useState('')
+  const [djMsg, setDjMsg] = useState('')
+  const [djBusy, setDjBusy] = useState(false)
+  const [editId, setEditId] = useState<string | null>(null)
+  const [editTitle, setEditTitle] = useState('')
+  const [editUrl, setEditUrl] = useState('')
   const [justSubmitted, setJustSubmitted] = useState(false)
   const [showForm, setShowForm] = useState(false)
   const [submitting, setSubmitting] = useState(false)
-  const alreadySubmittedBreak = hasSubmittedInBreak(by)
+  const alreadySubmittedBreak = !isDj && hasSubmittedInBreak(by)
   const leftInBreak = Math.max(0, maxSongsPerBreak - submittedCountInBreak(by))
   const detectedYtId = pickedYtId || (ytUrl.trim() ? parseYouTubeId(ytUrl.trim()) : null) || undefined
 
@@ -1085,6 +1099,160 @@ export default memo(function Jukebox({
     }
   }
 
+  // ===== 🎧 SuliDJ műveletek =====
+  useEffect(() => {
+    if (isDj) setDjTitleOverride(autoTitle ? cleanSongTitle(autoTitle) : '')
+  }, [autoTitle, isDj])
+
+  const djRefresh = () => {
+    notifyAllClients()
+    window.dispatchEvent(new Event('sulibell:refresh'))
+  }
+
+  const runDj = async (
+    action: Parameters<typeof callDjMusicAction>[1],
+    payload: Record<string, unknown>,
+    okText: string,
+  ): Promise<boolean> => {
+    if (!schoolId || djBusy) return false
+    setDjBusy(true)
+    setDjMsg('')
+    try {
+      const res = await callDjMusicAction(schoolId, action, { day, ...payload })
+      if (!res.ok) {
+        const map: Record<string, string> = {
+          forbidden: 'Nincs SuliDJ jogosultságod (lépj be PIN-nel).',
+          duplicate: 'Ez a szám már szerepel a SuliRádióban.',
+          radio_full: 'A SuliRádió listája megtelt.',
+          invalid_track: 'Érvénytelen cím vagy YouTube-link.',
+          invalid_yt: 'Érvénytelen YouTube-link.',
+          not_found: 'A szám nem található.',
+        }
+        setDjMsg(`Hiba: ${map[res.error || ''] || res.error || 'ismeretlen'}`)
+        return false
+      }
+      setDjMsg(okText)
+      djRefresh()
+      return true
+    } finally {
+      setDjBusy(false)
+    }
+  }
+
+  const resolveDjTrack = async (): Promise<{ ytId: string; title: string } | null> => {
+    const ytId = detectedYtId
+    if (!ytId) {
+      setDjMsg('Adj meg egy érvényes YouTube-linket!')
+      return null
+    }
+    let title = cleanSongTitle(djTitleOverride.trim() || autoTitle.trim())
+    if (!title) {
+      const fetched = await fetchYouTubeTitle(ytId)
+      if (!fetched.ok || !fetched.title) {
+        setDjMsg('Nem sikerült lekérni a címet — írd be kézzel!')
+        return null
+      }
+      title = cleanSongTitle(fetched.title)
+    }
+    return { ytId, title: title.slice(0, 80) }
+  }
+
+  const resetDjForm = () => {
+    setYtUrl('')
+    setPickedYtId(undefined)
+    setAutoTitle('')
+    setDjTitleOverride('')
+    setTitleError('')
+  }
+
+  const djAddToQueue = async () => {
+    const t = await resolveDjTrack()
+    if (!t) return
+    if (await runDj('add_song', { title: t.title, yt_id: t.ytId, by: by || 'SuliDJ' }, `➕ Sorba téve: ${t.title}`)) resetDjForm()
+  }
+
+  const djPlayNowFromForm = async () => {
+    const t = await resolveDjTrack()
+    if (!t) return
+    if (await runDj('play_now', { title: t.title, yt_id: t.ytId, by: by || 'SuliDJ', dur: 240 }, `▶ Most szól: ${t.title}`)) resetDjForm()
+  }
+
+  const djAddToRadio = async () => {
+    const t = await resolveDjTrack()
+    if (!t) return
+    await runDj('add_radio', { title: t.title, yt_id: t.ytId, by: by || 'SuliDJ' }, `📻 Felvéve a SuliRádióba: ${t.title}`)
+  }
+
+  const djPlaySong = (s: SongWish) => {
+    if (!s.ytId) return
+    void runDj(
+      'play_now',
+      { title: cleanSongTitle(s.title), yt_id: s.ytId, by: s.by || by || 'SuliDJ', dur: 240, consume_wish_id: s.id },
+      `▶ Most szól: ${cleanSongTitle(s.title)}`,
+    )
+  }
+
+  const djStartEdit = (s: SongWish) => {
+    setEditId(s.id)
+    setEditTitle(cleanSongTitle(s.title))
+    setEditUrl(s.ytId ? `https://youtu.be/${s.ytId}` : '')
+    setDjMsg('')
+  }
+
+  const djSaveEdit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!editId) return
+    const title = cleanSongTitle(editTitle.trim()).slice(0, 80)
+    if (!title) {
+      setDjMsg('A cím nem lehet üres!')
+      return
+    }
+    const ytId = editUrl.trim() ? parseYouTubeId(editUrl.trim()) : null
+    if (editUrl.trim() && !ytId) {
+      setDjMsg('Érvénytelen YouTube-link!')
+      return
+    }
+    if (await runDj('edit_song', { song_id: editId, title, ...(ytId ? { yt_id: ytId } : {}) }, `✏️ Módosítva: ${title}`)) {
+      setEditId(null)
+    }
+  }
+
+  const djDelete = (s: SongWish) => {
+    if (!confirm(`Törlöd a sorból: ${cleanSongTitle(s.title)}?`)) return
+    void runDj('delete_song', { song_id: s.id }, `🗑️ Törölve: ${cleanSongTitle(s.title)}`)
+  }
+
+  const djApprove = (s: SongWish) => {
+    void runDj('approve_song', { song_id: s.id }, `✅ Elfogadva: ${cleanSongTitle(s.title)}`)
+  }
+
+  const djClearLive = () => {
+    void runDj('clear_now', {}, '⏹️ Visszaállítva az automatikus műsorra.')
+  }
+
+  const renderDjItemActions = (s: SongWish, pending: boolean) => (
+    <span className="dj-item-actions">
+      {pending && (
+        <button type="button" className="dj-btn mini primary" disabled={djBusy} onClick={() => djApprove(s)} title="Elfogadás a sorba">✅</button>
+      )}
+      {s.ytId && (
+        <button type="button" className="dj-btn mini" disabled={djBusy} onClick={() => djPlaySong(s)} title="Azonnal szóljon">▶ Most</button>
+      )}
+      <button type="button" className="dj-btn mini" disabled={djBusy} onClick={() => djStartEdit(s)} title="Szerkesztés">✏️</button>
+      <button type="button" className="dj-btn mini warn" disabled={djBusy} onClick={() => djDelete(s)} title="Törlés">🗑️</button>
+    </span>
+  )
+
+  const renderDjEditForm = (s: SongWish) =>
+    editId === s.id ? (
+      <form className="dj-inline-form" onSubmit={djSaveEdit} style={{ marginTop: 6 }}>
+        <input type="text" value={editTitle} onChange={e => setEditTitle(e.target.value)} maxLength={80} placeholder="Szám címe *" required disabled={djBusy} />
+        <input type="url" value={editUrl} onChange={e => setEditUrl(e.target.value)} placeholder="YouTube-link (opcionális csere)" disabled={djBusy} />
+        <button type="submit" className="dj-btn primary" disabled={djBusy}>💾 Mentés</button>
+        <button type="button" className="dj-btn" onClick={() => setEditId(null)}>✕</button>
+      </form>
+    ) : null
+
   // TV nézet: kompakt Következő számok kártya (hétvégén elrejtve)
   if (tv) {
     if (weekend || queue.length === 0) return null
@@ -1171,6 +1339,23 @@ export default memo(function Jukebox({
       {justSubmitted && (
         <div className="jb-ok-banner" role="status">
           ✅ Beküldve! A zenéd admin jóváhagyásra vár — amint elfogadják, bekerül a szüneti műsorba.
+        </div>
+      )}
+
+      {isDj && (
+        <div className="dj-bar jb-dj-bar">
+          <div className="dj-bar-row">
+            <span className="dj-badge">🎧 SuliDJ mód aktív</span>
+            {djNow && djNow.day === day ? (
+              <div className="dj-actions">
+                <span className="dj-live-pill">🔴 Élő: {cleanSongTitle(djNow.title)}</span>
+                <button type="button" className="dj-btn warn" disabled={djBusy} onClick={djClearLive}>⏹️ Vissza az auto sorra</button>
+              </div>
+            ) : (
+              <small className="dj-note">Saját számot rakhatsz be, szerkesztheted és törölheted a sort.</small>
+            )}
+          </div>
+          {djMsg && <small className="dj-status">{djMsg}</small>}
         </div>
       )}
 
@@ -1268,6 +1453,26 @@ export default memo(function Jukebox({
                 ⏸️ Ebben a szünetben már elérted a keretedet ({maxSongsPerBreak} kívánság / szünet).
               </small>
             )}
+            {isDj && (
+              <div className="dj-bar" style={{ marginTop: 6 }}>
+                <span className="dj-badge">🎧 SuliDJ: közvetlen berakás (jóváhagyás nélkül)</span>
+                <div className="dj-inline-form">
+                  <input
+                    type="text"
+                    placeholder="Szám címe (szerkeszthető)"
+                    value={djTitleOverride}
+                    onChange={e => setDjTitleOverride(e.target.value)}
+                    maxLength={80}
+                    disabled={djBusy}
+                  />
+                </div>
+                <div className="dj-actions">
+                  <button type="button" className="dj-btn primary" disabled={djBusy || !detectedYtId} onClick={djAddToQueue}>➕ Berakás a sorba</button>
+                  <button type="button" className="dj-btn" disabled={djBusy || !detectedYtId} onClick={djPlayNowFromForm}>▶ Azonnal szóljon</button>
+                  <button type="button" className="dj-btn" disabled={djBusy || !detectedYtId} onClick={djAddToRadio}>📻 SuliRádióba</button>
+                </div>
+              </div>
+            )}
             {err && <small style={{ color: 'var(--warn)', fontWeight: 600 }}>{err}</small>}
             <small style={{ color: 'var(--mut)', fontSize: '0.8rem', marginTop: 4, display: 'block' }}>
               🛡️ Szabályok: Elég bemásolnod a YouTube-linket — a szám címét automatikusan letisztítva kérjük le és ellenőrizzük. Szünetenként {maxSongsPerBreak} számot küldhetsz be ({isVip ? '👑 VIP: 2/szünet + soron kívüli lejátszás' : 'VIP ranggal: 2/szünet + soron kívüli lejátszás'}). A beküldött zenék admin jóváhagyás után kerülnek be a szüneti sorba; ha nincs jóváhagyott kívánság, a 📻 SuliRádió szól!
@@ -1332,7 +1537,9 @@ export default memo(function Jukebox({
                       >
                         🔗 YouTube
                       </a>
+                      {isDj && renderDjItemActions(s, false)}
                     </div>
+                    {isDj && renderDjEditForm(s)}
                   </div>
                 </div>
               </li>
@@ -1355,7 +1562,9 @@ export default memo(function Jukebox({
                   {s.vip && <span className="pill jb-vip-pill" style={{ fontSize: '0.7rem', padding: '1px 6px' }}>👑 VIP</span>}
                   {s.by && <small>Küldi: {s.by}</small>}
                   <span className="pill jb-pending-pill">⏳ Adminra vár</span>
+                  {isDj && renderDjItemActions(s, true)}
                 </span>
+                {isDj && renderDjEditForm(s)}
               </li>
             ))}
           </ul>

@@ -55,7 +55,7 @@ import { isPartnersAnnouncement, parsePartnersFromAnnouncements } from './lib/pa
 import { isKofiAnnouncement, parseKofiFromAnnouncements, formatDonationAmount } from './lib/kofi'
 import { trackPageVisit, useOnlinePresence } from './lib/visits'
 import { isBannedWordsAnnouncement, parseBannedWordsFromAnnouncements } from './lib/moderation'
-import { isRadioAnnouncement, parseCustomRadioFromAnnouncements, type RadioTrack } from './lib/radio'
+import { isDjNowAnnouncement, isRadioAnnouncement, parseCustomRadioFromAnnouncements, parseDjNowFromAnnouncements, type DjNowOverride, type RadioTrack } from './lib/radio'
 import { buildMusicWindows, type MusicWindow } from './lib/musicSync'
 import { useMusicSync } from './lib/useMusicSync'
 import { useChampions } from './lib/useChampions'
@@ -197,11 +197,12 @@ function useBell(tv: boolean, getMyEntry?: (weekday: number, pos?: number) => My
     const partners = parsePartnersFromAnnouncements(effData.announcements)
     const kofi = parseKofiFromAnnouncements(effData.announcements)
     const customRadio = parseCustomRadioFromAnnouncements(effData.announcements)
+    const djNow = parseDjNowFromAnnouncements(effData.announcements)
     const centralAllLessons = [...(baseSchedule?.lessons ?? [])].sort((a, b) => a.position - b.position)
     const maxPosAll = centralAllLessons.length ? Math.max(...centralAllLessons.map(l => l.position)) : 0
     const centralActiveLessons = centralAllLessons.filter(l => !isLessonCancelled(l, dayChanges, false, maxPosAll))
     const musicWindows = closed ? [] : buildMusicWindows(centralActiveLessons)
-    return { effData, ov, schedule, activeLessons, cancelledLessons, cancelledIds, closed, week, upcoming, partners, kofi, customRadio, musicWindows }
+    return { effData, ov, schedule, activeLessons, cancelledLessons, cancelledIds, closed, week, upcoming, partners, kofi, customRadio, djNow, musicWindows }
   }, [data, dayDate, dayWeekday, tv, getMyEntry, sb])
 
   return useMemo(() => {
@@ -224,6 +225,7 @@ function useBell(tv: boolean, getMyEntry?: (weekday: number, pos?: number) => My
       partners: dayPrep.partners,
       kofi: dayPrep.kofi,
       customRadio: dayPrep.customRadio,
+      djNow: dayPrep.djNow,
       musicWindows: dayPrep.musicWindows,
     }
   }, [nowSec, data, offline, dayPrep, rawZ, sb])
@@ -464,11 +466,12 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       return v
     })
   }, [])
-  const { data, offline, z, schedule, state, now, cancelledIds, ovMap, week: weekFromBell, upcoming: upcomingFromBell, partners: partnersFromBell, kofi: kofiFromBell, customRadio: customRadioFromBell, musicWindows: musicWindowsFromBell } = useBell(tv, getEntry, sandbox ? sb : null, potato) as any
+  const { data, offline, z, schedule, state, now, cancelledIds, ovMap, week: weekFromBell, upcoming: upcomingFromBell, partners: partnersFromBell, kofi: kofiFromBell, customRadio: customRadioFromBell, djNow: djNowFromBell, musicWindows: musicWindowsFromBell } = useBell(tv, getEntry, sandbox ? sb : null, potato) as any
   const upcoming: { day: string; reason: string }[] = upcomingFromBell ?? []
   const partners: ReturnType<typeof parsePartnersFromAnnouncements> = partnersFromBell ?? []
   const kofi: ReturnType<typeof parseKofiFromAnnouncements> = kofiFromBell ?? { url: '', donors: [] }
   const customRadio: RadioTrack[] = customRadioFromBell ?? []
+  const djNow: DjNowOverride | null = djNowFromBell ?? null
   const musicWindows: MusicWindow[] = musicWindowsFromBell ?? []
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') ?? '')
   const style = 'neon'
@@ -596,6 +599,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     ghosts: jbGhosts,
     christmas: isXmasSkin,
     customRadio,
+    djNow,
     enabled: musicEnabled,
   })
   const { myTier: champTier } = useChampions(data?.id, z?.date ?? '', true)
@@ -739,7 +743,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     }).sort((x: any, y: any) => x.t - y.t)
 
     const notes = ((data.announcements ?? []) as { id: string; text: string; active_until: string | null }[])
-      .filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && (!n.active_until || n.active_until >= curDate))
+      .filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && (!n.active_until || n.active_until >= curDate))
       .concat(discordNotes.map(dn => ({ id: dn.id, text: dn.text, active_until: null })))
 
     const startDay = curPhase === 'after' || curPhase === 'closed' ? addDays(curDate, 1) : curDate
@@ -1147,7 +1151,18 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   const curJukeboxBreakKey = `${z.date}-${s.phase}-${s.current?.id ?? s.next?.id ?? '0'}`
   const breakTotalSec = s.phase === 'break' ? s.total : undefined
   const vid = musicEnabled && (
-    <BreakVideo sync={musicSync} tv={tv} soundOn={!!data.settings.sound_enabled && audioOn} userMuted={muted} waitForBell={bellRinging || bellPendingTransition} />
+    <BreakVideo
+      sync={musicSync}
+      tv={tv}
+      soundOn={!!data.settings.sound_enabled && audioOn}
+      userMuted={muted}
+      waitForBell={bellRinging || bellPendingTransition}
+      schoolId={data.id}
+      day={z.date}
+      isDj={!tv && profile.isDj}
+      djNow={djNow}
+      djName={profile.valid ? profile.cleanName : undefined}
+    />
   )
   const e0 = events[0]
   const restEv = pv && first && until > 0
@@ -1467,9 +1482,9 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                 type="button"
                 className="staff-hdr-btn"
                 onClick={() => setQuickAdminOpen(true)}
-                title={profile.isAdminUnlocked ? 'Admin Gyorsmenü megnyitása' : 'Moderátor gyorsmenü megnyitása'}
+                title={profile.isAdmin ? 'Admin Gyorsmenü megnyitása' : 'Moderátor gyorsmenü megnyitása'}
               >
-                {profile.isAdminUnlocked ? '🛡️ Admin' : '⚔️ Moderátor'}
+                {profile.isAdmin ? '🛡️ Admin' : '⚔️ Moderátor'}
               </button>
             )}
             <button
@@ -1612,7 +1627,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               <VibePanel counts={vibeCounts} onSend={sendVibe} cooldown={vibeCooldown} christmas={isXmasSkin} />
               <PlayerProfileCard schoolId={data.id} compact />
 
-              <Jukebox schoolId={data.id} day={z.date} breakKey={curJukeboxBreakKey} sound={!!data.settings.sound_enabled && audioOn} christmas={isXmasSkin} playedIds={musicSync.startedWishIds} nowPlayingId={musicSync.nowPlayingWishId} />
+              <Jukebox schoolId={data.id} day={z.date} breakKey={curJukeboxBreakKey} sound={!!data.settings.sound_enabled && audioOn} christmas={isXmasSkin} playedIds={musicSync.startedWishIds} nowPlayingId={musicSync.nowPlayingWishId} djNow={djNow} />
 
               <Suspense fallback={null}>
                 <Arena schoolId={data.id} day={z.date} phase={s.phase} breakKey={curBreakKey} breakTotalSec={breakTotalSec} sound={!!data.settings.sound_enabled && audioOn} />
@@ -1905,6 +1920,9 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               userMuted={muted}
               christmas={isXmasSkin}
               extraRadioTracks={customRadio}
+              djNow={djNow}
+              isDj={profile.isDj}
+              djName={profile.valid ? profile.cleanName : undefined}
               sandboxDemo={sandbox ? { forceBreakMedia: sb.forceBreakMedia } : undefined}
             />
           </Suspense>

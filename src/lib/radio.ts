@@ -1,4 +1,6 @@
+import { readSessionToken } from './accountSync'
 import { supabase } from './supabase'
+import { voterId } from './voter'
 
 /**
  * Beépített és admin által bővíthető szüneti „SuliRádió” (Auto-DJ) zenerotáció:
@@ -22,11 +24,94 @@ export interface RadioTrack {
 }
 
 export const RADIO_PREFIX = '__RADIO__:'
+export const DJ_NOW_PREFIX = '__DJ_NOW__:'
 const LOCAL_KEY = 'csengeto-radio-custom-v1'
 let cachedCustomTracks: RadioTrack[] | null = null
 
+export interface DjNowOverride {
+  id: string
+  day: string
+  title: string
+  ytId: string
+  by?: string
+  startedAtMs: number
+  dur: number
+}
+
 export function isRadioAnnouncement(text?: string | null): boolean {
   return typeof text === 'string' && text.startsWith(RADIO_PREFIX)
+}
+
+export function isDjNowAnnouncement(text?: string | null): boolean {
+  return typeof text === 'string' && text.startsWith(DJ_NOW_PREFIX)
+}
+
+export function parseDjNowFromAnnouncements(
+  announcements?: { id?: string; text: string; active_until?: string | null }[] | null
+): DjNowOverride | null {
+  if (!Array.isArray(announcements)) return null
+  const row = announcements.find(a => isDjNowAnnouncement(a?.text))
+  if (!row) return null
+  try {
+    const raw = JSON.parse(row.text.slice(DJ_NOW_PREFIX.length))
+    if (!raw || typeof raw !== 'object') return null
+    const day = typeof raw.day === 'string' ? raw.day.trim() : ''
+    const title = typeof raw.title === 'string' ? raw.title.trim().slice(0, 100) : ''
+    const ytId = typeof raw.ytId === 'string' ? raw.ytId.trim() : ''
+    const startedAtMs = typeof raw.startedAtMs === 'number' && Number.isFinite(raw.startedAtMs) ? raw.startedAtMs : 0
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !title || !/^[\w-]{11}$/.test(ytId) || startedAtMs <= 0) {
+      return null
+    }
+    const dur =
+      typeof raw.dur === 'number' && Number.isFinite(raw.dur)
+        ? Math.max(30, Math.min(900, Math.round(raw.dur)))
+        : 240
+    const by = typeof raw.by === 'string' && raw.by.trim() ? raw.by.trim().slice(0, 32) : undefined
+    return {
+      id: typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : `dj-now-${ytId}`,
+      day,
+      title,
+      ytId,
+      ...(by ? { by } : {}),
+      startedAtMs,
+      dur,
+    }
+  } catch {
+    return null
+  }
+}
+
+export type DjMusicActionType =
+  | 'play_now'
+  | 'clear_now'
+  | 'add_song'
+  | 'edit_song'
+  | 'approve_song'
+  | 'delete_song'
+  | 'add_radio'
+
+export async function callDjMusicAction(
+  schoolId: string,
+  action: DjMusicActionType,
+  payload: Record<string, unknown> = {}
+): Promise<{ ok: boolean; error?: string; song_id?: string; dj_now?: DjNowOverride }> {
+  if (!schoolId) return { ok: false, error: 'Hiányzó iskola azonosító.' }
+  try {
+    const { data, error } = await supabase.rpc('dj_music_action', {
+      p_school: schoolId,
+      p_player: voterId() || '',
+      p_token: readSessionToken() || '',
+      p_action: action,
+      p_payload: payload,
+    })
+    if (error) return { ok: false, error: error.message }
+    if (data && typeof data === 'object' && (data as any).ok === false) {
+      return { ok: false, error: String((data as any).error || 'hiba') }
+    }
+    return (data as any) ?? { ok: true }
+  } catch {
+    return { ok: false, error: 'Hálózati hiba történt.' }
+  }
 }
 
 function normalizeCustomTracks(raw: unknown): RadioTrack[] {

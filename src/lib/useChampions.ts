@@ -203,14 +203,14 @@ export function useChampions(schoolId: string | undefined, day: string, syncDom 
     }
   }, [])
 
-  const { isAdminUnlocked } = useAdminStatus(schoolId)
+  const { isAllUnlocked } = useAdminStatus(schoolId)
   const realTier: ChampionTier | null =
     champions.monthlyChampion?.playerId === myId
       ? 'monthly'
       : champions.weeklyChampion?.playerId === myId
         ? 'weekly'
         : null
-  const myTier: ChampionTier | null = previewTier ?? realTier ?? (isAdminUnlocked ? 'monthly' : null)
+  const myTier: ChampionTier | null = previewTier ?? realTier ?? (isAllUnlocked ? 'monthly' : null)
 
   const toggleFrame = useCallback(() => {
     setFrameEnabled(prev => {

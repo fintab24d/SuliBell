@@ -329,13 +329,36 @@ if (mergedDays.join(',') !== '1,2,5,10,12') {
   throw new Error(`mergeAdventOpenedDays hibás: ${JSON.stringify(mergedDays)}`)
 }
 
-const { normalizeRoles, hasAdminAllUnlockRole, hasStaffQuickRole } = await import('../src/lib/ranks.ts')
+const { normalizeRoles, hasAdminRole, hasAllUnlockRole, hasStaffQuickRole, hasDjRole } = await import('../src/lib/ranks.ts')
 const cleanRoles = normalizeRoles(['dj', 'owner', 'invalid', 'dj', 'tester'])
-if (cleanRoles.join(',') !== 'owner,dj,tester' || !hasAdminAllUnlockRole(cleanRoles) || !hasStaffQuickRole(cleanRoles)) {
+if (
+  cleanRoles.join(',') !== 'owner,dj,tester' ||
+  !hasAdminRole(cleanRoles) ||
+  !hasStaffQuickRole(cleanRoles) ||
+  !hasAllUnlockRole(cleanRoles) ||
+  !hasDjRole(cleanRoles)
+) {
   throw new Error(`ranks logika hibás: ${JSON.stringify(cleanRoles)}`)
 }
-if (hasAdminAllUnlockRole(normalizeRoles(['mod', 'dj'])) || !hasStaffQuickRole(normalizeRoles(['mod']))) {
-  throw new Error('ranks jogosultsági elválasztás hibás')
+const adminOnly = normalizeRoles(['owner', 'admin'])
+if (!hasAdminRole(adminOnly) || !hasStaffQuickRole(adminOnly) || hasAllUnlockRole(adminOnly) || hasDjRole(adminOnly)) {
+  throw new Error('admin rang nem kaphat automata all-unlock jogot')
+}
+const modOnly = normalizeRoles(['mod'])
+if (hasAdminRole(modOnly) || !hasStaffQuickRole(modOnly) || hasAllUnlockRole(modOnly) || hasDjRole(modOnly)) {
+  throw new Error('mod rang jogosultsága hibás')
+}
+const testerOnly = normalizeRoles(['tester'])
+if (hasAdminRole(testerOnly) || hasStaffQuickRole(testerOnly) || !hasAllUnlockRole(testerOnly) || hasDjRole(testerOnly)) {
+  throw new Error('tester rang jogosultsága hibás')
+}
+const djOnly = normalizeRoles(['dj'])
+if (hasAdminRole(djOnly) || hasStaffQuickRole(djOnly) || hasAllUnlockRole(djOnly) || !hasDjRole(djOnly)) {
+  throw new Error('dj rang jogosultsága hibás')
+}
+const studentSpecial = normalizeRoles(['og'])
+if (hasAdminRole(studentSpecial) || hasStaffQuickRole(studentSpecial) || hasAllUnlockRole(studentSpecial) || hasDjRole(studentSpecial)) {
+  throw new Error('og rang jogosultsága hibás')
 }
 
 console.log(`TZ=${process.env.TZ ?? '(rendszer)'}: ${n} teszt OK`)

@@ -275,7 +275,7 @@ export default function QuickAdminModal({
         <div className="vip-modal-head">
           <div>
             <div className="tag" style={{ marginBottom: 4 }}>
-              {adminStatus.isAdminUnlocked ? '🛡️ Admin Gyorsmenü' : '⚔️ Moderátor Menü'}
+              {adminStatus.isAdmin ? '🛡️ Admin Gyorsmenü' : '⚔️ Moderátor Menü'}
               {schoolName ? ` • ${schoolName}` : ''}
             </div>
             <h2 id="qa-title">

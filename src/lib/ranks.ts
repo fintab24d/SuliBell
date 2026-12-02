@@ -10,8 +10,10 @@ export interface ProfileRoleMeta {
   color: string
   bg: string
   border: string
-  adminUnlock?: boolean
+  adminRole?: boolean
+  allUnlock?: boolean
   staffQuick?: boolean
+  hint?: string
 }
 
 export const PROFILE_ROLES: readonly ProfileRoleMeta[] = [
@@ -23,8 +25,9 @@ export const PROFILE_ROLES: readonly ProfileRoleMeta[] = [
     color: '#fbbf24',
     bg: 'rgba(251, 191, 36, 0.18)',
     border: 'rgba(251, 191, 36, 0.55)',
-    adminUnlock: true,
+    adminRole: true,
     staffQuick: true,
+    hint: 'Tulajdonos: teljes Admin hozzáférés és Admin gyorsmenü (játékos extrák nélkül).',
   },
   {
     id: 'admin',
@@ -34,8 +37,9 @@ export const PROFILE_ROLES: readonly ProfileRoleMeta[] = [
     color: '#f43f5e',
     bg: 'rgba(244, 63, 94, 0.18)',
     border: 'rgba(244, 63, 94, 0.52)',
-    adminUnlock: true,
+    adminRole: true,
     staffQuick: true,
+    hint: 'Admin: Admin hozzáférés és Admin gyorsmenü (játékos extrák nélkül).',
   },
   {
     id: 'mod',
@@ -46,6 +50,7 @@ export const PROFILE_ROLES: readonly ProfileRoleMeta[] = [
     bg: 'rgba(56, 189, 248, 0.18)',
     border: 'rgba(56, 189, 248, 0.48)',
     staffQuick: true,
+    hint: 'Moderátor: gyors moderációs menü elérése.',
   },
   {
     id: 'dj',
@@ -55,6 +60,7 @@ export const PROFILE_ROLES: readonly ProfileRoleMeta[] = [
     color: '#39ff7a',
     bg: 'rgba(57, 255, 122, 0.16)',
     border: 'rgba(57, 255, 122, 0.44)',
+    hint: 'SuliDJ: élő zeneváltás, várólista kezelése és saját számok közvetlen berakása.',
   },
   {
     id: 'og',
@@ -64,6 +70,7 @@ export const PROFILE_ROLES: readonly ProfileRoleMeta[] = [
     color: '#fb923c',
     bg: 'rgba(251, 146, 60, 0.16)',
     border: 'rgba(251, 146, 60, 0.44)',
+    hint: 'OG: kozmetikai presztízs jelvény a profilon és a toplistákon.',
   },
   {
     id: 'tester',
@@ -73,6 +80,8 @@ export const PROFILE_ROLES: readonly ProfileRoleMeta[] = [
     color: '#2dd4bf',
     bg: 'rgba(45, 212, 191, 0.16)',
     border: 'rgba(45, 212, 191, 0.44)',
+    allUnlock: true,
+    hint: 'Tesztelő: minden VIP, bajnoki, adventi, zenei és játékos extra feloldva teszteléshez.',
   },
 ] as const
 
@@ -95,10 +104,18 @@ export function getRoleMeta(id: ProfileRoleId): ProfileRoleMeta {
   return ROLE_MAP.get(id) ?? PROFILE_ROLES[PROFILE_ROLES.length - 1]
 }
 
-export function hasAdminAllUnlockRole(roles: readonly ProfileRoleId[]): boolean {
+export function hasAdminRole(roles: readonly ProfileRoleId[]): boolean {
   return roles.includes('owner') || roles.includes('admin')
+}
+
+export function hasAllUnlockRole(roles: readonly ProfileRoleId[]): boolean {
+  return roles.includes('tester')
 }
 
 export function hasStaffQuickRole(roles: readonly ProfileRoleId[]): boolean {
   return roles.includes('owner') || roles.includes('admin') || roles.includes('mod')
+}
+
+export function hasDjRole(roles: readonly ProfileRoleId[]): boolean {
+  return roles.includes('dj')
 }

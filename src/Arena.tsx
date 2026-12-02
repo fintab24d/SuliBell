@@ -556,7 +556,7 @@ export default memo(function Arena({
   const [raceTab, setRaceTab] = useState<'week' | 'month'>('week')
   const profile = usePlayerProfile(schoolId)
   const { getRolesById } = usePlayerDirectory(schoolId)
-  const adminUnlocked = profile.isAdminUnlocked
+  const allUnlocked = profile.isAllUnlocked
   const name = profile.valid ? profile.cleanName : ''
   const [nameError, setNameError] = useState('')
   const [openDuringLesson, setOpenDuringLesson] = useState(false)
@@ -572,9 +572,9 @@ export default memo(function Arena({
   const reflexPlayCount = currentBreakId ? (breakPlays[`${currentBreakId}:reflex`] ?? 0) : 0
   const quizPlayCount = currentBreakId ? (breakPlays[`${currentBreakId}:quiz`] ?? 0) : 0
   const snakePlayCount = currentBreakId ? (breakPlays[`${currentBreakId}:snake`] ?? 0) : 0
-  const reflexLocked = !adminUnlocked && !!currentBreakId && reflexPlayCount >= maxPlaysPerBreak
-  const quizLocked = !adminUnlocked && !!currentBreakId && quizPlayCount >= maxPlaysPerBreak
-  const snakeLocked = !adminUnlocked && !!currentBreakId && snakePlayCount >= maxPlaysPerBreak
+  const reflexLocked = !allUnlocked && !!currentBreakId && reflexPlayCount >= maxPlaysPerBreak
+  const quizLocked = !allUnlocked && !!currentBreakId && quizPlayCount >= maxPlaysPerBreak
+  const snakeLocked = !allUnlocked && !!currentBreakId && snakePlayCount >= maxPlaysPerBreak
   const reflexLeft = currentBreakId ? Math.max(0, maxPlaysPerBreak - reflexPlayCount) : null
   const quizLeft = currentBreakId ? Math.max(0, maxPlaysPerBreak - quizPlayCount) : null
   const snakeLeft = currentBreakId ? Math.max(0, maxPlaysPerBreak - snakePlayCount) : null
@@ -836,7 +836,7 @@ export default memo(function Arena({
   }
 
   const inLesson = phase === 'lesson'
-  const collapsed = inLesson && !adminUnlocked && !openDuringLesson && rState !== 'play' && qState !== 'play'
+  const collapsed = inLesson && !allUnlocked && !openDuringLesson && rState !== 'play' && qState !== 'play'
 
   return (
     <section className="panel arena">

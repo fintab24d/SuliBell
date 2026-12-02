@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { isEffectiveAdminUnlocked, queueAccountPatch, readSessionToken, syncVipStatusFromServer, useAdminStatus } from './accountSync'
+import { isEffectiveAllUnlocked, queueAccountPatch, readSessionToken, syncVipStatusFromServer, useAdminStatus } from './accountSync'
 import { supabase } from './supabase'
 import type { BellSoundStyle } from './sound'
 import { voterId } from './voter'
@@ -70,7 +70,7 @@ const DEFAULT_PREFS: VipPrefs = {
 }
 
 export function loadVipStatus(): VipStatus {
-  if (typeof window !== 'undefined' && isEffectiveAdminUnlocked()) {
+  if (typeof window !== 'undefined' && isEffectiveAllUnlocked()) {
     return { active: true, tier: 'top' }
   }
   try {
@@ -209,10 +209,10 @@ export async function verifyVipCodeRpc(inputCode: string, schoolId?: string): Pr
 }
 
 export function useVip(schoolId?: string) {
-  const { isAdminUnlocked } = useAdminStatus(schoolId)
+  const { isAllUnlocked } = useAdminStatus(schoolId)
   const [status, setStatus] = useState<VipStatus>(loadVipStatus)
   const [prefs, setPrefs] = useState<VipPrefs>(loadVipPrefs)
-  const effectiveStatus: VipStatus = isAdminUnlocked ? { active: true, tier: 'top' } : status
+  const effectiveStatus: VipStatus = isAllUnlocked ? { active: true, tier: 'top' } : status
 
   useEffect(() => {
     applyVipThemeToDom(effectiveStatus, prefs)

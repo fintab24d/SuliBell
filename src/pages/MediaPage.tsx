@@ -4,7 +4,7 @@ import Jukebox, { isJukeboxWeekend, useJukebox, type SongWish } from '../Jukebox
 import { PlayerProfileCard } from '../PlayerProfileCard'
 import type { Phase } from '../lib/engine'
 import type { MusicWindow } from '../lib/musicSync'
-import type { RadioTrack } from '../lib/radio'
+import type { DjNowOverride, RadioTrack } from '../lib/radio'
 import { useMusicSync } from '../lib/useMusicSync'
 
 export interface MediaPageProps {
@@ -20,6 +20,9 @@ export interface MediaPageProps {
   userMuted: boolean
   christmas: boolean
   extraRadioTracks?: RadioTrack[]
+  djNow?: DjNowOverride | null
+  isDj?: boolean
+  djName?: string
   sandboxDemo?: { forceBreakMedia: boolean }
 }
 
@@ -36,6 +39,9 @@ const MediaPage = memo(function MediaPage({
   userMuted,
   christmas,
   extraRadioTracks,
+  djNow,
+  isDj,
+  djName,
   sandboxDemo,
 }: MediaPageProps) {
   const { songs: jbWishes, ghosts: jbGhosts } = useJukebox(schoolId, day, false)
@@ -71,6 +77,7 @@ const MediaPage = memo(function MediaPage({
     ghosts: jbGhosts,
     christmas,
     customRadio: extraRadioTracks,
+    djNow,
     enabled: showPlayer,
   })
 
@@ -82,6 +89,11 @@ const MediaPage = memo(function MediaPage({
             sync={musicSync}
             soundOn={sound}
             userMuted={userMuted}
+            schoolId={schoolId}
+            day={day}
+            isDj={isDj}
+            djNow={djNow}
+            djName={djName}
           />
         ) : (
           <section className="panel page-hint-card">
@@ -107,6 +119,7 @@ const MediaPage = memo(function MediaPage({
           christmas={christmas}
           playedIds={musicSync.startedWishIds}
           nowPlayingId={musicSync.nowPlayingWishId}
+          djNow={djNow}
         />
       </div>
     </div>

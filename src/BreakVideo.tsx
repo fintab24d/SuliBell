@@ -1,10 +1,13 @@
-import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { currentLyricIndex, useLyrics } from './lib/lyrics'
+import { fetchYouTubeTitle } from './lib/moderation'
+import { callDjMusicAction, type DjNowOverride } from './lib/radio'
 import { serverNowMs } from './lib/serverTime'
 import { isBellRinging, subscribeBellRinging } from './lib/sound'
 import type { MusicSlot } from './lib/musicSync'
 import type { MusicSyncResult } from './lib/useMusicSync'
-import { cleanSongTitle } from './lib/video'
+import { useAdminBroadcaster } from './lib/useSchool'
+import { cleanSongTitle, parseYouTubeId } from './lib/video'
 
 const VIZ_BARS = Array.from({ length: 28 }, (_, i) => {
   const d = ((i * 7 + 3) % 13) / 10
@@ -432,16 +435,132 @@ export default memo(function BreakVideo({
   soundOn: _soundOn,
   userMuted = false,
   waitForBell = false,
+  schoolId,
+  day,
+  isDj = false,
+  djNow: _djNow,
+  djName,
 }: {
   sync: MusicSyncResult
   tv?: boolean
   soundOn?: boolean
   userMuted?: boolean
   waitForBell?: boolean
+  schoolId?: string
+  day?: string
+  isDj?: boolean
+  djNow?: DjNowOverride | null
+  djName?: string
 }) {
+  const { notifyAllClients } = useAdminBroadcaster()
+  const [djBusy, setDjBusy] = useState(false)
+  const [djSwapOpen, setDjSwapOpen] = useState(false)
+  const [djUrl, setDjUrl] = useState('')
+  const [djTitle, setDjTitle] = useState('')
+  const [djMsg, setDjMsg] = useState('')
+
   if (!sync.current) return null
   const { kind, track } = sync.current
   const radioMode = kind !== 'wish'
+  const showDjControls = Boolean(isDj && !tv && schoolId && day)
+
+  const triggerRefresh = () => {
+    notifyAllClients()
+    window.dispatchEvent(new Event('sulibell:refresh'))
+  }
+
+  const handleSkipNext = async () => {
+    if (!schoolId || !day || !sync.upcoming[0] || djBusy) return
+    const nextSlot = sync.upcoming[0]
+    setDjBusy(true)
+    setDjMsg('')
+    try {
+      const consumeId =
+        sync.current?.kind === 'wish' && sync.current.windowKey !== 'dj-live'
+          ? sync.current.wishId
+          : undefined
+      const res = await callDjMusicAction(schoolId, 'play_now', {
+        day,
+        title: cleanSongTitle(nextSlot.track.title),
+        yt_id: nextSlot.track.ytId,
+        by: nextSlot.track.by || djName || 'SuliDJ',
+        dur: nextSlot.track.dur ?? 240,
+        ...(consumeId ? { consume_wish_id: consumeId } : {}),
+      })
+      if (!res.ok) {
+        setDjMsg(`Hiba: ${res.error || 'sikertelen ugrás'}`)
+        return
+      }
+      setDjMsg(`▶ Következő indítva: ${cleanSongTitle(nextSlot.track.title)}`)
+      triggerRefresh()
+    } finally {
+      setDjBusy(false)
+    }
+  }
+
+  const handleClearLive = async () => {
+    if (!schoolId || !day || djBusy) return
+    setDjBusy(true)
+    setDjMsg('')
+    try {
+      const res = await callDjMusicAction(schoolId, 'clear_now', { day })
+      if (!res.ok) {
+        setDjMsg(`Hiba: ${res.error || 'sikertelen visszaállítás'}`)
+        return
+      }
+      setDjMsg('⏹️ Visszaállítva az automatikus műsorrendre.')
+      triggerRefresh()
+    } finally {
+      setDjBusy(false)
+    }
+  }
+
+  const handleSwapSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!schoolId || !day || djBusy) return
+    const ytId = parseYouTubeId(djUrl.trim())
+    if (!ytId) {
+      setDjMsg('Adj meg egy érvényes YouTube-linket!')
+      return
+    }
+    setDjBusy(true)
+    setDjMsg('')
+    try {
+      let cleanTitle = cleanSongTitle(djTitle.trim()).slice(0, 100)
+      if (!cleanTitle) {
+        const fetched = await fetchYouTubeTitle(ytId)
+        if (fetched.ok && fetched.title) {
+          cleanTitle = cleanSongTitle(fetched.title).slice(0, 100)
+        } else {
+          setDjMsg(fetched.error ? `${fetched.error} Írd be a címet kézzel!` : 'Írd be a szám címét kézzel!')
+          return
+        }
+      }
+      const consumeId =
+        sync.current?.kind === 'wish' && sync.current.windowKey !== 'dj-live'
+          ? sync.current.wishId
+          : undefined
+      const res = await callDjMusicAction(schoolId, 'play_now', {
+        day,
+        title: cleanTitle,
+        yt_id: ytId,
+        by: djName || 'SuliDJ',
+        dur: 240,
+        ...(consumeId ? { consume_wish_id: consumeId } : {}),
+      })
+      if (!res.ok) {
+        setDjMsg(`Hiba: ${res.error || 'sikertelen zeneváltás'}`)
+        return
+      }
+      setDjUrl('')
+      setDjTitle('')
+      setDjSwapOpen(false)
+      setDjMsg(`🎧 Most ez szól: ${cleanTitle}`)
+      triggerRefresh()
+    } finally {
+      setDjBusy(false)
+    }
+  }
 
   return (
     <section className="panel full vid music-panel">
@@ -458,6 +577,74 @@ export default memo(function BreakVideo({
         slotEndMs={sync.slotEndMs}
         upcoming={sync.upcoming}
       />
+
+      {showDjControls && (
+        <div className="dj-bar" aria-label="SuliDJ élő zenevezérlés">
+          <div className="dj-bar-row">
+            <span className="dj-badge">🎧 SuliDJ Élő pult</span>
+            {sync.isDjLive && (
+              <span className="dj-live-pill">🔴 Élő DJ szám szól</span>
+            )}
+            <div className="dj-actions">
+              {sync.upcoming[0] && (
+                <button
+                  type="button"
+                  className="dj-btn"
+                  disabled={djBusy}
+                  onClick={handleSkipNext}
+                  title={`Azonnali ugrás erre: ${cleanSongTitle(sync.upcoming[0].track.title)}`}
+                >
+                  ⏭️ Következő szám
+                </button>
+              )}
+              <button
+                type="button"
+                className={`dj-btn${djSwapOpen ? ' on' : ''}`}
+                disabled={djBusy}
+                onClick={() => { setDjSwapOpen(v => !v); setDjMsg('') }}
+              >
+                {djSwapOpen ? '✕ Bezárás' : '✏️ Aktuális szám cseréje'}
+              </button>
+              {sync.isDjLive && (
+                <button
+                  type="button"
+                  className="dj-btn warn"
+                  disabled={djBusy}
+                  onClick={handleClearLive}
+                >
+                  ⏹️ Vissza az auto sorra
+                </button>
+              )}
+            </div>
+          </div>
+
+          {djSwapOpen && (
+            <form className="dj-inline-form" onSubmit={handleSwapSubmit}>
+              <input
+                type="url"
+                placeholder="YouTube-link (watch, youtu.be, shorts) *"
+                value={djUrl}
+                onChange={e => setDjUrl(e.target.value)}
+                required
+                disabled={djBusy}
+              />
+              <input
+                type="text"
+                placeholder="Szám címe (üresen hagyva lekéri)"
+                value={djTitle}
+                onChange={e => setDjTitle(e.target.value)}
+                maxLength={100}
+                disabled={djBusy}
+              />
+              <button type="submit" className="dj-btn primary" disabled={djBusy}>
+                {djBusy ? '⏳…' : '▶ Most szóljon!'}
+              </button>
+            </form>
+          )}
+
+          {djMsg && <small className="dj-status">{djMsg}</small>}
+        </div>
+      )}
     </section>
   )
 })

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as PE } from 'react'
-import { ACCOUNT_SYNC_EVENT, isEffectiveAdminUnlocked, recordBestScore } from './lib/accountSync'
+import { ACCOUNT_SYNC_EVENT, isEffectiveAllUnlocked, recordBestScore } from './lib/accountSync'
 import { botDir, drawSnakeBoard, newGame, step, type G, type P, type SnakeSkin } from './lib/snake'
 import { getAdventUnlocked, loadAdventState, saveAdventState } from './lib/advent'
 import type { ChampionTier } from './lib/champions'
@@ -88,7 +88,7 @@ export default function SnakeGame({
   const [diff, setDiff] = useState<SnakeDiff>(diffGet)
   const diffRef = useRef(diff)
   diffRef.current = diff
-  const [xmasUnlocked, setXmasUnlocked] = useState(() => isEffectiveAdminUnlocked() || getAdventUnlocked(loadAdventState().openedDays).hasSnakeSkin)
+  const [xmasUnlocked, setXmasUnlocked] = useState(() => isEffectiveAllUnlocked() || getAdventUnlocked(loadAdventState().openedDays).hasSnakeSkin)
   const [xmasEnabled, setXmasEnabled] = useState(() => loadAdventState().snakeSkinEnabled)
   const [champPref, setChampPref] = useState<boolean>(loadChampSkinPref)
 
@@ -104,7 +104,7 @@ export default function SnakeGame({
   useEffect(() => {
     const syncSkin = () => {
       const st = loadAdventState()
-      setXmasUnlocked(isEffectiveAdminUnlocked() || getAdventUnlocked(st.openedDays).hasSnakeSkin)
+      setXmasUnlocked(isEffectiveAllUnlocked() || getAdventUnlocked(st.openedDays).hasSnakeSkin)
       setXmasEnabled(st.snakeSkinEnabled)
       setChampPref(loadChampSkinPref())
       setBest(bestGet())

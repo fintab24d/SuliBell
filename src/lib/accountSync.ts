@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { mergeAdventOpenedDays, mergeBestScores, type BestScoresMap, type SyncedAccountData } from './accountMerge'
-import { hasAdminAllUnlockRole, hasStaffQuickRole, normalizeRoles, type ProfileRoleId } from './ranks'
+import { hasAdminRole, hasAllUnlockRole, hasDjRole, hasStaffQuickRole, normalizeRoles, type ProfileRoleId } from './ranks'
 import { supabase } from './supabase'
 import { voterId } from './voter'
 
@@ -160,7 +160,7 @@ export function readProfileFlags(): ProfileFlags {
     if (!raw) return DEFAULT_FLAGS
     const p = JSON.parse(raw)
     const roles = normalizeRoles(p?.roles)
-    const isAdminUnlocked = Boolean(p?.isAdminUnlocked) || hasAdminAllUnlockRole(roles)
+    const isAdminUnlocked = Boolean(p?.isAdminUnlocked) || hasAdminRole(roles)
     const hasStaffAccess = isAdminUnlocked || Boolean(p?.hasStaffAccess) || Boolean(p?.hasStaffPw) || hasStaffQuickRole(roles)
     return {
       roles,
@@ -180,7 +180,7 @@ export function writeProfileFlags(flags: Partial<ProfileFlags> | null) {
       localStorage.removeItem(PROFILE_FLAGS_KEY)
     } else {
       const roles = normalizeRoles(flags.roles)
-      const isAdminUnlocked = Boolean(flags.isAdminUnlocked) || hasAdminAllUnlockRole(roles)
+      const isAdminUnlocked = Boolean(flags.isAdminUnlocked) || hasAdminRole(roles)
       const hasStaffAccess = isAdminUnlocked || Boolean(flags.hasStaffAccess) || Boolean(flags.hasStaffPw) || hasStaffQuickRole(roles)
       localStorage.setItem(
         PROFILE_FLAGS_KEY,
@@ -203,15 +203,25 @@ export function isSupabaseAdminMember(schoolId?: string): boolean {
   return !sid || supaAdminState.schoolId === sid
 }
 
-export function isEffectiveAdminUnlocked(schoolId?: string): boolean {
+export function isEffectiveAdmin(schoolId?: string): boolean {
   if (isSupabaseAdminMember(schoolId)) return true
   if (!readSessionToken()) return false
   const f = readProfileFlags()
-  return f.isAdminUnlocked || hasAdminAllUnlockRole(f.roles)
+  return f.isAdminUnlocked || hasAdminRole(f.roles)
+}
+
+export function isEffectiveAllUnlocked(): boolean {
+  if (!readSessionToken()) return false
+  return hasAllUnlockRole(readProfileFlags().roles)
+}
+
+export function isEffectiveDj(): boolean {
+  if (!readSessionToken()) return false
+  return hasDjRole(readProfileFlags().roles)
 }
 
 export function hasEffectiveStaffAccess(schoolId?: string): boolean {
-  if (isEffectiveAdminUnlocked(schoolId)) return true
+  if (isEffectiveAdmin(schoolId)) return true
   if (!readSessionToken()) return false
   const f = readProfileFlags()
   return f.hasStaffAccess || f.hasStaffPw || hasStaffQuickRole(f.roles)
@@ -228,10 +238,14 @@ export function useAdminStatus(schoolId?: string) {
     const flags = readProfileFlags()
     const supaAdmin = isSupabaseAdminMember(schoolId)
     const hasToken = Boolean(readSessionToken())
-    const isAdminUnlocked = supaAdmin || (hasToken && (flags.isAdminUnlocked || hasAdminAllUnlockRole(flags.roles)))
-    const hasStaffAccess = isAdminUnlocked || (hasToken && (flags.hasStaffAccess || flags.hasStaffPw || hasStaffQuickRole(flags.roles)))
+    const isAdmin = supaAdmin || (hasToken && (flags.isAdminUnlocked || hasAdminRole(flags.roles)))
+    const isAllUnlocked = hasToken && hasAllUnlockRole(flags.roles)
+    const isDj = hasToken && hasDjRole(flags.roles)
+    const hasStaffAccess = isAdmin || (hasToken && (flags.hasStaffAccess || flags.hasStaffPw || hasStaffQuickRole(flags.roles)))
     return {
-      isAdminUnlocked,
+      isAdmin,
+      isAllUnlocked,
+      isDj,
       hasStaffAccess,
       roles: hasToken ? flags.roles : ([] as ProfileRoleId[]),
       hasLinkedAdmin: hasToken && flags.hasLinkedAdmin,

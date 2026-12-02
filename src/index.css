@@ -6296,3 +6296,121 @@ iframe {
 :root[data-potato="1"] .dc-role-dot {
   box-shadow: none !important;
 }
+
+/* ==================== 🎧 SULIDJ ZENEKÉRÉS & ÉLŐ PULT ==================== */
+.dj-bar {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(57, 255, 122, 0.36);
+  background: linear-gradient(135deg, rgba(57, 255, 122, 0.1), rgba(16, 185, 129, 0.06));
+  display: grid;
+  gap: 8px;
+}
+.jb-dj-bar {
+  margin: 10px 0 12px;
+}
+.dj-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dj-badge {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: #86efac;
+}
+.dj-note {
+  color: var(--mut);
+  font-size: 0.78rem;
+}
+.dj-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+}
+.dj-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dj-btn {
+  padding: 5px 10px;
+  border-radius: 9px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 1px solid rgba(57, 255, 122, 0.35);
+  background: rgba(57, 255, 122, 0.12);
+  color: #dcfce7;
+  cursor: pointer;
+}
+.dj-btn:hover:not(:disabled) {
+  background: rgba(57, 255, 122, 0.22);
+}
+.dj-btn.primary {
+  background: rgba(57, 255, 122, 0.24);
+  border-color: rgba(57, 255, 122, 0.6);
+  color: #f0fdf4;
+}
+.dj-btn.on {
+  border-color: rgba(250, 204, 21, 0.55);
+  background: rgba(250, 204, 21, 0.14);
+}
+.dj-btn.warn {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(248, 113, 113, 0.14);
+  color: #fee2e2;
+}
+.dj-btn.mini {
+  padding: 3px 7px;
+  font-size: 0.72rem;
+  border-radius: 7px;
+}
+.dj-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.dj-inline-form input {
+  flex: 1 1 160px;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 9px;
+  font-size: 0.82rem;
+}
+.dj-status {
+  color: #86efac;
+  font-weight: 600;
+  font-size: 0.79rem;
+}
+.dj-item-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: auto;
+}
+[data-theme="light"] .dj-badge,
+[data-theme="light"] .dj-status {
+  color: #166534;
+}
+[data-theme="light"] .dj-btn {
+  color: #14532d;
+  background: rgba(34, 197, 94, 0.14);
+}
+[data-theme="light"] .dj-btn.warn {
+  color: #991b1b;
+}
+[data-theme="light"] .dj-live-pill {
+  color: #991b1b;
+}

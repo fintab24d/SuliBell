@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { isEffectiveAdminUnlocked, isHydratingAccount, queueAccountPatch, useAdminStatus } from './accountSync'
+import { isEffectiveAllUnlocked, isHydratingAccount, queueAccountPatch, useAdminStatus } from './accountSync'
 import { zoned } from './engine'
 import {
   ensureServerTimeSynced,
@@ -532,18 +532,18 @@ export function useAdvent(hasCustomVipTheme = false) {
     }
   }, [])
 
-  const { isAdminUnlocked } = useAdminStatus()
+  const { isAllUnlocked } = useAdminStatus()
   const unlocked = useMemo(
-    () => getAdventUnlocked(isAdminUnlocked ? ADVENT_DOORS.map(d => d.day) : state.openedDays),
-    [state.openedDays, isAdminUnlocked]
+    () => getAdventUnlocked(isAllUnlocked ? ADVENT_DOORS.map(d => d.day) : state.openedDays),
+    [state.openedDays, isAllUnlocked]
   )
   const activeTheme = useMemo(
     () => resolveActiveHolidayTheme(
-      isAdminUnlocked ? { ...state, openedDays: ADVENT_DOORS.map(d => d.day) } : state,
+      isAllUnlocked ? { ...state, openedDays: ADVENT_DOORS.map(d => d.day) } : state,
       serverDate,
       hasCustomVipTheme
     ),
-    [state, serverDate, hasCustomVipTheme, isAdminUnlocked]
+    [state, serverDate, hasCustomVipTheme, isAllUnlocked]
   )
   const santaFrameActive = unlocked.hasSantaFrame && state.santaFrameEnabled
   const effectiveSnakeSkin: 'neon' | 'christmas' =
@@ -583,21 +583,21 @@ export function useAdvent(hasCustomVipTheme = false) {
         return { ok: true, door, newlyOpened: false }
       }
 
-      // Új ablak kinyitásához kötelező az élő szerveridő-hitelesítés (kivéve teljes admin jog esetén)
-      const adminBypass = isEffectiveAdminUnlocked()
-      const okSync = adminBypass ? true : await ensureServerTimeSynced()
+      // Új ablak kinyitásához kötelező az élő szerveridő-hitelesítés (kivéve Tesztelő rang esetén)
+      const testerBypass = isEffectiveAllUnlocked()
+      const okSync = testerBypass ? true : await ensureServerTimeSynced()
       const liveDate = getServerBudapestDate(trustedServerNowMs())
       setServerSynced(okSync)
       setServerDate(liveDate)
 
-      if (!okSync && !adminBypass) {
+      if (!okSync && !testerBypass) {
         return {
           ok: false,
           error: 'Az ablak kinyitásához internetkapcsolat (szerveridő-ellenőrzés) szükséges, hogy ne lehessen előre lesni!',
         }
       }
 
-      if (!adminBypass && liveDate < door.date) {
+      if (!testerBypass && liveDate < door.date) {
         const diff = daysUntilDate(liveDate, door.date)
         return {
           ok: false,

@@ -117,7 +117,9 @@ export interface PlayerProfileState {
   hasSession: boolean
   roles: ProfileRoleId[]
   hasStaffAccess: boolean
-  isAdminUnlocked: boolean
+  isAdmin: boolean
+  isAllUnlocked: boolean
+  isDj: boolean
   validationError?: string
   playerId: string
   saving: boolean
@@ -536,7 +538,9 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
     hasSession: Boolean(hasSession && validation.valid && hasPin),
     roles: adminStatus.roles,
     hasStaffAccess: adminStatus.hasStaffAccess,
-    isAdminUnlocked: adminStatus.isAdminUnlocked,
+    isAdmin: adminStatus.isAdmin,
+    isAllUnlocked: adminStatus.isAllUnlocked,
+    isDj: adminStatus.isDj,
     validationError: validation.error,
     playerId,
     saving,
