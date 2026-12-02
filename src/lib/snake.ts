@@ -109,8 +109,11 @@ export function drawSnakeBoard(
       const cy = (f.y + 0.5) * k
       const r = k * 0.38 * pulse
 
-      x.shadowColor = '#ffd700'
-      x.shadowBlur = k * 0.95
+      x.fillStyle = 'rgba(255, 215, 0, 0.22)'
+      x.beginPath()
+      x.arc(cx, cy, r * 1.35, 0, Math.PI * 2)
+      x.fill()
+
       x.fillStyle = '#ffd700'
       x.beginPath()
       x.moveTo(cx, cy - r)
@@ -120,7 +123,6 @@ export function drawSnakeBoard(
       x.closePath()
       x.fill()
 
-      x.shadowBlur = 0
       x.fillStyle = '#fffbeb'
       x.beginPath()
       x.moveTo(cx, cy - r * 0.55)
@@ -143,8 +145,6 @@ export function drawSnakeBoard(
           : gleam
             ? '#fef08a'
             : `hsl(${43 - p * 8} 96% ${62 - p * 16}%)`
-      x.shadowColor = G.dead ? '#ff3b5c' : '#ffd700'
-      x.shadowBlur = k * (i === 0 ? 0.75 : 0.48)
       x.fillStyle = fill
       const r = k * (i === 0 ? 0.46 : 0.39)
       const cx = (s.x + 0.5) * k
@@ -157,7 +157,6 @@ export function drawSnakeBoard(
       x.fill()
 
       if (i === 0) {
-        x.shadowBlur = 0
         // Szemek
         x.fillStyle = '#1c1100'
         const ex = G.dir.x * r * 0.25
@@ -196,7 +195,6 @@ export function drawSnakeBoard(
         x.fill()
       }
     })
-    x.shadowBlur = 0
     return
   }
 
@@ -208,16 +206,18 @@ export function drawSnakeBoard(
     x.fillStyle = bg
     x.fillRect(0, 0, width, height)
 
-    // Finom havas pontrács
+    // Finom havas pontrács (egyetlen batch path-ben!)
+    x.fillStyle = 'rgba(225, 245, 255, 0.16)'
+    x.beginPath()
     for (let i = 0; i < G.cols; i++) {
       for (let j = 0; j < G.rows; j++) {
-        const twinkle = (i * 7 + j * 13) % 5 === 0 ? 0.24 : 0.11
-        x.fillStyle = `rgba(225, 245, 255, ${twinkle})`
-        x.beginPath()
-        x.arc((i + 0.5) * k, (j + 0.5) * k, k * 0.055, 0, Math.PI * 2)
-        x.fill()
+        const px = (i + 0.5) * k
+        const py = (j + 0.5) * k
+        x.moveTo(px + k * 0.055, py)
+        x.arc(px, py, k * 0.055, 0, Math.PI * 2)
       }
     }
+    x.fill()
 
     // Ajándékdoboz (étel): piros doboz, arany masni + szalag, finom pulzálás
     const f = G.food
@@ -229,8 +229,6 @@ export function drawSnakeBoard(
       const rx = cx - sz * 0.5
       const ry = cy - sz * 0.5
 
-      x.shadowColor = '#ffd166'
-      x.shadowBlur = k * 0.75
       x.fillStyle = '#e63946'
       x.beginPath()
       if (x.roundRect) x.roundRect(rx, ry, sz, sz, k * 0.12)
@@ -238,7 +236,6 @@ export function drawSnakeBoard(
       x.fill()
 
       // Arany kereszt-szalag
-      x.shadowBlur = 0
       x.fillStyle = '#ffd166'
       const rib = Math.max(2, sz * 0.2)
       x.fillRect(cx - rib * 0.5, ry, rib, sz)
@@ -257,9 +254,6 @@ export function drawSnakeBoard(
     G.snake.forEach((s, i) => {
       const isRed = i % 2 === 0
       const fill = G.dead ? '#ff3b5c' : isRed ? '#ef233c' : '#f8fafc'
-      const glow = G.dead ? '#ff3b5c' : isRed ? '#ff4d6d' : '#ffd166'
-      x.shadowColor = glow
-      x.shadowBlur = k * 0.45
       x.fillStyle = fill
       const r = k * (i === 0 ? 0.45 : 0.39)
       const cx = (s.x + 0.5) * k
@@ -273,7 +267,6 @@ export function drawSnakeBoard(
 
       // Fej részletei: szemek + mini Mikulás-sapka
       if (i === 0) {
-        x.shadowBlur = 0
         // Szemek
         x.fillStyle = '#0b132b'
         const ex = G.dir.x * r * 0.25
@@ -303,7 +296,6 @@ export function drawSnakeBoard(
         x.fill()
       }
     })
-    x.shadowBlur = 0
     return
   }
 
@@ -311,31 +303,45 @@ export function drawSnakeBoard(
   x.fillStyle = '#080a1c'
   x.fillRect(0, 0, width, height)
   x.fillStyle = 'rgba(120,140,255,.14)'
+  x.beginPath()
   for (let i = 0; i < G.cols; i++) {
     for (let j = 0; j < G.rows; j++) {
-      x.beginPath()
-      x.arc((i + 0.5) * k, (j + 0.5) * k, k * 0.05, 0, Math.PI * 2)
-      x.fill()
+      const gx = (i + 0.5) * k
+      const gy = (j + 0.5) * k
+      x.moveTo(gx + k * 0.05, gy)
+      x.arc(gx, gy, k * 0.05, 0, Math.PI * 2)
     }
   }
+  x.fill()
   const f = G.food
   if (f.x >= 0) {
-    x.shadowColor = '#ffb02e'
-    x.shadowBlur = k * 0.9
+    const fx = (f.x + 0.5) * k
+    const fy = (f.y + 0.5) * k
+    const fr = k * (0.28 + 0.05 * Math.sin(t))
+    x.fillStyle = 'rgba(255,176,46,.22)'
+    x.beginPath()
+    x.arc(fx, fy, fr * 1.6, 0, Math.PI * 2)
+    x.fill()
     x.fillStyle = '#ffb02e'
     x.beginPath()
-    x.arc((f.x + 0.5) * k, (f.y + 0.5) * k, k * (0.28 + 0.05 * Math.sin(t)), 0, Math.PI * 2)
+    x.arc(fx, fy, fr, 0, Math.PI * 2)
     x.fill()
   }
   const n = G.snake.length
   G.snake.forEach((s, i) => {
     const p = n > 1 ? i / (n - 1) : 0
-    x.shadowColor = G.dead ? '#ff3b5c' : `hsl(${180 + p * 130} 100% 60%)`
-    x.shadowBlur = k * 0.6
     x.fillStyle = G.dead ? '#ff3b5c' : `hsl(${180 + p * 130} 100% ${62 - p * 8}%)`
     const r = k * (i === 0 ? 0.44 : 0.38)
     const bx = (s.x + 0.5) * k - r
     const by = (s.y + 0.5) * k - r
+    if (i === 0) {
+      x.save()
+      x.globalAlpha = 0.22
+      x.beginPath()
+      x.arc((s.x + 0.5) * k, (s.y + 0.5) * k, r * 1.38, 0, Math.PI * 2)
+      x.fill()
+      x.restore()
+    }
     x.beginPath()
     if (x.roundRect) x.roundRect(bx, by, r * 2, r * 2, r * 0.5)
     else x.rect(bx, by, r * 2, r * 2)

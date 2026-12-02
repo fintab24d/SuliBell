@@ -99,13 +99,14 @@ const Digits = memo(function Digits({ text }: { text: string }) {
     {text.split('').map((c, i) => c === ':' ? <i key={i} className="dg-sep">:</i> : <span key={`${i}${c}`} className="dg">{c}</span>)}</span>
 })
 
-/** 4×/mp-es ellenőrzéssel újraszámolja az állapotot a beállított időzóna (Europe/Budapest) szerint, figyelembe véve az elmaradó órákat is. */
-function useBell(tv: boolean, getMyEntry?: (weekday: number, pos?: number) => MyLessonEntry | undefined, sb?: SandboxConfig | null, potato?: boolean) {
+/** Másodperc-határra igazított időzítéssel számolja újra az állapotot az időzóna szerint (minimális CPU-ébredéssel). */
+function useBell(tv: boolean, getMyEntry?: (weekday: number, pos?: number) => MyLessonEntry | undefined, sb?: SandboxConfig | null, _potato?: boolean) {
   const { data, offline } = useSchool()
   const [nowSec, setNowSec] = useState(() => Math.floor(serverNowMs() / 1000))
   useEffect(() => {
     startServerTimeSync()
     let lastSec = Math.floor(serverNowMs() / 1000)
+    let timer = 0
     const syncNow = () => {
       const s = Math.floor(serverNowMs() / 1000)
       if (s !== lastSec) {
@@ -113,24 +114,39 @@ function useBell(tv: boolean, getMyEntry?: (weekday: number, pos?: number) => My
         setNowSec(s)
       }
     }
+    const arm = () => {
+      window.clearTimeout(timer)
+      if (document.hidden) return
+      const msInSec = ((serverNowMs() % 1000) + 1000) % 1000
+      const delay = 1000 - msInSec + 18
+      timer = window.setTimeout(() => {
+        syncNow()
+        arm()
+      }, delay)
+    }
     const onWake = () => {
-      if (!document.hidden) syncNow()
+      if (document.hidden) {
+        window.clearTimeout(timer)
+        return
+      }
+      syncNow()
+      arm()
     }
     const unsubTime = subscribeServerTime(syncNow)
-    const t = window.setInterval(syncNow, potato ? 1000 : 250)
+    arm()
     document.addEventListener('visibilitychange', onWake)
     document.addEventListener('resume', onWake)
     window.addEventListener('focus', onWake)
     window.addEventListener('pageshow', onWake)
     return () => {
-      clearInterval(t)
+      window.clearTimeout(timer)
       unsubTime()
       document.removeEventListener('visibilitychange', onWake)
       document.removeEventListener('resume', onWake)
       window.removeEventListener('focus', onWake)
       window.removeEventListener('pageshow', onWake)
     }
-  }, [potato])
+  }, [])
   const now = new Date(nowSec * 1000)
   const rawZ = data ? zoned(now, data.settings.timezone) : null
   const dayDate = rawZ?.date ?? ''
@@ -662,6 +678,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   const sup = useSupporters()
   const [vipModal, setVipModal] = useState<{ open: boolean; tab: VipModalTab }>({ open: false, tab: 'vip' })
   const openSupporterWall = useCallback(() => setVipModal({ open: true, tab: 'supporters' }), [])
+  const openVipCode = useCallback(() => setVipModal({ open: true, tab: 'vip' }), [])
   const bellStyleRef = useRef<BellSoundStyle>('default')
   bellStyleRef.current = advent.effectiveBell ?? (vip.status.active ? vip.prefs.bellSound : 'default')
   const [bellRinging, setBellRinging] = useState(() => isBellRinging())
@@ -843,7 +860,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   const partnersBox = !tv && partners.length > 0 && <section className="panel partners-panel"><div className="tag">🤝 Társoldalak és hasznos linkek</div><div className="partners-grid">{partners.map(p => <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" className="partner-card"><span className="p-ico" aria-hidden="true">{p.icon || '🌐'}</span><div className="p-info"><b>{p.name}</b>{p.desc && <small>{p.desc}</small>}</div><span className="p-arr" aria-hidden="true">↗</span></a>)}</div></section>
 
   const kofiHref = kofi.url && !/^https?:\/\/(www\.)?ko-fi\.com\/?$/i.test(kofi.url) ? kofi.url : 'https://ko-fi.com/sulibell'
-  const kofiBox = !tv && kofi.enabled !== false && (
+  const kofiBox = useMemo(() => !tv && kofi.enabled !== false && (
     <section className="panel kofi-panel">
       <div className="kofi-head">
         <div className="tag" style={{ marginBottom: 0 }}>☕ Ko-fi Támogatás & 💎 VIP Toplista</div>
@@ -861,15 +878,15 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
         <a href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer" className="kofi-dc-btn" title="Csatlakozz a Discord szerverhez a VIP szobákért!">
           💎 VIP Szobák (Discord)
         </a>
-        <button type="button" className="kofi-sup-btn" onClick={() => setVipModal({ open: true, tab: 'supporters' })}>
+        <button type="button" className="kofi-sup-btn" onClick={openSupporterWall}>
           🏆 Támogatók fala{sup.supporters.length > 0 ? ` (${sup.supporters.length})` : ''}
         </button>
-        <button type="button" className="kofi-vip-open-btn" onClick={() => setVipModal({ open: true, tab: 'vip' })}>
+        <button type="button" className="kofi-vip-open-btn" onClick={openVipCode}>
           {vip.status.active ? '👑 VIP Extrák' : '🔑 VIP kód beváltása'}
         </button>
       </div>
       {sup.topClass && (
-        <button type="button" className="kofi-topclass-bar" onClick={() => setVipModal({ open: true, tab: 'supporters' })}>
+        <button type="button" className="kofi-topclass-bar" onClick={openSupporterWall}>
           <span>🏆 Legtámogatóbb osztály: <b>{sup.topClass.className}</b></span>
           <small>{sup.topClass.count} támogatás ↗</small>
         </button>
@@ -927,7 +944,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
         )}
       </div>
     </section>
-  )
+  ), [tv, kofi, kofiHref, sup.supporters, sup.topClass, vip.status.active, openSupporterWall, openVipCode])
   const note = notes.length ? notes[Math.floor(nowMs / 10000) % notes.length] : null
 
   // ---- Visszaszámláló kártyák ----
@@ -962,7 +979,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       </article>
     )
   }
-  const offCard = upcoming.length > 0 && <article key="off" className="ev" style={{ '--k': 'var(--mut)' } as CSSProperties}>
+  const offCard = useMemo(() => upcoming.length > 0 && <article key="off" className="ev" style={{ '--k': 'var(--mut)' } as CSSProperties}>
     <div className="ev-top"><span className="ico" aria-hidden="true">📅</span><h3>Tanítás nélküli napok</h3></div>
     <ul className="offl">{upcoming.map(c => {
       const st = resolveEventStyle(c.reason, 'other')
@@ -981,7 +998,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
         </li>
       )
     })}</ul>
-  </article>
+  </article>, [upcoming])
 
   // ---- Mai változások, ebéd, tanév haladása, kiemelt közlemény ----
   const sett = data.settings
@@ -1466,7 +1483,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
             <button
               type="button"
               className={`vip-hdr-btn${vip.status.active ? ' on' : ''}`}
-              onClick={() => setVipModal({ open: true, tab: 'vip' })}
+              onClick={openVipCode}
               title={vip.status.active ? 'VIP Extrák & Támogatók fala' : 'VIP kód feloldása & Támogatók fala'}
               aria-label={vip.status.active ? 'VIP Extrák megnyitása' : 'VIP feloldás megnyitása'}
             >

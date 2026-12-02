@@ -29,7 +29,7 @@ button:active:not(:disabled){transform:translateY(2px);box-shadow:0 0 0 var(--li
 button:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
 button:focus-visible{outline:2px solid var(--next);outline-offset:3px}
 .cta{border-color:var(--lesson);color:var(--lesson);animation:nudge 2.4s ease-in-out infinite}
-@keyframes nudge{0%,100%{box-shadow:0 3px 0 var(--line),0 0 0 0 color-mix(in srgb,var(--lesson) 55%,transparent)}50%{box-shadow:0 3px 0 var(--line),0 0 0 9px transparent}}
+@keyframes nudge{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(0,-1.5px,0)}}
 .pill{background:var(--lesson);color:#000;border-radius:99px;padding:3px 12px;font-size:.85rem}
 
 /* Csempés számjegyek */
@@ -94,10 +94,8 @@ button:focus-visible{outline:2px solid var(--next);outline-offset:3px}
   position:relative;
   padding:14px 20px;
   border-radius:18px;
-  background:var(--panel);
+  background:color-mix(in srgb,var(--panel) 88%,var(--bg,#070914));
   border:1px solid var(--line);
-  -webkit-backdrop-filter:blur(10px);
-  backdrop-filter:blur(10px);
   display:grid;
   grid-template-columns:1fr;
   gap:12px;
@@ -175,10 +173,8 @@ main.tv{
   gap:clamp(8px,1.2vw,20px);
   padding:clamp(8px,1vh,14px) clamp(12px,1.4vw,22px);
   border-radius:16px;
-  background:var(--panel);
+  background:color-mix(in srgb,var(--panel) 90%,var(--bg,#070914));
   border:1px solid var(--line);
-  -webkit-backdrop-filter:blur(10px);
-  backdrop-filter:blur(10px);
 }
 .tv-hdr-left{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;min-width:0}
 .tv-hdr-left .brand{font-size:clamp(1.65rem,3.8vh,3.2rem)}.tv-hdr-left .logo{height:clamp(2.5rem,5.2vh,4.4rem)}
@@ -219,12 +215,10 @@ main.tv{
   height:100%;
   align-self:stretch;
   overflow:hidden;
-  background:var(--panel);
+  background:color-mix(in srgb,var(--panel) 90%,var(--bg,#070914));
   border:1px solid var(--line);
   border-radius:18px;
   padding:clamp(10px,1.2vh,18px) clamp(14px,1.6vw,24px);
-  -webkit-backdrop-filter:blur(10px);
-  backdrop-filter:blur(10px);
   display:grid;
   justify-items:center;
   align-content:space-evenly;
@@ -251,12 +245,10 @@ main.tv{
   flex:.95 1 0;
   min-height:0;
   margin-top:0;
-  background:var(--panel);
+  background:color-mix(in srgb,var(--panel) 90%,var(--bg,#070914));
   border:1px solid var(--line);
   border-radius:14px;
   padding:clamp(8px,1vh,14px) clamp(12px,1.3vw,20px);
-  -webkit-backdrop-filter:blur(10px);
-  backdrop-filter:blur(10px);
   overflow:hidden;
   display:flex;
   flex-direction:column;
@@ -351,7 +343,7 @@ main>:nth-child(2){animation-delay:.07s}main>:nth-child(3){animation-delay:.14s}
 .ticks{transform-box:fill-box;transform-origin:center;animation:spin 120s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 body::before{animation:drift 20s ease-in-out infinite alternate}@keyframes drift{to{transform:translate3d(4%,3%,0) scale(1.06)}}
 .l.now .chip{animation:breathe 2s ease-in-out infinite}@keyframes breathe{50%{opacity:.4}}
-.mark{animation:markglow 2s ease-in-out infinite}@keyframes markglow{50%{box-shadow:0 0 12px 2px var(--lesson)}}
+.mark{animation:markglow 2s ease-in-out infinite}@keyframes markglow{50%{opacity:.55;transform:scale3d(1.08,1.08,1)}}
 .stat,.wd,.ev,.bells li{transition:transform .25s,border-color .25s,background-color .4s}
 body,.panel{transition:background-color .4s,color .4s,border-color .4s}
 @media(hover:hover){.ev:hover,.stat:hover,.wd:hover{transform:translateY(-3px);border-color:var(--lesson)}.bells li:hover{transform:translateX(4px)}}
@@ -375,7 +367,7 @@ button:hover:not(:disabled){box-shadow:0 5px 0 var(--line),0 0 18px -4px var(--l
 button{background:var(--key);border-color:var(--edge);box-shadow:0 3px 0 var(--edge)}
 button:hover:not(:disabled){box-shadow:0 5px 0 var(--edge),0 0 18px -4px var(--lesson)}
 button:active:not(:disabled){box-shadow:0 0 0 var(--edge)}
-@keyframes nudge{0%,100%{box-shadow:0 3px 0 var(--edge),0 0 0 0 color-mix(in srgb,var(--lesson) 55%,transparent)}50%{box-shadow:0 3px 0 var(--edge),0 0 0 9px transparent}}
+@keyframes nudge{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(0,-1.5px,0)}}
 .admin input,.admin select{background:var(--key);border-color:var(--edge)}
 .tile{border:1px solid color-mix(in srgb,var(--tilefg) 30%,transparent)}.tile::after{background:rgba(0,0,0,.75)}
 .ticks{opacity:.65}.strip .bar{box-shadow:inset 0 0 0 1px var(--line)}
@@ -390,14 +382,14 @@ body{background-image:none}
 body::after{content:"";position:fixed;inset:0;z-index:-2;background:linear-gradient(var(--scrim),var(--scrim)),var(--bgimg) center/cover no-repeat}
 @keyframes ledflow{to{background-position:200% 0}}
 .panel{position:relative}
-/* Üvegszerű panelek a háttérkép előtt */
-.panel,.ev,.ticker{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+/* Üvegszerű panelek a háttérkép előtt (GPU-barát, élő backdrop blur nélkül) */
+.panel,.ev,.ticker{background:color-mix(in srgb,var(--panel) 88%,var(--bg,#070914))}
 .ev{--tilefg:var(--tf,var(--k));box-shadow:0 0 30px -14px var(--k)}
 .ring.lesson{--tilefg:var(--tf,var(--n-pink))}.ring.break{--tilefg:var(--tf,var(--n-cyan))}.ring.before{--tilefg:var(--tf,var(--n-amber))}
-.ticks{opacity:.95;filter:drop-shadow(0 0 3px rgba(255,255,255,.4))}
+.ticks{opacity:.95}
 [data-theme=dark] .brand{text-shadow:0 0 14px color-mix(in srgb,var(--brand) 55%,transparent)}
 button:hover:not(:disabled){border-color:var(--brand);box-shadow:0 5px 0 var(--edge),0 0 20px -4px var(--brand)}
-.admin{background:var(--panel);border:1px solid var(--line);border-radius:18px;margin:20px auto;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.admin{background:color-mix(in srgb,var(--panel) 90%,var(--bg,#070914));border:1px solid var(--line);border-radius:18px;margin:20px auto}
 .tv .panel{-webkit-backdrop-filter:none;backdrop-filter:none}
 
 /* ===== Stílusok (Neon az alap) ===== */
@@ -929,14 +921,13 @@ main.tv{padding:clamp(6px,.9vh,14px) clamp(10px,1.2vw,20px);gap:clamp(6px,.9vh,1
 .viz-lyrics p{margin:0;min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.28;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
 .viz-lyrics .prev,.viz-lyrics .next{-webkit-line-clamp:1;line-clamp:1}
 .viz-lyrics .prev{font-size:.82rem;color:var(--mut);opacity:.45;animation:vizLyricPrev .38s ease-out both}
-.viz-lyrics .now{font-size:clamp(1.06rem,1.95vw,1.42rem);font-weight:800;color:#fff;text-shadow:0 0 16px color-mix(in srgb,var(--n-cyan,#22d3ee) 72%,transparent),0 0 28px color-mix(in srgb,var(--n-pink,#f472b6) 35%,transparent);animation:vizLyricGlow 2.4s ease-in-out infinite alternate}
+.viz-lyrics .now{font-size:clamp(1.06rem,1.95vw,1.42rem);font-weight:800;color:#fff;text-shadow:0 0 16px color-mix(in srgb,var(--n-cyan,#22d3ee) 72%,transparent),0 0 28px color-mix(in srgb,var(--n-pink,#f472b6) 35%,transparent)}
 .viz-lyrics .now .lword{display:inline-block;opacity:0;transform:translateY(8px) scale(.94);filter:blur(3px);animation:vizWordPop .34s cubic-bezier(.22,1,.36,1) calc(min(var(--wi,0),12) * 34ms) forwards}
 .viz-lyrics .next{font-size:.9rem;color:var(--mut);opacity:.72;animation:vizLyricNext .4s ease-out both}
 .viz-lyric-bar{position:absolute;left:12px;right:12px;bottom:3px;height:2px;border-radius:99px;background:linear-gradient(90deg,var(--n-cyan,#22d3ee),#a78bfa,var(--n-pink,#f472b6));box-shadow:0 0 10px color-mix(in srgb,var(--n-cyan,#22d3ee) 55%,transparent);transform-origin:left center;animation:vizLyricSweep var(--ldur,4s) linear forwards}
 @keyframes vizLyricPrev{from{opacity:.78;transform:translateY(8px) scale(1.03)}to{opacity:.45;transform:none}}
 @keyframes vizLyricNext{from{opacity:.25;transform:translateY(8px)}to{opacity:.72;transform:none}}
 @keyframes vizWordPop{to{opacity:1;transform:none;filter:blur(0)}}
-@keyframes vizLyricGlow{from{text-shadow:0 0 12px color-mix(in srgb,var(--n-cyan,#22d3ee) 60%,transparent)}to{text-shadow:0 0 20px color-mix(in srgb,var(--n-cyan,#22d3ee) 85%,transparent),0 0 32px color-mix(in srgb,var(--n-pink,#f472b6) 55%,transparent)}}
 @keyframes vizLyricSweep{from{transform:scaleX(0);opacity:.95}90%{opacity:.95}to{transform:scaleX(1);opacity:.35}}
 .music-viz.compact .viz-lyrics .now{font-size:1rem}
 .viz-top{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:16px}
@@ -957,7 +948,7 @@ main.tv{padding:clamp(6px,.9vh,14px) clamp(10px,1.2vw,20px);gap:clamp(6px,.9vh,1
 .viz-status-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
 .viz-badge{display:inline-flex;align-items:center;gap:7px;padding:3px 10px;border-radius:99px;font:700 .72rem var(--f);letter-spacing:.08em;color:var(--n-cyan,#22d3ee);background:color-mix(in srgb,var(--n-cyan,#22d3ee) 14%,transparent);border:1px solid color-mix(in srgb,var(--n-cyan,#22d3ee) 40%,transparent)}
 .viz-title{margin:0;font-size:clamp(1.05rem,1.8vw,1.35rem);font-weight:800;line-height:1.22;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;color:var(--fg);animation:vizTitleIn .48s cubic-bezier(.22,1,.36,1) both}
-.music-viz.is-playing .viz-title{background:linear-gradient(95deg,#fff 0%,var(--n-cyan,#22d3ee) 38%,#e0f2fe 58%,var(--n-pink,#f472b6) 82%,#fff 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:vizTitleIn .48s cubic-bezier(.22,1,.36,1) both,vizTitleShimmer 7s linear infinite}
+.music-viz.is-playing .viz-title{background:linear-gradient(95deg,#fff 0%,var(--n-cyan,#22d3ee) 38%,#e0f2fe 58%,var(--n-pink,#f472b6) 82%,#fff 100%);background-size:100% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:vizTitleIn .48s cubic-bezier(.22,1,.36,1) both}
 @keyframes vizTitleIn{from{opacity:0;transform:translateY(8px);filter:blur(4px)}to{opacity:1;transform:none;filter:blur(0)}}
 @keyframes vizTitleShimmer{to{background-position:-220% 0}}
 .music-viz.compact .viz-title{font-size:.98rem}
@@ -999,9 +990,10 @@ main.tv{padding:clamp(6px,.9vh,14px) clamp(10px,1.2vw,20px);gap:clamp(6px,.9vh,1
 .p-info small{font-size:.8rem;line-height:1.25;color:var(--mut);word-break:break-word;overflow-wrap:anywhere}
 .p-arr{font-weight:700;color:var(--n-cyan,var(--lesson));font-size:.95rem;opacity:.8}
 
-/* ==================== POTATO PC / GYENGÉBB HARDVER OPTIMALIZÁCIÓ ==================== */
+/* ==================== GPU RÉTEG OPTIMALIZÁLÁS ==================== */
 .panel{contain:layout style}
-.ticks{will-change:transform}
+.ev,.stat,.wd,.music-viz,.viz-bars,.ring{contain:layout style paint}
+.fx,.fx-bg,.fx-fg,.fx-ledges-root,.fx-ledge,body::before,.ticks,.viz-disc.spin,.viz-bar,.adv-flame,.kofi-panel::before,.kofi-panel::after,.xmas-sleigh-runner,.xmas-peek-actor{transform:translate3d(0,0,0);will-change:transform;backface-visibility:hidden}
 [data-perf=lite] .panel,[data-perf=lite] .bento-hdr,[data-perf=lite] .ev,[data-perf=lite] .ticker,[data-perf=lite] .admin{-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--panel) 86%,var(--bg, #0b0e1f))}
 [data-perf=lite] .ticks{filter:none;animation:none}
 [data-perf=lite] body::before,[data-perf=lite] .mark,[data-perf=lite] .l.now .chip,[data-perf=lite] .cta{animation:none}
@@ -1820,17 +1812,19 @@ html.egg-warp #root main {
 /* „Utolsó 1 perc” pulzáló fényeffekt (VIP) */
 @keyframes vipLastMinPulse {
   0%, 100% {
-    box-shadow: 0 0 18px -4px color-mix(in srgb, var(--lesson) 55%, transparent),
-      0 0 0 0 color-mix(in srgb, var(--lesson) 45%, transparent);
+    opacity: 0.78;
+    transform: scale3d(0.992, 0.992, 1);
   }
   50% {
-    box-shadow: 0 0 38px 2px color-mix(in srgb, var(--lesson) 80%, transparent),
-      0 0 0 10px transparent;
+    opacity: 1;
+    transform: scale3d(1.012, 1.012, 1);
   }
 }
 .ring.vip-last-min {
   border-radius: 50%;
+  box-shadow: 0 0 28px 0 color-mix(in srgb, var(--lesson) 68%, transparent);
   animation: vipLastMinPulse 1.5s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 .panel.now.vip-last-min {
   border-color: color-mix(in srgb, var(--lesson) 75%, #ffffff) !important;
@@ -2669,8 +2663,6 @@ html.egg-warp #root main {
     #e63946 0 9px,
     #f8fafc 9px 18px
   );
-  background-size: 26px 26px;
-  animation: candySlide 1.6s linear infinite;
   transition: width 0.8s linear;
   box-shadow: 0 0 12px rgba(230, 57, 70, 0.55);
 }
@@ -2775,8 +2767,8 @@ html.egg-warp #root main {
   box-shadow: 0 3px 0 var(--edge), 0 0 16px -4px rgba(255, 209, 102, 0.52);
 }
 @keyframes advBtnPulse {
-  0%, 100% { box-shadow: 0 3px 0 var(--edge), 0 0 0 0 rgba(230, 57, 70, 0.55); }
-  50% { box-shadow: 0 3px 0 var(--edge), 0 0 0 8px transparent; }
+  0%, 100% { transform: scale3d(1, 1, 1); opacity: 0.92; }
+  50% { transform: scale3d(1.04, 1.04, 1); opacity: 1; }
 }
 .adv-hdr-btn.has-new {
   border-color: #ffd166;
@@ -2837,10 +2829,8 @@ html.egg-warp #root main {
     90deg,
     rgba(56, 189, 248, 0.14),
     rgba(230, 57, 70, 0.07) 65%,
-    var(--panel)
+    color-mix(in srgb, var(--panel) 88%, var(--bg, #070914))
   );
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
 }
 .winter-strip.started {
   border-left-color: #2ecc71;
@@ -3109,12 +3099,12 @@ html.egg-warp #root main {
 }
 @keyframes advDoorPulse {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(255, 209, 102, 0.55), inset 0 0 14px -4px rgba(230, 57, 70, 0.45);
-    transform: translateY(0);
+    opacity: 0.9;
+    transform: translate3d(0, 0, 0);
   }
   50% {
-    box-shadow: 0 0 20px -2px rgba(255, 209, 102, 0.72), inset 0 0 18px -2px rgba(255, 209, 102, 0.35);
-    transform: translateY(-2px);
+    opacity: 1;
+    transform: translate3d(0, -2px, 0);
   }
 }
 .adv-door {
@@ -3258,10 +3248,8 @@ html.egg-warp #root main {
   gap: 8px;
   padding: 8px;
   border-radius: 18px;
-  background: var(--panel);
+  background: color-mix(in srgb, var(--panel) 88%, var(--bg, #070914));
   border: 1px solid var(--line);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
 }
 @media (max-width: 680px) {
   .app-nav {
@@ -3333,11 +3321,9 @@ html.egg-warp #root main {
   flex-wrap: wrap;
   padding: 9px 14px;
   border-radius: 14px;
-  background: var(--panel);
+  background: color-mix(in srgb, var(--panel) 88%, var(--bg, #070914));
   border: 1px solid var(--line);
   border-left: 4px solid var(--mut);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
 }
 .mini-bell-bar.lesson {
   border-left-color: var(--lesson);
@@ -5065,9 +5051,9 @@ iframe {
 }
 
 @keyframes profilePulseRing {
-  0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.65); transform: scale(1); }
-  40% { box-shadow: 0 0 0 8px rgba(56, 189, 248, 0); transform: scale(1.015); }
-  100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); transform: scale(1); }
+  0% { opacity: 0.75; transform: scale3d(1, 1, 1); }
+  40% { opacity: 1; transform: scale3d(1.018, 1.018, 1); }
+  100% { opacity: 1; transform: scale3d(1, 1, 1); }
 }
 
 .profile-card.profile-pulse {
@@ -5801,12 +5787,12 @@ iframe {
 
 /* ==================== ÜNNEPI VISSZASZÁMLÁLÓ KÁRTYÁK ==================== */
 @keyframes evHolShimmer {
-  0%, 100% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
+  0%, 100% { opacity: 0.82; }
+  50% { opacity: 1; }
 }
 @keyframes evHolTwinkle {
-  0%, 100% { opacity: 0.32; transform: scale(0.85) rotate(0deg); }
-  50% { opacity: 0.95; transform: scale(1.18) rotate(22deg); }
+  0%, 100% { opacity: 0.32; transform: scale3d(0.85, 0.85, 1) rotate(0deg); }
+  50% { opacity: 0.95; transform: scale3d(1.18, 1.18, 1) rotate(22deg); }
 }
 
 .ev.ev-holiday {
@@ -5823,8 +5809,8 @@ iframe {
 .ev.ev-holiday::before {
   height: 5px;
   background: linear-gradient(90deg, var(--k), var(--k2), var(--k));
-  background-size: 200% 100%;
-  animation: evHolShimmer 6s ease-in-out infinite;
+  animation: evHolShimmer 4.5s ease-in-out infinite;
+  will-change: opacity;
 }
 .ev.ev-holiday.ev-h-national::before {
   background: linear-gradient(90deg, #ce2939 0%, #ce2939 33.3%, #f8fafc 33.3%, #f8fafc 66.6%, #477050 66.6%, #477050 100%);

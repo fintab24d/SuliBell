@@ -79,11 +79,10 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
       for (const it of C.items) {
         x.save(); x.translate(it.x * k, it.y * k); if (it.kind !== 2) x.rotate(Math.sin(it.rot) * .4)
         x.font = `${(it.kind === 1 ? 17 : 14) * k}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`
-        if (it.kind === 1) { x.shadowColor = '#ffd23f'; x.shadowBlur = 10 * k }
         x.fillText(it.kind === 1 ? T.gold : it.kind === 2 ? T.bad : T.good[it.e], 0, 0); x.restore()
       }
       x.font = `${26 * k}px "Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif`
-      x.shadowColor = T.glow; x.shadowBlur = 12 * k; x.fillText(T.catcher, C.cx * k, (H - 15) * k); x.shadowBlur = 0
+      x.fillText(T.catcher, C.cx * k, (H - 15) * k)
       x.fillStyle = T.glow; x.fillRect(0, (H - 2) * k, el.width, 2 * k)
       if (C.flash > 0) { x.fillStyle = `rgba(255,50,80,${C.flash * .35})`; x.fillRect(0, 0, el.width, el.height) }
     }

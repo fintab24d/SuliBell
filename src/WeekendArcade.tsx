@@ -253,10 +253,11 @@ function createDinoDriver(): GameDriver {
     // Csengők
     for (const b of bells) {
       const by = b.y + Math.sin(b.bob) * 3
-      ctx.save()
+      ctx.fillStyle = 'rgba(255, 209, 102, 0.2)'
+      ctx.beginPath()
+      ctx.arc(b.x, by + 1, 13, 0, Math.PI * 2)
+      ctx.fill()
       ctx.fillStyle = '#ffd166'
-      ctx.shadowColor = '#ffd166'
-      ctx.shadowBlur = 10
       ctx.beginPath()
       ctx.arc(b.x, by, 7, Math.PI, 0)
       ctx.lineTo(b.x + 9, by + 5)
@@ -266,16 +267,12 @@ function createDinoDriver(): GameDriver {
       ctx.beginPath()
       ctx.arc(b.x, by + 7, 2.3, 0, Math.PI * 2)
       ctx.fill()
-      ctx.restore()
     }
 
     // Akadályok
     for (const o of obs) {
-      ctx.save()
       if (o.kind === 'cactus') {
         ctx.fillStyle = '#22c55e'
-        ctx.shadowColor = '#39ff7a'
-        ctx.shadowBlur = 8
         drawRoundedRect(ctx, o.x + 5, o.y, o.w - 10, o.h, 4)
         ctx.fill()
         drawRoundedRect(ctx, o.x, o.y + 8, 6, 12, 3)
@@ -292,8 +289,6 @@ function createDinoDriver(): GameDriver {
         })
       } else if (o.kind === 'plane') {
         ctx.fillStyle = '#e2e8f0'
-        ctx.shadowColor = '#5cf0ff'
-        ctx.shadowBlur = 8
         ctx.beginPath()
         ctx.moveTo(o.x, o.y + 9)
         ctx.lineTo(o.x + o.w, o.y + 2)
@@ -303,8 +298,6 @@ function createDinoDriver(): GameDriver {
       } else {
         const flapY = Math.sin(o.wing) * 6
         ctx.fillStyle = '#a855f7'
-        ctx.shadowColor = '#c084fc'
-        ctx.shadowBlur = 8
         ctx.beginPath()
         ctx.moveTo(o.x, o.y + 9)
         ctx.lineTo(o.x + 12, o.y + 5)
@@ -318,15 +311,12 @@ function createDinoDriver(): GameDriver {
         ctx.lineTo(o.x + 22, o.y + 9)
         ctx.fill()
       }
-      ctx.restore()
     }
 
     // Neon Dínó
     ctx.save()
     ctx.translate(DINO_X, y)
     ctx.fillStyle = '#39ff7a'
-    ctx.shadowColor = '#39ff7a'
-    ctx.shadowBlur = 10
     if (ducking && onGround) {
       // Guggoló póz
       drawRoundedRect(ctx, 2, -20, 24, 14, 5)
@@ -495,13 +485,14 @@ function createFlappyDriver(): GameDriver {
       ctx.fill()
 
       if (p.hasStar && !p.starTaken) {
+        ctx.fillStyle = 'rgba(255, 209, 102, 0.22)'
+        ctx.beginPath()
+        ctx.arc(p.x + 20, p.gapY, 11.5, 0, Math.PI * 2)
+        ctx.fill()
         ctx.fillStyle = '#ffd166'
-        ctx.shadowColor = '#ffd166'
-        ctx.shadowBlur = 10
         ctx.beginPath()
         ctx.arc(p.x + 20, p.gapY, 6.5, 0, Math.PI * 2)
         ctx.fill()
-        ctx.shadowBlur = 0
       }
     }
 
@@ -517,9 +508,11 @@ function createFlappyDriver(): GameDriver {
     ctx.save()
     ctx.translate(BX, by)
     ctx.rotate(Math.max(-0.45, Math.min(0.55, bvy / 420)))
+    ctx.fillStyle = 'rgba(255, 107, 157, 0.22)'
+    ctx.beginPath()
+    ctx.arc(0, 2, 16, 0, Math.PI * 2)
+    ctx.fill()
     ctx.fillStyle = '#ffd166'
-    ctx.shadowColor = '#ff6b9d'
-    ctx.shadowBlur = 14
     ctx.beginPath()
     ctx.arc(0, -2, 10, Math.PI, 0)
     ctx.lineTo(13, 8)
@@ -706,8 +699,6 @@ function createBreakoutDriver(): GameDriver {
 
     for (const br of bricks) {
       ctx.fillStyle = br.color
-      ctx.shadowColor = br.color
-      ctx.shadowBlur = br.hp > 1 ? 10 : 5
       drawRoundedRect(ctx, br.x, br.y, br.w, br.h, 4)
       ctx.fill()
       if (br.hp > 1) {
@@ -716,7 +707,6 @@ function createBreakoutDriver(): GameDriver {
         ctx.stroke()
       }
     }
-    ctx.shadowBlur = 0
 
     for (const d of drops) {
       ctx.fillStyle = d.kind === 'wide' ? '#5cf0ff' : d.kind === 'multi' ? '#39ff7a' : '#ffd166'
@@ -730,22 +720,26 @@ function createBreakoutDriver(): GameDriver {
     }
 
     // Ütő
+    ctx.fillStyle = 'rgba(168, 85, 247, 0.28)'
+    drawRoundedRect(ctx, px - pw / 2 - 2, H - 24, pw + 4, 14, 7)
+    ctx.fill()
     ctx.fillStyle = '#5cf0ff'
-    ctx.shadowColor = '#a855f7'
-    ctx.shadowBlur = 12
     drawRoundedRect(ctx, px - pw / 2, H - 22, pw, 10, 5)
     ctx.fill()
 
     // Labdák
+    ctx.fillStyle = 'rgba(92, 240, 255, 0.28)'
+    for (const b of balls) {
+      ctx.beginPath()
+      ctx.arc(b.x, b.y, 9, 0, Math.PI * 2)
+      ctx.fill()
+    }
     ctx.fillStyle = '#ffffff'
-    ctx.shadowColor = '#5cf0ff'
-    ctx.shadowBlur = 10
     for (const b of balls) {
       ctx.beginPath()
       ctx.arc(b.x, b.y, 5.5, 0, Math.PI * 2)
       ctx.fill()
     }
-    ctx.shadowBlur = 0
   }
 
   return { reset, step, draw }
@@ -874,8 +868,6 @@ function createJumperDriver(): GameDriver {
       if (p.broken) continue
       const col = p.kind === 'move' ? '#5cf0ff' : p.kind === 'fragile' ? '#fb923c' : p.kind === 'spring' ? '#39ff7a' : '#a78bfa'
       ctx.fillStyle = col
-      ctx.shadowColor = col
-      ctx.shadowBlur = 7
       drawRoundedRect(ctx, p.x, p.y, p.w, 8, 4)
       ctx.fill()
       if (p.kind === 'spring') {
@@ -884,14 +876,14 @@ function createJumperDriver(): GameDriver {
         ctx.fill()
       }
     }
-    ctx.shadowBlur = 0
 
     // Kis ugráló figura
     ctx.save()
     ctx.translate(px, py)
+    ctx.fillStyle = 'rgba(57, 255, 122, 0.2)'
+    drawRoundedRect(ctx, -14, -16, 28, 30, 12)
+    ctx.fill()
     ctx.fillStyle = '#39ff7a'
-    ctx.shadowColor = '#39ff7a'
-    ctx.shadowBlur = 12
     drawRoundedRect(ctx, -11, -13, 22, 24, 9)
     ctx.fill()
     ctx.fillStyle = '#071224'
@@ -1067,8 +1059,6 @@ function createInvadersDriver(): GameDriver {
 
     if (ufo.active) {
       ctx.fillStyle = '#ffd166'
-      ctx.shadowColor = '#ffd166'
-      ctx.shadowBlur = 10
       drawRoundedRect(ctx, ufo.x - 14, 14, 28, 10, 5)
       ctx.fill()
       drawRoundedRect(ctx, ufo.x - 7, 9, 14, 6, 3)
@@ -1080,8 +1070,6 @@ function createInvadersDriver(): GameDriver {
       if (!a.alive) continue
       const c = rowCols[a.row % rowCols.length]
       ctx.fillStyle = c
-      ctx.shadowColor = c
-      ctx.shadowBlur = 8
       drawRoundedRect(ctx, a.x - 11, a.y - 7, 22, 13, 4)
       ctx.fill()
       ctx.fillStyle = '#070919'
@@ -1091,15 +1079,15 @@ function createInvadersDriver(): GameDriver {
 
     for (const b of shots) {
       ctx.fillStyle = b.enemy ? '#ff5c5c' : '#39ff7a'
-      ctx.shadowColor = ctx.fillStyle
-      ctx.shadowBlur = 7
       ctx.fillRect(b.x - 2, b.y - 5, 4, 10)
     }
 
     // Játékos űrhajó
+    ctx.fillStyle = 'rgba(92, 240, 255, 0.2)'
+    ctx.beginPath()
+    ctx.arc(sx, H - 19, 18, 0, Math.PI * 2)
+    ctx.fill()
     ctx.fillStyle = '#5cf0ff'
-    ctx.shadowColor = '#5cf0ff'
-    ctx.shadowBlur = 12
     ctx.beginPath()
     ctx.moveTo(sx, H - 30)
     ctx.lineTo(sx + 15, H - 14)
@@ -1110,7 +1098,6 @@ function createInvadersDriver(): GameDriver {
     ctx.lineTo(sx - 15, H - 14)
     ctx.closePath()
     ctx.fill()
-    ctx.shadowBlur = 0
   }
 
   return { reset, step, draw }

@@ -28,13 +28,38 @@ function getZonedFormatter(tz: string): Intl.DateTimeFormat {
   return f
 }
 
-/** A pillanat dátuma, napszaka és hétköznapja az adott időzónában (a nyári/téli időszámítást az Intl kezeli). */
+const zonedMinCache = new Map<string, { date: string; baseSecs: number; weekday: number }>()
+
+/** A pillanat dátuma, napszaka és hétköznapja az adott időzónában (percszintű cache-szel, DST-pontos). */
 export function zoned(now: Date, tz: string) {
-  const p = Object.fromEntries(getZonedFormatter(tz).formatToParts(now).map(x => [x.type, x.value]))
+  const ms = now.getTime()
+  const minKey = Math.floor(ms / 60000)
+  const secInMin = Math.floor(ms / 1000) - minKey * 60
+  const cacheKey = `${tz}|${minKey}`
+  let hit = zonedMinCache.get(cacheKey)
+  if (!hit) {
+    if (zonedMinCache.size > 240) zonedMinCache.clear()
+    const parts = getZonedFormatter(tz).formatToParts(now)
+    let year = '2026', month = '01', day = '01', hour = '0', minute = '0', weekdayStr = 'Mon'
+    for (const x of parts) {
+      if (x.type === 'year') year = x.value
+      else if (x.type === 'month') month = x.value
+      else if (x.type === 'day') day = x.value
+      else if (x.type === 'hour') hour = x.value
+      else if (x.type === 'minute') minute = x.value
+      else if (x.type === 'weekday') weekdayStr = x.value
+    }
+    hit = {
+      date: `${year}-${month}-${day}`,
+      baseSecs: +hour * 3600 + +minute * 60,
+      weekday: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(weekdayStr) + 1,
+    }
+    zonedMinCache.set(cacheKey, hit)
+  }
   return {
-    date: `${p.year}-${p.month}-${p.day}`,
-    secs: +p.hour * 3600 + +p.minute * 60 + +p.second,
-    weekday: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(p.weekday) + 1,
+    date: hit.date,
+    secs: hit.baseSecs + secInMin,
+    weekday: hit.weekday,
   }
 }
 

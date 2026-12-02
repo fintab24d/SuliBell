@@ -160,8 +160,13 @@ function makeStickerSprite(glyph: string, glow?: string) {
   s.width = s.height = 48
   const c = s.getContext('2d')!
   if (glow) {
-    c.shadowColor = glow
-    c.shadowBlur = 8
+    const gr = c.createRadialGradient(24, 24, 2, 24, 24, 22)
+    gr.addColorStop(0, glow)
+    gr.addColorStop(1, 'rgba(0,0,0,0)')
+    c.globalAlpha = 0.38
+    c.fillStyle = gr
+    c.fillRect(0, 0, 48, 48)
+    c.globalAlpha = 1
   }
   c.font = '700 26px "Google Sans", "Segoe UI Emoji", "Apple Color Emoji", sans-serif'
   c.textAlign = 'center'
@@ -303,11 +308,14 @@ export class FxEngine {
   /** Hangjelzés a tűzijáték / konfetti eseményeire (pan: -1…1). */
   onSound?: (kind: 'launch' | 'boom' | 'pop', pan: number) => void
 
-  // Hardver + adaptív teljesítmény-szabályozó ("potato PC"-re optimalizálva)
+  // Hardver + adaptív teljesítmény-szabályozó (GPU-előnyös, alacsony CPU-terhelés)
   private readonly lowSpec: boolean
   private readonly midSpec: boolean
+  private readonly isTouch: boolean
   private baseMaxFps: number
   private currentMaxFps: number
+  private ambientMaxFps: number
+  private fgDirty = false
   private perfScale = 1
   private avgWorkMs = 4
   private lastPerfAdjust = 0
@@ -317,18 +325,21 @@ export class FxEngine {
     private canvasFg?: HTMLCanvasElement | null,
     private tv = false
   ) {
-    const cBg = canvasBg.getContext('2d')
+    const ctxOpts = { alpha: true, desynchronized: true } as CanvasRenderingContext2DSettings
+    const cBg = canvasBg.getContext('2d', ctxOpts) ?? canvasBg.getContext('2d')
     if (!cBg) throw new Error('A háttér canvas nem érhető el')
     this.ctxBg = cBg
     if (canvasFg) {
-      this.ctxFg = canvasFg.getContext('2d')
+      this.ctxFg = canvasFg.getContext('2d', ctxOpts) ?? canvasFg.getContext('2d')
     }
     const cores = typeof navigator !== 'undefined' ? (navigator.hardwareConcurrency || 4) : 4
     const mem = typeof navigator !== 'undefined' ? ((navigator as { deviceMemory?: number }).deviceMemory || 8) : 8
+    this.isTouch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
     this.lowSpec = cores <= 2 || mem <= 2
     this.midSpec = !this.lowSpec && (cores <= 4 || mem <= 4)
-    this.baseMaxFps = tv ? 28 : this.lowSpec ? 32 : this.midSpec ? 40 : 48
+    this.baseMaxFps = tv ? 28 : this.lowSpec ? 30 : this.midSpec ? 40 : 48
     this.currentMaxFps = this.baseMaxFps
+    this.ambientMaxFps = tv || this.lowSpec || this.isTouch ? 24 : 30
     if (this.lowSpec) this.perfScale = 0.72
     else if (this.midSpec) this.perfScale = 0.88
 
@@ -914,6 +925,16 @@ export class FxEngine {
     this.lastLedgeScan = now
     this.ledgesDirty = false
     if (!this.ledgesRoot) return
+    const needLedges = this.wkind === 'snow' || this.wkind === 'rain' || this.wkind === 'drizzle' || this.wkind === 'storm'
+    if (!needLedges) {
+      if (this.ledges.length) {
+        for (const l of this.ledges) l.canvas.remove()
+        this.ledges = []
+        this.visibleLedges = []
+      }
+      this.hasLedgeActivity = false
+      return
+    }
 
     const els = Array.from(
       document.querySelectorAll<HTMLElement>('.panel, .bento-hdr, .ticker')
@@ -1110,8 +1131,8 @@ export class FxEngine {
   private resize() {
     const w = window.innerWidth, h = window.innerHeight
     const rawDpr = window.devicePixelRatio || 1
-    this.dpr = this.tv || this.lowSpec ? 1 : this.midSpec ? Math.min(rawDpr, 1.15) : Math.min(rawDpr, 1.35)
-    this.ledgeDpr = this.tv || this.lowSpec ? 1 : Math.min(rawDpr, 1.25)
+    this.dpr = this.tv || this.lowSpec || this.isTouch ? 1 : this.midSpec ? Math.min(rawDpr, 1.1) : Math.min(rawDpr, 1.15)
+    this.ledgeDpr = this.tv || this.lowSpec || this.isTouch ? 1 : Math.min(rawDpr, 1.15)
 
     this.canvasBg.width = Math.round(w * this.dpr)
     this.canvasBg.height = Math.round(h * this.dpr)
@@ -1122,7 +1143,7 @@ export class FxEngine {
     this.w = w; this.h = h
     this.sc = Math.max(0.6, Math.min(1.5, Math.min(w, h) / 900))
     const k = Math.min(1.35, Math.max(0.55, (w * h) / (1920 * 1080))) * (this.tv ? 0.6 : 1) * this.perfScale
-    const no = Math.max(6, Math.round(12 * k)), nd = Math.max(24, Math.round(58 * k))
+    const no = Math.max(6, Math.round(10 * k)), nd = Math.max(14, Math.round(34 * k))
     while (this.orbs.length < no) this.orbs.push(this.newOrb())
     this.orbs.length = Math.min(this.orbs.length, no)
     while (this.dust.length < nd) this.dust.push(this.newDust())
@@ -1144,7 +1165,18 @@ export class FxEngine {
   private tick = (now: number) => {
     if (!this.running || document.hidden) return
     this.raf = requestAnimationFrame(this.tick)
-    if (now - this.last < 1000 / this.currentMaxFps - 1) return
+    const hasBurst =
+      this.rockets.length > 0 ||
+      this.sparks.length > 0 ||
+      this.papers.length > 0 ||
+      this.waves.length > 0 ||
+      this.bolts.length > 0 ||
+      this.pixels.length > 0 ||
+      this.stickers.length > 0 ||
+      this.matrixCols.length > 0 ||
+      this.flash > 0.02
+    const targetFps = hasBurst ? this.currentMaxFps : Math.min(this.currentMaxFps, this.ambientMaxFps)
+    if (now - this.last < 1000 / targetFps - 1) return
     const dt = Math.min(0.05, (now - this.last) / 1000 || 0.016)
     this.last = now
     this.time += dt
@@ -1739,7 +1771,28 @@ export class FxEngine {
     // 2. Kártyákhoz rögzített hósapkák és becsapódások
     this.drawLedges()
 
-    // 3. Előtér canvas (köd-pára, hulló csapadék, szikrák, konfetti)
+    // 3. Előtér canvas (köd-pára, hulló csapadék, szikrák, konfetti — üresjáratban nulla törlés!)
+    const hasFgMist = this.mists.some(m => m.fg)
+    const hasFg =
+      hasFgMist ||
+      this.drops.length > 0 ||
+      this.sparks.length > 0 ||
+      this.pixels.length > 0 ||
+      this.matrixCols.length > 0 ||
+      this.stickers.length > 0 ||
+      this.rockets.length > 0 ||
+      this.papers.length > 0
+
+    if (!hasFg) {
+      if (this.fgDirty && this.ctxFg && this.canvasFg) {
+        cFg.setTransform(1, 0, 0, 1, 0, 0)
+        cFg.clearRect(0, 0, this.canvasFg.width, this.canvasFg.height)
+        this.fgDirty = false
+      }
+      return
+    }
+    this.fgDirty = true
+
     if (this.ctxFg) {
       cFg.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
       cFg.clearRect(0, 0, this.w, this.h)
