@@ -23,6 +23,9 @@ interface VipModalProps {
   muted?: boolean
   vipStatus: VipStatus
   vipPrefs: VipPrefs
+  profileName?: string
+  hasPinSession?: boolean
+  onOpenProfile?: () => void
   onUnlock: (code: string) => Promise<VerifyVipResult>
   onUpdatePrefs: (patch: Partial<VipPrefs>) => void
   onResetVip: () => void
@@ -40,9 +43,12 @@ export function VipModal({
   muted,
   vipStatus,
   vipPrefs,
+  profileName = '',
+  hasPinSession = false,
+  onOpenProfile,
   onUnlock,
   onUpdatePrefs,
-  onResetVip,
+  onResetVip: _onResetVip,
   supporters,
   topClass,
   supportersLoading,
@@ -91,7 +97,9 @@ export function VipModal({
       const tierLabel = res.tier === 'top' ? 'Top Támogató VIP' : 'Standard VIP'
       setFeedback({
         ok: true,
-        text: `Sikeres feloldás! Aktív rang: ${tierLabel}. Most már minden kozmetikai extra elérhető.`,
+        text: res.alreadyOwned
+          ? `Ez a kód már a te fiókodhoz (${profileName || 'Profil'}) tartozik! Aktív rang: ${tierLabel}.`
+          : `Sikeres feloldás a fiókodra (${profileName || 'Profil'})! Aktív rang: ${tierLabel}. Mostantól telefonon és gépen is automatikusan él.`,
       })
     } else {
       setFeedback({ ok: false, text: res.error || 'Érvénytelen vagy már felhasznált kód.' })
@@ -176,7 +184,9 @@ export function VipModal({
                     <b>
                       {vipStatus.tier === 'top' ? '⭐ Top Támogató VIP aktív' : '💎 Standard VIP aktív'}
                     </b>
-                    <small>A beállításaid automatikusan elmentődnek ebben a böngészőben.</small>
+                    <small>
+                      A VIP rangod és beállításaid a PIN-kódos fiókodhoz ({profileName || 'Játékosprofil'}) kötődnek — minden bejelentkezett eszközödön automatikusan működnek.
+                    </small>
                   </div>
                 </div>
                 <div className="vip-active-btns">
@@ -186,17 +196,6 @@ export function VipModal({
                     onClick={() => setShowRedeemAgain(v => !v)}
                   >
                     {showRedeemAgain ? 'Mégse' : '🔑 Másik kód'}
-                  </button>
-                  <button
-                    type="button"
-                    className="vip-mini-btn danger"
-                    onClick={() => {
-                      onResetVip()
-                      setFeedback(null)
-                    }}
-                    title="VIP státusz eltávolítása erről az eszközről"
-                  >
-                    Kikapcsolás
                   </button>
                 </div>
               </div>
@@ -227,7 +226,19 @@ export function VipModal({
 
             {(!vipStatus.active || showRedeemAgain) && (
               <form className="vip-code-form" onSubmit={handleSubmit}>
-                <label htmlFor="vip-code-input">VIP aktiváló kód</label>
+                <label htmlFor="vip-code-input">VIP aktiváló kód (1 kód = 1 fiók)</label>
+                {!hasPinSession && (
+                  <div className="vip-feedback err" style={{ marginBottom: 8, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <span>
+                      🔒 A VIP kód beváltásához előbb lépj be vagy állíts be egy <b>PIN-kódos Játékosprofilt</b> — így más nem tudja felhasználni a kódodat, és telefonon + PC-n is automatikusan megkapod a VIP-et!
+                    </span>
+                    {onOpenProfile && (
+                      <button type="button" className="profile-chip-cta" onClick={onOpenProfile}>
+                        👤 {profileName ? 'PIN megerősítése' : 'Belépés / Profil'}
+                      </button>
+                    )}
+                  </div>
+                )}
                 <div className="vip-code-row">
                   <input
                     id="vip-code-input"
@@ -237,9 +248,9 @@ export function VipModal({
                     placeholder="pl. SULI-VIP-2026"
                     autoComplete="off"
                     spellCheck={false}
-                    disabled={busy}
+                    disabled={busy || !hasPinSession}
                   />
-                  <button type="submit" className="vip-submit-btn" disabled={busy}>
+                  <button type="submit" className="vip-submit-btn" disabled={busy || !hasPinSession}>
                     {busy ? 'Ellenőrzés…' : '🔓 Feloldás'}
                   </button>
                 </div>
@@ -265,7 +276,7 @@ export function VipModal({
               <section className="vip-sec">
                 <div className="vip-sec-head">
                   <h3>🎨 Extra színtémák</h3>
-                  <small>Azonnal alkalmazva, böngészőben mentve</small>
+                  <small>Azonnal alkalmazva, fiókba mentve</small>
                 </div>
                 <div className="vip-theme-grid">
                   {VIP_THEMES.map(t => {

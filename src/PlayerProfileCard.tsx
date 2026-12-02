@@ -1,7 +1,10 @@
 import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { rankProfileSuggestions, sanitizePinInput } from './lib/playerProfile'
+import { ACCOUNT_SYNC_EVENT, openQuickAdminModal } from './lib/accountSync'
 import { supabase } from './lib/supabase'
+import { RoleBadges } from './lib/usePlayerDirectory'
 import { FOCUS_PROFILE_EVENT, usePlayerProfile } from './lib/usePlayerProfile'
+import { loadVipStatus, type VipStatus } from './lib/vip'
 
 interface PlayerProfileCardProps {
   schoolId?: string
@@ -16,7 +19,17 @@ const knownNamesCache = new Map<string, { names: string[]; at: number }>()
 const KNOWN_NAMES_TTL_MS = 30_000
 
 export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, compact = false, modal = false, onSaved }: PlayerProfileCardProps) {
-  const { cleanName, valid, hasPin, saving, saveError, clearSaveError, saveName, loginWithPin, requestPinReset, logout } = usePlayerProfile(schoolId)
+  const { cleanName, valid, hasPin, hasSession, roles, hasStaffAccess, isAdminUnlocked, saving, saveError, clearSaveError, saveName, loginWithPin, requestPinReset, logout } = usePlayerProfile(schoolId)
+  const [vipStatus, setVipStatus] = useState<VipStatus>(() => loadVipStatus())
+  useEffect(() => {
+    const syncVip = () => setVipStatus(loadVipStatus())
+    window.addEventListener('sulibell:vip-change', syncVip)
+    window.addEventListener(ACCOUNT_SYNC_EVENT, syncVip)
+    return () => {
+      window.removeEventListener('sulibell:vip-change', syncVip)
+      window.removeEventListener(ACCOUNT_SYNC_EVENT, syncVip)
+    }
+  }, [])
   const [mode, setMode] = useState<CardMode>(() => (!valid || !hasPin || modal ? 'edit' : 'view'))
   const [draft, setDraft] = useState(cleanName)
   const [pin, setPin] = useState('')
@@ -171,7 +184,7 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
       <div className="panel-h">
         <h2><span>👤</span> Játékosprofil</h2>
         <span className={`badge ${valid && hasPin ? 'ok' : 'warn'}`}>
-          {valid && hasPin ? '🔒 PIN védve' : valid ? 'PIN hiányzik' : 'Nincs név'}
+          {valid && hasPin ? (hasSession ? '🔒 PIN + Felhő' : '🔒 PIN védve') : valid ? 'PIN hiányzik' : 'Nincs név'}
         </span>
       </div>
 
@@ -180,11 +193,59 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
           <div className="profile-identity">
             <span className="profile-avatar" aria-hidden="true">🪪</span>
             <div className="profile-meta">
-              <strong className="profile-name">{cleanName}</strong>
-              <span className="profile-hint">Minden játékban és a zenekérésnél ez jelenik meg. Másik gépen a PIN-eddel léphetsz be.</span>
+              <strong className="profile-name">
+                {cleanName}
+                <RoleBadges roles={roles} />
+                {vipStatus.active && (
+                  <span className="profile-vip-pill">
+                    {vipStatus.tier === 'top' ? '⭐ Top VIP' : '💎 VIP'}
+                  </span>
+                )}
+                {isAdminUnlocked && (
+                  <span className="profile-god-pill" title="Minden prémium, VIP, bajnok és adventi extra feloldva">
+                    🔓 Minden feloldva
+                  </span>
+                )}
+                <span className={`profile-sync-pill${hasSession ? ' on' : ''}`}>
+                  {hasSession ? '☁️ Szinkron aktív' : 'Helyi'}
+                </span>
+              </strong>
+              <span className="profile-hint">
+                {hasSession
+                  ? 'A VIP rangod, saját órarended, adventi haladásod és rekordjaid is a PIN-eddel védett fiókodhoz vannak kötve.'
+                  : 'Minden játékban és a zenekérésnél ez jelenik meg. Erősítsd meg egyszer a PIN-edet a felhő-szinkronhoz!'}
+              </span>
             </div>
           </div>
           <div className="profile-actions">
+            {hasStaffAccess && (
+              <button
+                type="button"
+                className="profile-admin-btn"
+                onClick={() => {
+                  if (modal) onSaved?.()
+                  openQuickAdminModal()
+                }}
+              >
+                {isAdminUnlocked ? '🛡️ Admin menü' : '⚔️ Moderátor menü'}
+              </button>
+            )}
+            {!hasSession && (
+              <button
+                type="button"
+                className="profile-chip-cta"
+                onClick={() => {
+                  setDraft(cleanName)
+                  setPin('')
+                  setLoginHint('Add meg a 4 jegyű PIN-kódodat, hogy a VIP státuszod és az órarended is összekapcsolódjon minden eszközöddel!')
+                  clearSaveError()
+                  setMode('login')
+                  window.setTimeout(() => pinInputRef.current?.focus(), 60)
+                }}
+              >
+                ☁️ Szinkron bekapcsolása
+              </button>
+            )}
             <button
               type="button"
               className="profile-edit-btn"

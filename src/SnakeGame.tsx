@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as PE } from 'react'
+import { ACCOUNT_SYNC_EVENT, isEffectiveAdminUnlocked, recordBestScore } from './lib/accountSync'
 import { botDir, drawSnakeBoard, newGame, step, type G, type P, type SnakeSkin } from './lib/snake'
 import { getAdventUnlocked, loadAdventState, saveAdventState } from './lib/advent'
 import type { ChampionTier } from './lib/champions'
@@ -87,7 +88,7 @@ export default function SnakeGame({
   const [diff, setDiff] = useState<SnakeDiff>(diffGet)
   const diffRef = useRef(diff)
   diffRef.current = diff
-  const [xmasUnlocked, setXmasUnlocked] = useState(() => getAdventUnlocked(loadAdventState().openedDays).hasSnakeSkin)
+  const [xmasUnlocked, setXmasUnlocked] = useState(() => isEffectiveAdminUnlocked() || getAdventUnlocked(loadAdventState().openedDays).hasSnakeSkin)
   const [xmasEnabled, setXmasEnabled] = useState(() => loadAdventState().snakeSkinEnabled)
   const [champPref, setChampPref] = useState<boolean>(loadChampSkinPref)
 
@@ -103,16 +104,19 @@ export default function SnakeGame({
   useEffect(() => {
     const syncSkin = () => {
       const st = loadAdventState()
-      setXmasUnlocked(getAdventUnlocked(st.openedDays).hasSnakeSkin)
+      setXmasUnlocked(isEffectiveAdminUnlocked() || getAdventUnlocked(st.openedDays).hasSnakeSkin)
       setXmasEnabled(st.snakeSkinEnabled)
       setChampPref(loadChampSkinPref())
+      setBest(bestGet())
     }
     window.addEventListener('sulibell:advent-change', syncSkin)
     window.addEventListener('sulibell:champion-change', syncSkin)
+    window.addEventListener(ACCOUNT_SYNC_EVENT, syncSkin)
     window.addEventListener('storage', syncSkin)
     return () => {
       window.removeEventListener('sulibell:advent-change', syncSkin)
       window.removeEventListener('sulibell:champion-change', syncSkin)
+      window.removeEventListener(ACCOUNT_SYNC_EVENT, syncSkin)
       window.removeEventListener('storage', syncSkin)
     }
   }, [])
@@ -221,11 +225,8 @@ export default function SnakeGame({
         if (G.dead) {
           setMode('over')
           const pts = calcPoints(G.score, diffRef.current)
-          setBest(b => {
-            const v = Math.max(b, pts)
-            try { localStorage.setItem('snake-best', String(v)) } catch { /* ignore */ }
-            return v
-          })
+          setBest(b => Math.max(b, pts))
+          recordBestScore('snake', pts)
           if (!deadSentRef.current) {
             deadSentRef.current = true
             if (pts > 0) onOverRef.current?.(pts, G.score, diffRef.current, playerNameRef.current)

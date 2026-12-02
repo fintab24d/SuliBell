@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type PointerEvent as PE } from 'react'
+import { ACCOUNT_SYNC_EVENT, recordBestScore } from './lib/accountSync'
 import { botTarget, H, newCatch, stepCatch, W, type C } from './lib/catch'
 import SnakeGame from './SnakeGame'
 import { useArenaLeaderboard } from './Arena'
 import { getChampionBadge, useChampions } from './lib/useChampions'
 import WeekendArcade from './WeekendArcade'
 import { WEEKEND_GAMES, nextWeekendGameForDay, weekendGameForDay } from './lib/weekendGames'
+import { RoleBadges, usePlayerDirectory } from './lib/usePlayerDirectory'
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
 
 
@@ -35,6 +37,15 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
   const profile = usePlayerProfile(schoolId)
   const playerName = profile.valid ? profile.cleanName : ''
   const [nameErr, setNameErr] = useState('')
+
+  useEffect(() => {
+    const syncBest = () => {
+      try { setBest(+(localStorage.getItem(bk) ?? 0)) } catch { setBest(0) }
+    }
+    syncBest()
+    window.addEventListener(ACCOUNT_SYNC_EVENT, syncBest)
+    return () => window.removeEventListener(ACCOUNT_SYNC_EVENT, syncBest)
+  }, [bk])
 
   useEffect(() => {
     if (profile.valid && nameErr) setNameErr('')
@@ -87,7 +98,7 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
       } else if (m.current === 'play') {
         if (keys.current.l || keys.current.r) C.tx = C.cx + (keys.current.r ? 1 : 0) * 120 - (keys.current.l ? 1 : 0) * 120
         stepCatch(C, dt)
-        if (C.dead) { setMode('over'); setBest(b => { const v = Math.max(b, C.score); try { localStorage.setItem(bk, String(v)) } catch { /* nem baj */ } return v }) }
+        if (C.dead) { setMode('over'); setBest(b => Math.max(b, C.score)); recordBestScore(`catch_${theme}`, C.score) }
       }
       setHud(h => h.score === C.score && h.lives === C.lives ? h : { score: C.score, lives: C.lives })
       draw()
@@ -162,6 +173,7 @@ export default function RestMode({
   const h = [...day].reduce((a, c) => a + c.charCodeAt(0), 0)
   const { board, submitScore } = useArenaLeaderboard(tv ? schoolId : undefined, day)
   const { champions, myTier, refresh: refreshChampions } = useChampions(tv ? schoolId : undefined, day)
+  const { getRolesById } = usePlayerDirectory(tv ? schoolId : undefined)
   const snakeBoard = tv ? board.filter(b => b.mode === 'snake').slice(0, 5) : []
   const wkId = weekendGameForDay(day)
   const nextWk = nextWeekendGameForDay(day)
@@ -190,6 +202,7 @@ export default function RestMode({
                       <span className="rk">{i === 0 ? '👑' : `${i + 1}.`}</span>
                       <b>
                         {b.name}
+                        <RoleBadges roles={getRolesById(b.playerId)} compact max={2} />
                         {tier && (
                           <span className={`champ-badge ${tier}`}>
                             {tier === 'monthly' ? '💎 Havi' : '🏆 Heti'}

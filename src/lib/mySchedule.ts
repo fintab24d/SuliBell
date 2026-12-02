@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { isHydratingAccount, queueAccountPatch } from './accountSync'
 import type { Lesson } from './engine'
 
 export interface MyLessonEntry {
@@ -23,6 +24,9 @@ export function saveMySchedule(map: MyScheduleMap) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(map))
     window.dispatchEvent(new Event('sulibell:myschedule'))
+    if (!isHydratingAccount()) {
+      queueAccountPatch({ mySchedule: map as unknown as Record<string, unknown> })
+    }
   } catch { /* ignore */ }
 }
 

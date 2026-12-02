@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as PE } from 'react'
+import { ACCOUNT_SYNC_EVENT, recordBestScore } from './lib/accountSync'
 import { fxSound, type FxSoundKind } from './lib/sound'
 import { getWeekendGameMeta, type WeekendGameId } from './lib/weekendGames'
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
@@ -1150,7 +1151,12 @@ export default function WeekendArcade({
     try { return +(localStorage.getItem(bestKey) ?? 0) } catch { return 0 }
   })
   useEffect(() => {
-    try { setBest(+(localStorage.getItem(`weekend-best-${gameId}`) ?? 0)) } catch { setBest(0) }
+    const syncBest = () => {
+      try { setBest(+(localStorage.getItem(`weekend-best-${gameId}`) ?? 0)) } catch { setBest(0) }
+    }
+    syncBest()
+    window.addEventListener(ACCOUNT_SYNC_EVENT, syncBest)
+    return () => window.removeEventListener(ACCOUNT_SYNC_EVENT, syncBest)
   }, [gameId])
 
   const inputRef = useRef<ArcadeInput>({
@@ -1247,11 +1253,8 @@ export default function WeekendArcade({
         }
       } else if (st.dead) {
         setMode('over')
-        setBest(prev => {
-          const next = Math.max(prev, st.score)
-          try { localStorage.setItem(`weekend-best-${gameId}`, String(next)) } catch { /* ignore */ }
-          return next
-        })
+        setBest(prev => Math.max(prev, st.score))
+        recordBestScore(`weekend_${gameId}`, st.score)
       }
 
       setHud(prev => (prev.score === st.score && prev.lives === st.lives ? prev : { score: st.score, lives: st.lives }))

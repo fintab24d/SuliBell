@@ -6,6 +6,8 @@ import { voterId } from './lib/voter'
 import { DISCORD_INVITE_URL, fetchDiscordSync, postToDiscord } from './lib/discord'
 import { weekdayOf } from './lib/engine'
 import { fetchYouTubeTitle, validateMediaSubmission } from './lib/moderation'
+import { ACCOUNT_SYNC_EVENT, isEffectiveAdminUnlocked } from './lib/accountSync'
+import { RoleBadges, usePlayerDirectory } from './lib/usePlayerDirectory'
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
 import { loadVipStatus } from './lib/vip'
 
@@ -240,6 +242,7 @@ export function useJukebox(schoolId: string | undefined, day: string, sound?: bo
   const [ghosts, setGhosts] = useState<SongWish[]>([])
   const [submitted, setSubmitted] = useState<string[]>(() => loadSubmittedList(day))
   const [isVip, setIsVip] = useState<boolean>(() => loadVipStatus().active)
+  const [isAdmin, setIsAdmin] = useState<boolean>(() => isEffectiveAdminUnlocked(schoolId))
   const [discordChannels, setDiscordChannels] = useState<{ music: string }>({
     music: '#🎵-zenekérés-ötletek',
   })
@@ -253,17 +256,25 @@ export function useJukebox(schoolId: string | undefined, day: string, sound?: bo
   pendingRef.current = pendingSongs
 
   useEffect(() => {
-    const syncVip = () => setIsVip(loadVipStatus().active)
+    const syncVip = () => {
+      setIsVip(loadVipStatus().active)
+      setIsAdmin(isEffectiveAdminUnlocked(schoolId))
+    }
+    syncVip()
     const onVipStorage = (e: StorageEvent) => {
-      if (!e.key || e.key === 'sulibell_vip_status_v1') syncVip()
+      if (!e.key || e.key === 'sulibell_vip_status_v1' || e.key === 'sulibell-profile-flags-v1') syncVip()
     }
     window.addEventListener('sulibell:vip-change', syncVip)
+    window.addEventListener(ACCOUNT_SYNC_EVENT, syncVip)
+    window.addEventListener('sulibell:roles-change', syncVip)
     window.addEventListener('storage', onVipStorage)
     return () => {
       window.removeEventListener('sulibell:vip-change', syncVip)
+      window.removeEventListener(ACCOUNT_SYNC_EVENT, syncVip)
+      window.removeEventListener('sulibell:roles-change', syncVip)
       window.removeEventListener('storage', onVipStorage)
     }
-  }, [])
+  }, [schoolId])
 
   useEffect(() => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return
@@ -279,7 +290,7 @@ export function useJukebox(schoolId: string | undefined, day: string, sound?: bo
     return () => window.removeEventListener('storage', onStorage)
   }, [day])
 
-  const maxSongsPerBreak = isVip ? 2 : 1
+  const maxSongsPerBreak = isAdmin ? 99 : isVip ? 2 : 1
 
   const submittedCountInBreak = useCallback((byName?: string) => {
     if (!breakKey) return 0
@@ -953,6 +964,7 @@ export default memo(function Jukebox({
   const queue = songs.filter(s => !playedIds?.has(s.id) || s.id === nowPlayingId)
   const weekend = isJukeboxWeekend(day)
   const profile = usePlayerProfile(schoolId)
+  const { getRolesByName } = usePlayerDirectory(schoolId)
   const by = profile.valid ? profile.cleanName : ''
   const [ytUrl, setYtUrl] = useState('')
   const [pickedYtId, setPickedYtId] = useState<string | undefined>(undefined)
@@ -1088,7 +1100,7 @@ export default memo(function Jukebox({
               <span className="jb-rk">{i === 0 ? '▶' : `${i + 1}.`}</span>
               <div className="jb-info">
                 <b>{cleanSongTitle(s.title)}</b>
-                {s.by && <small>küldi: {s.by}</small>}
+                {s.by && <small>küldi: {s.by} <RoleBadges roles={getRolesByName(s.by)} compact max={1} /></small>}
               </div>
               <span className="jb-votes">
                 {s.vip ? '👑 VIP • ' : ''}
@@ -1292,7 +1304,7 @@ export default memo(function Jukebox({
                   <div className="jb-info">
                     <b>{displayTitle}</b>
                     <div className="jb-sub">
-                      {s.by && <small>Küldi: {s.by}</small>}
+                      {s.by && <small>Küldi: {s.by} <RoleBadges roles={getRolesByName(s.by)} compact max={2} /></small>}
                       {s.vip && (
                         <span className="pill jb-vip-pill" style={{ fontSize: '0.7rem', padding: '1px 6px' }}>
                           👑 VIP

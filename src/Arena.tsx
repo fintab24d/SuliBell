@@ -7,6 +7,7 @@ import SnakeGame from './SnakeGame'
 import { getChampionBadge, useChampions } from './lib/useChampions'
 import { normalizePlayerNameKey } from './lib/playerProfile'
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
+import { RoleBadges, usePlayerDirectory } from './lib/usePlayerDirectory'
 
 export type ArenaMode = 'reflex' | 'quiz' | 'snake'
 
@@ -554,6 +555,8 @@ export default memo(function Arena({
   const [tab, setTab] = useState<ArenaMode>('reflex')
   const [raceTab, setRaceTab] = useState<'week' | 'month'>('week')
   const profile = usePlayerProfile(schoolId)
+  const { getRolesById } = usePlayerDirectory(schoolId)
+  const adminUnlocked = profile.isAdminUnlocked
   const name = profile.valid ? profile.cleanName : ''
   const [nameError, setNameError] = useState('')
   const [openDuringLesson, setOpenDuringLesson] = useState(false)
@@ -569,9 +572,9 @@ export default memo(function Arena({
   const reflexPlayCount = currentBreakId ? (breakPlays[`${currentBreakId}:reflex`] ?? 0) : 0
   const quizPlayCount = currentBreakId ? (breakPlays[`${currentBreakId}:quiz`] ?? 0) : 0
   const snakePlayCount = currentBreakId ? (breakPlays[`${currentBreakId}:snake`] ?? 0) : 0
-  const reflexLocked = !!currentBreakId && reflexPlayCount >= maxPlaysPerBreak
-  const quizLocked = !!currentBreakId && quizPlayCount >= maxPlaysPerBreak
-  const snakeLocked = !!currentBreakId && snakePlayCount >= maxPlaysPerBreak
+  const reflexLocked = !adminUnlocked && !!currentBreakId && reflexPlayCount >= maxPlaysPerBreak
+  const quizLocked = !adminUnlocked && !!currentBreakId && quizPlayCount >= maxPlaysPerBreak
+  const snakeLocked = !adminUnlocked && !!currentBreakId && snakePlayCount >= maxPlaysPerBreak
   const reflexLeft = currentBreakId ? Math.max(0, maxPlaysPerBreak - reflexPlayCount) : null
   const quizLeft = currentBreakId ? Math.max(0, maxPlaysPerBreak - quizPlayCount) : null
   const snakeLeft = currentBreakId ? Math.max(0, maxPlaysPerBreak - snakePlayCount) : null
@@ -809,6 +812,7 @@ export default memo(function Arena({
                 <span className="rk">{i === 0 ? '👑' : `${i + 1}.`}</span>
                 <b>
                   {b.name}
+                  <RoleBadges roles={getRolesById(b.playerId)} compact max={2} />
                   {renderChampBadge(b.playerId)}
                 </b>
                 <span className="chip">{modeChip(b.mode)}</span>
@@ -832,7 +836,7 @@ export default memo(function Arena({
   }
 
   const inLesson = phase === 'lesson'
-  const collapsed = inLesson && !openDuringLesson && rState !== 'play' && qState !== 'play'
+  const collapsed = inLesson && !adminUnlocked && !openDuringLesson && rState !== 'play' && qState !== 'play'
 
   return (
     <section className="panel arena">
@@ -1096,6 +1100,7 @@ export default memo(function Arena({
                     <span className="rk">{i === 0 ? '👑' : `${i + 1}.`}</span>
                     <b>
                       {b.name}
+                      <RoleBadges roles={getRolesById(b.playerId)} compact max={2} />
                       {renderChampBadge(b.playerId)}
                     </b>
                     <strong className="pts">{b.score} p</strong>

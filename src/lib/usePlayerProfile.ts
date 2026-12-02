@@ -2,6 +2,21 @@ import { useCallback, useEffect, useState } from 'react'
 import { resetVoterId, setVoterId, voterId } from './voter'
 import { PLAYER_NAME_KEY, validatePlayerName } from './moderation'
 import { isNameTakenByOther, isValidPin, normalizePlayerNameKey, sanitizePinInput } from './playerProfile'
+import type { ProfileRoleId } from './ranks'
+import {
+  ACCOUNT_SYNC_EVENT,
+  applyRemoteAccountState,
+  logoutAccountSession,
+  pullAccountState,
+  pushAllLocalAccountData,
+  readSessionToken,
+  setAccountSchoolId,
+  syncVipStatusFromServer,
+  useAdminStatus,
+  writeProfileFlags,
+  writeSessionToken,
+  type RemoteAccountPayload,
+} from './accountSync'
 import { supabase } from './supabase'
 
 export const PROFILE_EVENT = 'sulibell-profile-changed'
@@ -99,6 +114,10 @@ export interface PlayerProfileState {
   cleanName: string
   valid: boolean
   hasPin: boolean
+  hasSession: boolean
+  roles: ProfileRoleId[]
+  hasStaffAccess: boolean
+  isAdminUnlocked: boolean
   validationError?: string
   playerId: string
   saving: boolean
@@ -113,6 +132,8 @@ export interface PlayerProfileState {
 export function usePlayerProfile(schoolId?: string): PlayerProfileState {
   const [name, setName] = useState<string>(() => readStoredName())
   const [hasPin, setHasPin] = useState<boolean>(() => readStoredHasPin())
+  const [hasSession, setHasSession] = useState<boolean>(() => Boolean(readSessionToken()))
+  const adminStatus = useAdminStatus(schoolId)
   const [playerId, setPlayerId] = useState<string>(() => {
     ensureProfileEpoch()
     return voterId()
@@ -121,32 +142,48 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
   const [saveError, setSaveError] = useState('')
 
   useEffect(() => {
+    setAccountSchoolId(schoolId)
+  }, [schoolId])
+
+  useEffect(() => {
     const sync = () => {
       setName(readStoredName())
       setHasPin(readStoredHasPin())
+      setHasSession(Boolean(readSessionToken()))
       setPlayerId(voterId())
     }
     const onStorage = (e: StorageEvent) => {
-      if (!e.key || e.key === PLAYER_NAME_KEY || e.key === HAS_PIN_KEY || e.key === 'voter') sync()
+      if (!e.key || e.key === PLAYER_NAME_KEY || e.key === HAS_PIN_KEY || e.key === 'voter' || e.key === 'sulibell-profile-session-v1') sync()
     }
     window.addEventListener(PROFILE_EVENT, sync)
+    window.addEventListener(ACCOUNT_SYNC_EVENT, sync)
     window.addEventListener('storage', onStorage)
     return () => {
       window.removeEventListener(PROFILE_EVENT, sync)
+      window.removeEventListener(ACCOUNT_SYNC_EVENT, sync)
       window.removeEventListener('storage', onStorage)
     }
   }, [])
 
-  // Profil és PIN-állapot szinkronizálása Supabase-ből a jelenlegi playerId-hoz
+  // Profil, VIP és személyes adatok szinkronizálása Supabase-ből
   useEffect(() => {
     if (!schoolId || !playerId) return
-    const syncKey = `${schoolId}:${playerId}`
+    const token = readSessionToken()
+    const syncKey = `${schoolId}:${playerId}:${token ? 's' : 'n'}`
     if (syncedKeys.has(syncKey)) return
     syncedKeys.add(syncKey)
 
     let cancelled = false
     void (async () => {
       try {
+        if (token) {
+          const ok = await pullAccountState(schoolId, playerId, token)
+          if (cancelled) return
+          if (!ok) setHasSession(Boolean(readSessionToken()))
+        } else {
+          syncVipStatusFromServer(null)
+        }
+
         const { data, error } = await supabase
           .from('player_profiles')
           .select('player_name, has_pin')
@@ -155,8 +192,9 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
           .maybeSingle()
         if (cancelled || error) return
         if (!data) {
-          // Ha az adatbázisban törölve lett a korábban mentett profil, helyben is ürítjük
           if (readStoredName() && readStoredHasPin()) {
+            writeSessionToken('')
+            syncVipStatusFromServer(null)
             writeStoredProfile('', false)
           }
           return
@@ -175,7 +213,7 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
     })()
 
     return () => { cancelled = true }
-  }, [schoolId, playerId])
+  }, [schoolId, playerId, hasSession])
 
   const validation = validatePlayerName(name, true)
   const cleanName = validation.valid && validation.cleanName ? validation.cleanName : name.trim()
@@ -220,7 +258,10 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
             name?: string
             player_id?: string
             existing_name?: string
-          }
+            session_token?: string
+            created?: boolean
+            adopted?: boolean
+          } & RemoteAccountPayload
           if (payload.ok === false) {
             if (payload.error === 'pin_required') {
               const existingName = payload.existing_name || nextName
@@ -240,14 +281,29 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
 
           const finalId = (payload.player_id || curId).trim()
           const finalName = (payload.name || nextName).trim()
+          const newToken = String(payload.session_token || '').trim()
+          const activeToken = newToken || readSessionToken()
+          if (newToken) {
+            writeSessionToken(newToken)
+            setHasSession(true)
+          }
           if (finalId !== curId) {
             setVoterId(finalId)
             setPlayerId(finalId)
           }
-          syncedKeys.add(`${schoolId}:${finalId}`)
+          syncedKeys.add(`${schoolId}:${finalId}:${activeToken ? 's' : 'n'}`)
           writeStoredProfile(finalName, true)
           setName(finalName)
           setHasPin(true)
+          if (payload.adopted && activeToken) {
+            applyRemoteAccountState(payload, { isAccountSwitch: true, schoolId, playerId: finalId, token: activeToken })
+          } else if (payload.created && activeToken) {
+            writeProfileFlags(null)
+            syncVipStatusFromServer(null)
+            void pushAllLocalAccountData(schoolId, finalId, activeToken)
+          } else {
+            applyRemoteAccountState(payload, { isAccountSwitch: false, schoolId, playerId: finalId, token: activeToken })
+          }
           broadcastIdentityRefresh()
           return { ok: true, name: finalName, playerId: finalId }
         }
@@ -325,7 +381,8 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
         name?: string
         attempts_left?: number
         retry_sec?: number
-      }
+        session_token?: string
+      } & RemoteAccountPayload
 
       if (payload.ok === false) {
         if (payload.error === 'not_found') {
@@ -357,14 +414,20 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
 
       const targetId = String(payload.player_id || '').trim()
       const targetName = String(payload.name || res.cleanName).trim()
+      const sessionToken = String(payload.session_token || '').trim()
+      if (sessionToken) {
+        writeSessionToken(sessionToken)
+        setHasSession(true)
+      }
       if (targetId) {
         setVoterId(targetId)
         setPlayerId(targetId)
-        syncedKeys.add(`${schoolId}:${targetId}`)
+        syncedKeys.add(`${schoolId}:${targetId}:${sessionToken ? 's' : 'n'}`)
       }
       writeStoredProfile(targetName, true)
       setName(targetName)
       setHasPin(true)
+      applyRemoteAccountState(payload, { isAccountSwitch: true, schoolId, playerId: targetId, token: sessionToken })
       broadcastIdentityRefresh()
       return { ok: true, name: targetName, playerId: targetId }
     } catch {
@@ -452,21 +515,28 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
   }, [schoolId])
 
   const logout = useCallback(() => {
+    const oldId = voterId()
     syncedKeys.clear()
+    void logoutAccountSession(schoolId, oldId)
     const freshId = resetVoterId()
     setPlayerId(freshId)
     setName('')
     setHasPin(false)
+    setHasSession(false)
     setSaveError('')
     writeStoredProfile('', false)
     broadcastIdentityRefresh()
-  }, [])
+  }, [schoolId])
 
   return {
     name,
     cleanName,
     valid: validation.valid,
     hasPin,
+    hasSession: Boolean(hasSession && validation.valid && hasPin),
+    roles: adminStatus.roles,
+    hasStaffAccess: adminStatus.hasStaffAccess,
+    isAdminUnlocked: adminStatus.isAdminUnlocked,
     validationError: validation.error,
     playerId,
     saving,

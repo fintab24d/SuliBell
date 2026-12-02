@@ -319,4 +319,23 @@ if (parsedLrc.length !== 2 || parsedLrc[0].text !== 'Hello world' || parsedLrc[1
   throw new Error(`parseLrc szóköz megőrzés hibás: ${JSON.stringify(parsedLrc)}`)
 }
 
+const { mergeBestScores, mergeAdventOpenedDays } = await import('../src/lib/accountMerge.ts')
+const mergedScores = mergeBestScores({ snake: 120, weekend_dino: 80, invalid_key: 999 }, { snake: 90, catch_christmas: 210 })
+if (mergedScores.snake !== 120 || mergedScores.weekend_dino !== 80 || mergedScores.catch_christmas !== 210 || 'invalid_key' in mergedScores) {
+  throw new Error(`mergeBestScores hibás: ${JSON.stringify(mergedScores)}`)
+}
+const mergedDays = mergeAdventOpenedDays([1, 5, 10, 99], [2, 5, 12])
+if (mergedDays.join(',') !== '1,2,5,10,12') {
+  throw new Error(`mergeAdventOpenedDays hibás: ${JSON.stringify(mergedDays)}`)
+}
+
+const { normalizeRoles, hasAdminAllUnlockRole, hasStaffQuickRole } = await import('../src/lib/ranks.ts')
+const cleanRoles = normalizeRoles(['dj', 'owner', 'invalid', 'dj', 'tester'])
+if (cleanRoles.join(',') !== 'owner,dj,tester' || !hasAdminAllUnlockRole(cleanRoles) || !hasStaffQuickRole(cleanRoles)) {
+  throw new Error(`ranks logika hibás: ${JSON.stringify(cleanRoles)}`)
+}
+if (hasAdminAllUnlockRole(normalizeRoles(['mod', 'dj'])) || !hasStaffQuickRole(normalizeRoles(['mod']))) {
+  throw new Error('ranks jogosultsági elválasztás hibás')
+}
+
 console.log(`TZ=${process.env.TZ ?? '(rendszer)'}: ${n} teszt OK`)

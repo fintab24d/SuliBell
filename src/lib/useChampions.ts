@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { useAdminStatus } from './accountSync'
 import { supabase } from './supabase'
 import { voterId } from './voter'
 import { checkProfanity, isAnonymousName } from './moderation'
@@ -202,13 +203,14 @@ export function useChampions(schoolId: string | undefined, day: string, syncDom 
     }
   }, [])
 
+  const { isAdminUnlocked } = useAdminStatus(schoolId)
   const realTier: ChampionTier | null =
     champions.monthlyChampion?.playerId === myId
       ? 'monthly'
       : champions.weeklyChampion?.playerId === myId
         ? 'weekly'
         : null
-  const myTier: ChampionTier | null = previewTier ?? realTier
+  const myTier: ChampionTier | null = previewTier ?? realTier ?? (isAdminUnlocked ? 'monthly' : null)
 
   const toggleFrame = useCallback(() => {
     setFrameEnabled(prev => {
@@ -234,7 +236,7 @@ export function useChampions(schoolId: string | undefined, day: string, syncDom 
   }, [syncDom, myTier, frameEnabled])
 
   useEffect(() => {
-    if (!syncDom || !myTier) {
+    if (!syncDom || !myTier || (!realTier && !previewTier)) {
       setJustWon(false)
       return
     }
@@ -251,7 +253,7 @@ export function useChampions(schoolId: string | undefined, day: string, syncDom 
         window.dispatchEvent(new CustomEvent('sulibell:celebrate', { detail: { kind: 'confetti', power: 1.3 } }))
       }
     } catch { /* ignore */ }
-  }, [syncDom, myTier, previewTier, champions.prevMonthKey, champions.prevWeekKey])
+  }, [syncDom, myTier, realTier, previewTier, champions.prevMonthKey, champions.prevWeekKey])
 
   return {
     champions,

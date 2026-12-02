@@ -17,6 +17,10 @@ import { KIND, type Countdown } from './lib/kinds'
 import { CORE_RADIO_TRACKS, DEFAULT_RADIO_TRACKS, ROTATING_RADIO_TRACKS, XMAS_RADIO_TRACKS, getDailyRadioPlaylist, isRadioAnnouncement, isTrackInRadio, parseCustomRadioFromAnnouncements, saveCustomRadioTracksToDb, type RadioTrack } from './lib/radio'
 import { DISCORD_INVITE_URL, postToDiscord } from './lib/discord'
 import { cleanSongTitle, parseYouTubeId } from './lib/video'
+import { PROFILE_ROLES, normalizeRoles, type ProfileRoleId } from './lib/ranks'
+import { readSessionToken } from './lib/accountSync'
+import { invalidateDirectoryCache } from './lib/usePlayerDirectory'
+import { voterId } from './lib/voter'
 
 interface Full {
   id: string; name: string
@@ -63,12 +67,74 @@ export default function Admin() {
 
 function Login() {
   const [email, setEmail] = useState(''), [pw, setPw] = useState(''), [err, setErr] = useState('')
+  const [quickPw, setQuickPw] = useState('')
+  const [quickMsg, setQuickMsg] = useState('')
+  const [linked, setLinked] = useState<{ profileName: string; email: string } | null>(null)
+
+  useEffect(() => {
+    const token = readSessionToken()
+    const pid = voterId()
+    if (!token || !pid || !supabase) return
+    let cancelled = false
+    void (async () => {
+      try {
+        const { data: sch } = await supabase.from('schools').select('id').eq('slug', SCHOOL_SLUG).maybeSingle()
+        if (cancelled || !sch?.id) return
+        const { data: res } = await supabase.rpc('resolve_linked_admin_login', {
+          p_school: sch.id,
+          p_player: pid,
+          p_token: token,
+        })
+        if (!cancelled && res && (res as any).ok && (res as any).has_linked_admin && (res as any).email) {
+          setLinked({
+            profileName: String((res as any).profile_name || ''),
+            email: String((res as any).email),
+          })
+        }
+      } catch { /* ignore */ }
+    })()
+    return () => { cancelled = true }
+  }, [])
+
   const go = async (e: FormEvent) => {
     e.preventDefault()
     const { error } = await supabase.auth.signInWithPassword({ email, password: pw })
     if (error) setErr('Hibás email vagy jelszó.')
   }
+
+  const goQuick = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!linked) return
+    setQuickMsg('')
+    const { error } = await supabase.auth.signInWithPassword({ email: linked.email, password: quickPw })
+    if (error) setQuickMsg('Hibás jelszó.')
+  }
+
+  const sendQuickLink = async () => {
+    if (!linked) return
+    setQuickMsg('')
+    const { error } = await supabase.auth.signInWithOtp({
+      email: linked.email,
+      options: { emailRedirectTo: location.origin + '/admin' },
+    })
+    setQuickMsg(error ? 'Hiba a link küldésekor: ' + error.message : '📧 Belépési link elküldve a profilhoz kötött e-mail címre!')
+  }
+
   return <main className="admin"><h1>Admin belépés</h1>
+    {linked && (
+      <section className="card" style={{ marginBottom: 14, borderColor: 'color-mix(in srgb, var(--brand) 45%, var(--line))' }}>
+        <h3 style={{ marginTop: 0 }}>👤 Gyorsbelépés a profiloddal ({linked.profileName || 'Kapcsolt profil'})</h3>
+        <p style={{ margin: '0 0 8px', opacity: 0.85, fontSize: '0.9rem' }}>
+          Ez a játékosprofil össze van kapcsolva egy admin fiókkal — elég csak a jelszót beírnod vagy kérni egy Magic Linket:
+        </p>
+        <form onSubmit={goQuick} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <input type="password" placeholder="Admin jelszó" value={quickPw} onChange={e => setQuickPw(e.target.value)} required />
+          <button type="submit" className="cta">🔓 Belépés</button>
+          <button type="button" onClick={() => void sendQuickLink()}>📧 Magic Link</button>
+        </form>
+        {quickMsg && <p style={{ marginBottom: 0 }}>{quickMsg}</p>}
+      </section>
+    )}
     <form onSubmit={go} className="row">
       <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} required />
       <input type="password" placeholder="Jelszó" value={pw} onChange={e => setPw(e.target.value)} required />
@@ -101,16 +167,20 @@ function Panel() {
   const [radioBusy, setRadioBusy] = useState(false)
   const { songs: jbSongs, pendingSongs: jbPending, approveSong, removeSong, clearAllSongs } = useJukebox(d?.id, todayStr, false)
   const { board: arenaBoard, removeLeaderEntry, clearLeaderboard } = useArenaLeaderboard(d?.id, todayStr)
-  const [playerProfiles, setPlayerProfiles] = useState<{ player_id: string; player_name: string; has_pin: boolean; updated_at: string }[]>([])
+  const [playerProfiles, setPlayerProfiles] = useState<{ player_id: string; player_name: string; has_pin: boolean; vip_tier?: 'standard' | 'top' | null; vip_unlocked_at?: string | null; roles?: ProfileRoleId[]; updated_at: string }[]>([])
+  const [profileLinks, setProfileLinks] = useState<Record<string, { admin_user_id: string | null; admin_email: string | null; has_staff_pw: boolean; staff_perms: string[] | null }>>({})
+  const [staffEditPlayer, setStaffEditPlayer] = useState<string | null>(null)
+  const [staffPwInput, setStaffPwInput] = useState('')
+  const [staffPermsInput, setStaffPermsInput] = useState<string[]>(['videos', 'changes', 'announcements', 'menu'])
   const [pinResetRequests, setPinResetRequests] = useState<{ id: string; player_id: string; player_name: string; note: string; created_at: string }[]>([])
   const [profileFilter, setProfileFilter] = useState('')
   const [profileBusy, setProfileBusy] = useState(false)
   const loadProfiles = useCallback(async () => {
     if (!d?.id) return
-    const [profRes, reqRes] = await Promise.all([
+    const [profRes, reqRes, linkRes] = await Promise.all([
       supabase
         .from('player_profiles')
-        .select('player_id, player_name, has_pin, updated_at')
+        .select('player_id, player_name, has_pin, vip_tier, vip_unlocked_at, roles, updated_at')
         .eq('school_id', d.id)
         .order('updated_at', { ascending: false })
         .limit(200),
@@ -121,12 +191,27 @@ function Panel() {
         .eq('status', 'pending')
         .order('created_at', { ascending: false })
         .limit(50),
+      supabase.rpc('admin_list_profile_links', { p_school: d.id }),
     ])
     if (!profRes.error && Array.isArray(profRes.data)) {
-      setPlayerProfiles(profRes.data as any[])
+      setPlayerProfiles((profRes.data as any[]).map(p => ({ ...p, roles: normalizeRoles(p.roles) })))
     }
     if (!reqRes.error && Array.isArray(reqRes.data)) {
       setPinResetRequests(reqRes.data as any[])
+    }
+    if (!linkRes.error && Array.isArray(linkRes.data)) {
+      const map: Record<string, { admin_user_id: string | null; admin_email: string | null; has_staff_pw: boolean; staff_perms: string[] | null }> = {}
+      for (const row of linkRes.data as any[]) {
+        if (row?.player_id) {
+          map[String(row.player_id)] = {
+            admin_user_id: row.admin_user_id ? String(row.admin_user_id) : null,
+            admin_email: row.admin_email ? String(row.admin_email) : null,
+            has_staff_pw: Boolean(row.has_staff_pw),
+            staff_perms: Array.isArray(row.staff_perms) ? (row.staff_perms as string[]) : null,
+          }
+        }
+      }
+      setProfileLinks(map)
     }
   }, [d?.id])
   useEffect(() => { void loadProfiles() }, [loadProfiles])
@@ -1799,7 +1884,7 @@ function Panel() {
           )}
         </div>
 
-        <div className="row" style={{ marginBottom: 10 }}>
+        <div className="row" style={{ marginBottom: 10, gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           <input
             type="text"
             placeholder="Keresés név vagy osztály alapján (pl. 10.A)..."
@@ -1807,6 +1892,35 @@ function Panel() {
             onChange={e => setProfileFilter(e.target.value)}
             style={{ maxWidth: 320 }}
           />
+          {(() => {
+            const myId = voterId()
+            const myProf = myId ? playerProfiles.find(p => p.player_id === myId) : undefined
+            if (!myProf || profileLinks[myProf.player_id]?.admin_user_id) return null
+            return (
+              <button
+                type="button"
+                className="cta"
+                disabled={profileBusy}
+                onClick={async () => {
+                  setProfileBusy(true)
+                  try {
+                    const { data, error } = await supabase.rpc('admin_link_my_profile', { p_school: d.id, p_player: myProf.player_id, p_unlink: false })
+                    if (error || (data as any)?.ok === false) {
+                      setMsg('Hiba az összekapcsoláskor: ' + (error?.message || (data as any)?.error || 'ismeretlen'))
+                      return
+                    }
+                    invalidateDirectoryCache(d.id)
+                    await loadProfiles()
+                    setMsg(`Profil összekapcsolva az Admin fiókoddal: ${myProf.player_name}`)
+                  } finally {
+                    setProfileBusy(false)
+                  }
+                }}
+              >
+                🔗 Saját profilom ({myProf.player_name}) összekapcsolása
+              </button>
+            )
+          })()}
         </div>
 
         {(() => {
@@ -1818,26 +1932,107 @@ function Panel() {
             return <p><i>{playerProfiles.length === 0 ? 'Jelenleg még nincs mentett játékosprofil.' : 'Nincs a keresésnek megfelelő profil.'}</i></p>
           }
           return (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {filtered.map(p => (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              {filtered.map(p => {
+                const pRoles = normalizeRoles(p.roles)
+                const link = profileLinks[p.player_id]
+                const isEditingStaff = staffEditPlayer === p.player_id
+                return (
+                <div
+                  key={p.player_id}
+                  style={{
+                    borderBottom: '1px solid var(--line)',
+                    paddingBottom: 10,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                  }}
+                >
                 <div
                   className="row"
-                  key={p.player_id}
                   style={{
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    borderBottom: '1px solid var(--line)',
-                    paddingBottom: 6,
                     gap: 8,
                     flexWrap: 'wrap',
                   }}
                 >
                   <div>
                     <b>{p.player_name}</b>
+                    {p.vip_tier === 'top' && <span style={{ marginLeft: 6, color: '#ffd700', fontWeight: 700 }}>⭐ Top VIP</span>}
+                    {p.vip_tier === 'standard' && <span style={{ marginLeft: 6, color: '#5cf0ff', fontWeight: 700 }}>💎 VIP</span>}
+                    {link?.admin_user_id && <span style={{ marginLeft: 6, color: '#39ff7a', fontWeight: 700 }}>🔗 Admin ({link.admin_email || 'fiók'})</span>}
+                    {link?.has_staff_pw && !link?.admin_user_id && <span style={{ marginLeft: 6, color: '#38bdf8', fontWeight: 700 }}>⚔️ Moderátor jelszó aktív</span>}
                     {' '}• <span>{p.has_pin ? '🔒 PIN aktív' : '🔓 PIN nullázva'}</span>
                     {' '}• <small>{new Date(p.updated_at).toLocaleDateString('hu-HU')}</small>
                   </div>
-                  <div className="row" style={{ gap: 6 }}>
+                  <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      disabled={profileBusy}
+                      onClick={async () => {
+                        const unlink = Boolean(link?.admin_user_id)
+                        if (unlink && !confirm(`Leválasztod az Admin fiókot "${p.player_name}" profiljáról?`)) return
+                        setProfileBusy(true)
+                        try {
+                          const { data, error } = await supabase.rpc('admin_link_my_profile', { p_school: d.id, p_player: p.player_id, p_unlink: unlink })
+                          if (error || (data as any)?.ok === false) {
+                            setMsg('Hiba: ' + (error?.message || (data as any)?.error || 'ismeretlen'))
+                            return
+                          }
+                          invalidateDirectoryCache(d.id)
+                          await loadProfiles()
+                          setMsg(unlink ? `Admin leválasztva: ${p.player_name}` : `Admin összekapcsolva: ${p.player_name}`)
+                        } finally {
+                          setProfileBusy(false)
+                        }
+                      }}
+                    >
+                      {link?.admin_user_id ? '❌ Admin leválasztása' : '🔗 Saját Admin'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={profileBusy}
+                      onClick={() => {
+                        if (isEditingStaff) {
+                          setStaffEditPlayer(null)
+                        } else {
+                          setStaffEditPlayer(p.player_id)
+                          setStaffPwInput('')
+                          setStaffPermsInput(link?.staff_perms ?? ['videos', 'changes', 'announcements', 'menu'])
+                        }
+                      }}
+                    >
+                      ⚡ Moderátor jelszó
+                    </button>
+                    <select
+                      aria-label={`VIP rang: ${p.player_name}`}
+                      disabled={profileBusy}
+                      value={p.vip_tier || ''}
+                      onChange={async e => {
+                        const nextTier = e.target.value || null
+                        setProfileBusy(true)
+                        try {
+                          const { data, error } = await supabase.rpc('admin_set_player_vip', {
+                            p_school: d.id,
+                            p_player: p.player_id,
+                            p_tier: nextTier,
+                          })
+                          if (error || (data as any)?.ok === false) {
+                            setMsg('Hiba a VIP beállításakor: ' + (error?.message || (data as any)?.error || 'ismeretlen'))
+                            return
+                          }
+                          await loadProfiles()
+                          setMsg(`VIP rang frissítve (${p.player_name}): ${nextTier === 'top' ? 'Top VIP' : nextTier === 'standard' ? 'Standard VIP' : 'Nincs VIP'}`)
+                        } finally {
+                          setProfileBusy(false)
+                        }
+                      }}
+                    >
+                      <option value="">VIP: Nincs</option>
+                      <option value="standard">💎 Standard VIP</option>
+                      <option value="top">⭐ Top VIP</option>
+                    </select>
                     {p.has_pin && (
                       <button
                         type="button"
@@ -1889,7 +2084,138 @@ function Panel() {
                     </button>
                   </div>
                 </div>
-              ))}
+                <div className="row" style={{ gap: 5, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <small style={{ opacity: 0.72, marginRight: 2 }}>Rangok:</small>
+                  {PROFILE_ROLES.map(r => {
+                    const has = pRoles.includes(r.id)
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        disabled={profileBusy}
+                        className="dc-role-pill"
+                        style={{
+                          cursor: 'pointer',
+                          opacity: has ? 1 : 0.42,
+                          '--rc': r.color,
+                          '--rbg': has ? r.bg : 'transparent',
+                          '--rbd': has ? r.border : 'var(--line)',
+                        } as React.CSSProperties}
+                        onClick={async () => {
+                          const nextRoles = has ? pRoles.filter(x => x !== r.id) : [...pRoles, r.id]
+                          setProfileBusy(true)
+                          try {
+                            const { data, error } = await supabase.rpc('admin_set_player_roles', {
+                              p_school: d.id,
+                              p_player: p.player_id,
+                              p_roles: nextRoles,
+                            })
+                            if (error || (data as any)?.ok === false) {
+                              setMsg('Hiba a rang módosításakor: ' + (error?.message || (data as any)?.error || 'ismeretlen'))
+                              return
+                            }
+                            invalidateDirectoryCache(d.id)
+                            await loadProfiles()
+                          } finally {
+                            setProfileBusy(false)
+                          }
+                        }}
+                      >
+                        <i className="dc-role-dot" aria-hidden="true" />
+                        <span>{r.icon}</span>
+                        <b>{r.label}</b>
+                      </button>
+                    )
+                  })}
+                </div>
+                {isEditingStaff && (
+                  <div className="row" style={{ gap: 8, flexWrap: 'wrap', padding: 8, borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid var(--line)' }}>
+                    <input
+                      type="password"
+                      placeholder="Új Moderátor jelszó (min. 6 karakter)"
+                      value={staffPwInput}
+                      onChange={e => setStaffPwInput(e.target.value)}
+                      style={{ minWidth: 220 }}
+                    />
+                    {([
+                      ['videos', '🎵 Zenegép + PIN'],
+                      ['changes', '📢 Helyettesítés'],
+                      ['announcements', '🚨 Sáv'],
+                      ['menu', '🍽️ Menza'],
+                    ] as const).map(([area, label]) => (
+                      <label key={area} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: '0.82rem' }}>
+                        <input
+                          type="checkbox"
+                          checked={staffPermsInput.includes(area)}
+                          onChange={e => {
+                            setStaffPermsInput(prev => e.target.checked ? [...prev, area] : prev.filter(x => x !== area))
+                          }}
+                        />
+                        {label}
+                      </label>
+                    ))}
+                    <button
+                      type="button"
+                      className="cta"
+                      disabled={profileBusy || staffPwInput.trim().length < 6}
+                      onClick={async () => {
+                        setProfileBusy(true)
+                        try {
+                          const { data, error } = await supabase.rpc('admin_set_staff_access', {
+                            p_school: d.id,
+                            p_player: p.player_id,
+                            p_staff_password: staffPwInput.trim(),
+                            p_perms: staffPermsInput,
+                            p_clear: false,
+                          })
+                          if (error || (data as any)?.ok === false) {
+                            setMsg('Hiba a moderátor jelszó mentésekor: ' + (error?.message || (data as any)?.error || 'ismeretlen'))
+                            return
+                          }
+                          setStaffEditPlayer(null)
+                          await loadProfiles()
+                          setMsg(`Moderátor gyorsjelszó beállítva: ${p.player_name}`)
+                        } finally {
+                          setProfileBusy(false)
+                        }
+                      }}
+                    >
+                      💾 Mentés
+                    </button>
+                    {link?.has_staff_pw && (
+                      <button
+                        type="button"
+                        disabled={profileBusy}
+                        onClick={async () => {
+                          setProfileBusy(true)
+                          try {
+                            const { data, error } = await supabase.rpc('admin_set_staff_access', {
+                              p_school: d.id,
+                              p_player: p.player_id,
+                              p_staff_password: '',
+                              p_perms: null,
+                              p_clear: true,
+                            })
+                            if (error || (data as any)?.ok === false) {
+                              setMsg('Hiba a törléskor: ' + (error?.message || (data as any)?.error || 'ismeretlen'))
+                              return
+                            }
+                            setStaffEditPlayer(null)
+                            await loadProfiles()
+                            setMsg(`Moderátor hozzáférés törölve: ${p.player_name}`)
+                          } finally {
+                            setProfileBusy(false)
+                          }
+                        }}
+                      >
+                        🗑️ Törlés
+                      </button>
+                    )}
+                  </div>
+                )}
+                </div>
+                )
+              })}
             </div>
           )
         })()}

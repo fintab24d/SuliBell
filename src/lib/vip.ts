@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { isEffectiveAdminUnlocked, queueAccountPatch, readSessionToken, syncVipStatusFromServer, useAdminStatus } from './accountSync'
 import { supabase } from './supabase'
 import type { BellSoundStyle } from './sound'
+import { voterId } from './voter'
 
 export type VipTier = 'standard' | 'top'
 export type VipThemeId = 'neon-green' | 'cyberpunk-purple' | 'blood-red' | 'oled-black' | 'gold-vip'
@@ -68,6 +70,9 @@ const DEFAULT_PREFS: VipPrefs = {
 }
 
 export function loadVipStatus(): VipStatus {
+  if (typeof window !== 'undefined' && isEffectiveAdminUnlocked()) {
+    return { active: true, tier: 'top' }
+  }
   try {
     const raw = localStorage.getItem(VIP_STATUS_KEY)
     if (!raw) return DEFAULT_STATUS
@@ -143,21 +148,38 @@ if (typeof window !== 'undefined') {
 export interface VerifyVipResult {
   valid: boolean
   tier?: VipTier
+  unlockedAt?: number
+  alreadyOwned?: boolean
+  needsProfile?: boolean
   usedCount?: number
   maxUses?: number
   error?: string
 }
 
-export async function verifyVipCodeRpc(inputCode: string): Promise<VerifyVipResult> {
+export async function verifyVipCodeRpc(inputCode: string, schoolId?: string): Promise<VerifyVipResult> {
   const clean = inputCode.trim()
   if (!clean) {
     return { valid: false, error: 'Add meg a VIP kódot!' }
   }
-  if (!supabase) {
+  if (!supabase || !schoolId) {
     return { valid: false, error: 'A Supabase kapcsolat jelenleg nem elérhető.' }
   }
+  const token = readSessionToken()
+  const playerId = voterId()
+  if (!token || !playerId) {
+    return {
+      valid: false,
+      needsProfile: true,
+      error: 'Előbb lépj be vagy hozz létre PIN-kódos Játékosprofilt, hogy a VIP kód a fiókodhoz kapcsolódjon!',
+    }
+  }
   try {
-    const { data, error } = await supabase.rpc('verify_vip_code', { input_code: clean })
+    const { data, error } = await supabase.rpc('redeem_vip_code_for_profile', {
+      p_school: schoolId,
+      p_player: playerId,
+      p_token: token,
+      p_code: clean,
+    })
     if (error) {
       return { valid: false, error: `Ellenőrzési hiba: ${error.message}` }
     }
@@ -166,12 +188,19 @@ export async function verifyVipCodeRpc(inputCode: string): Promise<VerifyVipResu
       return {
         valid: true,
         tier,
-        usedCount: typeof data.used_count === 'number' ? data.used_count : undefined,
-        maxUses: typeof data.max_uses === 'number' ? data.max_uses : undefined,
+        alreadyOwned: Boolean(data.already_owned),
+        unlockedAt: typeof data.unlocked_at === 'number' ? data.unlocked_at : Date.now(),
+      }
+    }
+    if (data?.reason === 'auth_required') {
+      return {
+        valid: false,
+        needsProfile: true,
+        error: 'A VIP kód beváltásához erősítsd meg a PIN-kódos Játékosprofilodat!',
       }
     }
     if (data?.reason === 'limit_reached') {
-      return { valid: false, error: 'Ez a VIP kód már elérte a maximális felhasználási limitet.' }
+      return { valid: false, error: 'Ezt a VIP kódot már beváltotta valaki más, és egy kód csak egy fiókhoz köthető.' }
     }
     return { valid: false, error: 'Érvénytelen VIP kód. Ellenőrizd az elírást!' }
   } catch {
@@ -179,13 +208,15 @@ export async function verifyVipCodeRpc(inputCode: string): Promise<VerifyVipResu
   }
 }
 
-export function useVip() {
+export function useVip(schoolId?: string) {
+  const { isAdminUnlocked } = useAdminStatus(schoolId)
   const [status, setStatus] = useState<VipStatus>(loadVipStatus)
   const [prefs, setPrefs] = useState<VipPrefs>(loadVipPrefs)
+  const effectiveStatus: VipStatus = isAdminUnlocked ? { active: true, tier: 'top' } : status
 
   useEffect(() => {
-    applyVipThemeToDom(status, prefs)
-  }, [status, prefs])
+    applyVipThemeToDom(effectiveStatus, prefs)
+  }, [effectiveStatus, prefs])
 
   useEffect(() => {
     const sync = () => {
@@ -201,23 +232,26 @@ export function useVip() {
   }, [])
 
   const unlockWithCode = useCallback(async (code: string): Promise<VerifyVipResult> => {
-    const res = await verifyVipCodeRpc(code)
+    const res = await verifyVipCodeRpc(code, schoolId)
     if (res.valid && res.tier) {
       const next: VipStatus = {
         active: true,
         tier: res.tier,
-        unlockedAt: Date.now(),
+        unlockedAt: res.unlockedAt ?? Date.now(),
       }
+      syncVipStatusFromServer(res.tier, next.unlockedAt)
       saveVipStatus(next)
       setStatus(next)
+      queueAccountPatch({ vipPrefs: loadVipPrefs() as unknown as Record<string, unknown> })
     }
     return res
-  }, [])
+  }, [schoolId])
 
   const updatePrefs = useCallback((patch: Partial<VipPrefs>) => {
     setPrefs(prev => {
       const next = { ...prev, ...patch }
       saveVipPrefs(next)
+      queueAccountPatch({ vipPrefs: next as unknown as Record<string, unknown> })
       return next
     })
   }, [])
@@ -227,7 +261,7 @@ export function useVip() {
     setStatus(DEFAULT_STATUS)
   }, [])
 
-  return { status, prefs, unlockWithCode, updatePrefs, resetVip }
+  return { status: effectiveStatus, prefs, unlockWithCode, updatePrefs, resetVip }
 }
 
 function normalizeClassName(raw?: string | null): string {

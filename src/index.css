@@ -6091,3 +6091,222 @@ iframe {
 :root[data-potato="1"] .weekend-rot-pill.is-now {
   box-shadow: none !important;
 }
+
+.profile-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.profile-vip-pill,
+.profile-sync-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+}
+.profile-vip-pill {
+  background: rgba(255, 215, 0, 0.16);
+  border: 1px solid rgba(255, 215, 0, 0.45);
+  color: #fde68a;
+}
+.profile-sync-pill {
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  color: var(--mut);
+}
+.profile-sync-pill.on {
+  background: rgba(57, 255, 122, 0.14);
+  border-color: rgba(57, 255, 122, 0.42);
+  color: #86efac;
+}
+[data-theme="light"] .profile-vip-pill {
+  background: rgba(234, 179, 8, 0.18);
+  color: #92400e;
+}
+[data-theme="light"] .profile-sync-pill.on {
+  background: rgba(22, 163, 74, 0.14);
+  color: #166534;
+}
+
+/* ==================== DISCORD-STÍLUSÚ PROFILRANGOK & GYORS ADMIN ==================== */
+.dc-role-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  vertical-align: middle;
+}
+.dc-role-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font: 700 0.72rem/1.3 var(--f);
+  color: var(--rc, #e2e8f0);
+  background: var(--rbg, rgba(148, 163, 184, 0.16));
+  border: 1px solid var(--rbd, rgba(148, 163, 184, 0.35));
+  white-space: nowrap;
+}
+.dc-role-pill b {
+  font-weight: 700;
+}
+.dc-role-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rc, #e2e8f0);
+  box-shadow: 0 0 6px var(--rc, transparent);
+  flex-shrink: 0;
+}
+.dc-role-pill.compact {
+  padding: 1px 6px;
+  font-size: 0.65rem;
+  gap: 3px;
+}
+.dc-role-pill.compact .dc-role-dot {
+  width: 5px;
+  height: 5px;
+}
+
+.profile-god-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.3;
+  background: rgba(244, 63, 94, 0.16);
+  border: 1px solid rgba(244, 63, 94, 0.45);
+  color: #fda4af;
+}
+.profile-admin-btn,
+.staff-hdr-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  font: 700 0.8rem var(--f);
+  cursor: pointer;
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.22), rgba(168, 85, 247, 0.22));
+  border: 1px solid rgba(244, 63, 94, 0.48);
+  color: #fecdd3;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.profile-admin-btn:hover,
+.staff-hdr-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.1);
+}
+
+.quick-admin-modal {
+  max-width: 640px;
+}
+.qa-full-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+.qa-auth-box {
+  display: grid;
+  gap: 12px;
+  padding: 6px 0;
+}
+.qa-auth-desc {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--mut);
+}
+.qa-auth-form {
+  display: grid;
+  gap: 8px;
+}
+.qa-body {
+  display: grid;
+  gap: 12px;
+}
+.qa-sec {
+  display: grid;
+  gap: 10px;
+}
+.qa-sec h4,
+.qa-block h4 {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+}
+.qa-block {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--line);
+  display: grid;
+  gap: 8px;
+}
+.qa-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.86rem;
+}
+.qa-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.qa-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+}
+.qa-list li > div:first-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.qa-list li small {
+  color: var(--mut);
+  font-size: 0.78rem;
+}
+.qa-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.qa-foot a {
+  text-decoration: none;
+}
+
+[data-theme="light"] .dc-role-pill {
+  color: color-mix(in srgb, var(--rc, #1e1b4b) 72%, #0f172a);
+}
+[data-theme="light"] .profile-god-pill {
+  color: #9f1239;
+}
+[data-theme="light"] .profile-admin-btn,
+[data-theme="light"] .staff-hdr-btn {
+  color: #881337;
+  background: linear-gradient(135deg, rgba(244, 63, 94, 0.14), rgba(168, 85, 247, 0.14));
+}
+
+:root[data-potato="1"] .dc-role-dot {
+  box-shadow: none !important;
+}

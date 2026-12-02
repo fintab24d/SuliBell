@@ -20,6 +20,7 @@ const Arena = lazy(() => import('./Arena'))
 const GamesPage = lazy(() => import('./pages/GamesPage'))
 const MediaPage = lazy(() => import('./pages/MediaPage'))
 const VipModal = lazy(() => import('./VipModal'))
+const QuickAdminModal = lazy(() => import('./QuickAdminModal'))
 const AdventModal = lazy(() => import('./AdventModal'))
 const MyScheduleModal = lazy(() => import('./MySchedule'))
 const NewYearEffect = lazy(() => import('./NewYearEffect'))
@@ -58,7 +59,8 @@ import { isRadioAnnouncement, parseCustomRadioFromAnnouncements, type RadioTrack
 import { buildMusicWindows, type MusicWindow } from './lib/musicSync'
 import { useMusicSync } from './lib/useMusicSync'
 import { useChampions } from './lib/useChampions'
-import { FOCUS_PROFILE_EVENT, usePlayerProfile } from './lib/usePlayerProfile'
+import { FOCUS_PROFILE_EVENT, focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
+import { OPEN_QUICK_ADMIN_EVENT } from './lib/accountSync'
 import { PlayerProfileCard } from './PlayerProfileCard'
 import { DISCORD_INVITE_URL, fetchDiscordSync, type DiscordAnnouncementItem } from './lib/discord'
 import { updateSandbox, useSandbox, type SandboxConfig } from './lib/sandbox'
@@ -493,7 +495,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     if (!next) setCtxOn(await enableAudio())
   }
   const audioOn = !muted && ctxOn
-  const vip = useVip()
+  const vip = useVip(data?.id)
   const hasCustomVipTheme = vip.status.active && vip.prefs.theme !== 'neon-green'
   const advent = useAdvent(hasCustomVipTheme)
   const devXmasPreview = import.meta.env.DEV && typeof location !== 'undefined' && /[?&]xmaspreview=1\b/.test(location.search)
@@ -583,6 +585,13 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   const { myTier: champTier } = useChampions(data?.id, z?.date ?? '', true)
   const profile = usePlayerProfile(data?.id)
   const [profileModalOpen, setProfileModalOpen] = useState(false)
+  const [quickAdminOpen, setQuickAdminOpen] = useState(false)
+
+  useEffect(() => {
+    const onOpenQa = () => setQuickAdminOpen(true)
+    window.addEventListener(OPEN_QUICK_ADMIN_EVENT, onOpenQa)
+    return () => window.removeEventListener(OPEN_QUICK_ADMIN_EVENT, onOpenQa)
+  }, [])
 
   useEffect(() => {
     const onFocusProfile = (ev: Event) => {
@@ -1436,6 +1445,16 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                 {champTier === 'monthly' ? '💎 Havi Bajnok' : '🏆 Heti Bajnok'}
               </span>
             )}
+            {profile.hasStaffAccess && (
+              <button
+                type="button"
+                className="staff-hdr-btn"
+                onClick={() => setQuickAdminOpen(true)}
+                title={profile.isAdminUnlocked ? 'Admin Gyorsmenü megnyitása' : 'Moderátor gyorsmenü megnyitása'}
+              >
+                {profile.isAdminUnlocked ? '🛡️ Admin' : '⚔️ Moderátor'}
+              </button>
+            )}
             <button
               type="button"
               className={`profile-hdr-btn${profile.valid ? ' on' : ''}`}
@@ -1897,6 +1916,12 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               muted={muted}
               vipStatus={vip.status}
               vipPrefs={vip.prefs}
+              profileName={profile.valid ? profile.cleanName : ''}
+              hasPinSession={profile.hasSession}
+              onOpenProfile={() => {
+                setVipModal(prev => ({ ...prev, open: false }))
+                focusPlayerProfile()
+              }}
               onUnlock={vip.unlockWithCode}
               onUpdatePrefs={handleUpdateVipPrefs}
               onResetVip={vip.resetVip}
@@ -1958,6 +1983,17 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               <PlayerProfileCard schoolId={data.id} modal onSaved={() => setProfileModalOpen(false)} />
             </div>
           </div>
+        )}
+        {quickAdminOpen && (
+          <Suspense fallback={null}>
+            <QuickAdminModal
+              open={quickAdminOpen}
+              schoolId={data.id}
+              schoolName={data.name}
+              day={z.date}
+              onClose={() => setQuickAdminOpen(false)}
+            />
+          </Suspense>
         )}
         {overlay}
       </main>
