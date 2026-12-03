@@ -325,12 +325,13 @@ export class FxEngine {
     private canvasFg?: HTMLCanvasElement | null,
     private tv = false
   ) {
-    const ctxOpts = { alpha: true, desynchronized: true } as CanvasRenderingContext2DSettings
+    const ctxOpts: CanvasRenderingContext2DSettings = { alpha: true }
     const cBg = canvasBg.getContext('2d', ctxOpts) ?? canvasBg.getContext('2d')
     if (!cBg) throw new Error('A háttér canvas nem érhető el')
     this.ctxBg = cBg
     if (canvasFg) {
       this.ctxFg = canvasFg.getContext('2d', ctxOpts) ?? canvasFg.getContext('2d')
+      canvasFg.style.visibility = 'hidden'
     }
     const cores = typeof navigator !== 'undefined' ? (navigator.hardwareConcurrency || 4) : 4
     const mem = typeof navigator !== 'undefined' ? ((navigator as { deviceMemory?: number }).deviceMemory || 8) : 8
@@ -1139,6 +1140,11 @@ export class FxEngine {
     if (this.canvasFg) {
       this.canvasFg.width = Math.round(w * this.dpr)
       this.canvasFg.height = Math.round(h * this.dpr)
+      if (this.ctxFg) {
+        this.ctxFg.setTransform(1, 0, 0, 1, 0, 0)
+        this.ctxFg.clearRect(0, 0, this.canvasFg.width, this.canvasFg.height)
+      }
+      this.fgDirty = false
     }
     this.w = w; this.h = h
     this.sc = Math.max(0.6, Math.min(1.5, Math.min(w, h) / 900))
@@ -1789,9 +1795,15 @@ export class FxEngine {
         cFg.clearRect(0, 0, this.canvasFg.width, this.canvasFg.height)
         this.fgDirty = false
       }
+      if (this.canvasFg && this.canvasFg.style.visibility !== 'hidden') {
+        this.canvasFg.style.visibility = 'hidden'
+      }
       return
     }
     this.fgDirty = true
+    if (this.canvasFg && this.canvasFg.style.visibility !== 'visible') {
+      this.canvasFg.style.visibility = 'visible'
+    }
 
     if (this.ctxFg) {
       cFg.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)

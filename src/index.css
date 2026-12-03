@@ -428,10 +428,10 @@ label.btn:hover{border-color:var(--brand)}
 /* ===== 3.0: neon részecskék, fényfolt, csengetési effektek, szavazás ===== */
 :root{--spot:rgba(255,255,255,.08)}
 [data-theme=light]{--spot:rgba(196,21,127,.08)}
-.fxcanvas,.fxcanvas-bg{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;contain:strict}
-.fx-ledges-root{position:absolute;top:0;left:0;width:0;height:0;overflow:visible;z-index:10;pointer-events:none;contain:layout style}
+.fxcanvas,.fxcanvas-bg{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.fx-ledges-root{position:absolute;top:0;left:0;width:0;height:0;overflow:visible;z-index:10;pointer-events:none}
 .fx-ledge{position:absolute;top:0;left:0;pointer-events:none;will-change:transform}
-.fxcanvas-fg{position:fixed;inset:0;width:100%;height:100%;z-index:10;pointer-events:none;contain:strict}
+.fxcanvas-fg{position:fixed;inset:0;width:100%;height:100%;z-index:10;pointer-events:none}
 [data-style=neon] :is(.panel,.bento-hdr,.ev,.stat,.wd):hover{background-image:radial-gradient(380px circle at var(--mx,50%) var(--my,50%),var(--spot),transparent 65%)}
 
 /* Az utolsó 10 másodperc */
@@ -991,9 +991,8 @@ main.tv{padding:clamp(6px,.9vh,14px) clamp(10px,1.2vw,20px);gap:clamp(6px,.9vh,1
 .p-arr{font-weight:700;color:var(--n-cyan,var(--lesson));font-size:.95rem;opacity:.8}
 
 /* ==================== GPU RÉTEG OPTIMALIZÁLÁS ==================== */
-.panel{contain:layout style}
-.ev,.stat,.wd,.music-viz,.viz-bars,.ring{contain:layout style paint}
-.fx,.fx-bg,.fx-fg,.fx-ledges-root,.fx-ledge,body::before,.ticks,.viz-disc.spin,.viz-bar,.adv-flame,.kofi-panel::before,.kofi-panel::after,.xmas-sleigh-runner,.xmas-peek-actor{transform:translate3d(0,0,0);will-change:transform;backface-visibility:hidden}
+.viz-disc.spin,.xmas-sleigh-runner,.xmas-peek-actor{will-change:transform}
+@media (pointer:coarse){body::before{animation:none}}
 [data-perf=lite] .panel,[data-perf=lite] .bento-hdr,[data-perf=lite] .ev,[data-perf=lite] .ticker,[data-perf=lite] .admin{-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--panel) 86%,var(--bg, #0b0e1f))}
 [data-perf=lite] .ticks{filter:none;animation:none}
 [data-perf=lite] body::before,[data-perf=lite] .mark,[data-perf=lite] .l.now .chip,[data-perf=lite] .cta{animation:none}
