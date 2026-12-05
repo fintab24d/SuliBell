@@ -19,7 +19,7 @@ const knownNamesCache = new Map<string, { names: string[]; at: number }>()
 const KNOWN_NAMES_TTL_MS = 30_000
 
 export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, compact = false, modal = false, onSaved }: PlayerProfileCardProps) {
-  const { cleanName, valid, hasPin, hasSession, roles, hasStaffAccess, isAdmin, isAllUnlocked, saving, saveError, clearSaveError, saveName, loginWithPin, requestPinReset, logout } = usePlayerProfile(schoolId)
+  const { cleanName, valid, hasPin, hasSession, roles, hasStaffAccess, isAdmin, isAllUnlocked, canTestLab, saving, saveError, clearSaveError, saveName, loginWithPin, requestPinReset, logout } = usePlayerProfile(schoolId)
   const [vipStatus, setVipStatus] = useState<VipStatus>(() => loadVipStatus())
   useEffect(() => {
     const syncVip = () => setVipStatus(loadVipStatus())
@@ -229,6 +229,15 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
               >
                 {isAdmin ? '🛡️ Admin menü' : '⚔️ Moderátor menü'}
               </button>
+            )}
+            {canTestLab && (
+              <a
+                className="profile-testlab-btn"
+                href="/teszteles"
+                onClick={() => { if (modal) onSaved?.() }}
+              >
+                🧪 Tesztelő Labor
+              </a>
             )}
             {!hasSession && (
               <button

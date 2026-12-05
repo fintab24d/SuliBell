@@ -6,6 +6,8 @@ import { addDays, fmtHM, toSec, type Schedule } from './lib/engine'
 import { loadAllLocalSongs, useJukebox, type SongWish } from './Jukebox'
 import { useArenaLeaderboard } from './Arena'
 import { DEFAULT_MAINT, isMaintAnnouncement, useMaintenance } from './lib/maintenance'
+import { BETA_FEATURES, isBetaAnnouncement, parseBetaLiveIds } from './lib/betaFeatures'
+import { saveBetaLiveIds } from './lib/betaRelease'
 import { isPartnersAnnouncement, parsePartnersFromAnnouncements, savePartnersToDb, type PartnerSite } from './lib/partners'
 import { isKofiAnnouncement, parseKofiFromAnnouncements, saveKofiToDb, formatDonationAmount, grantDiscordVipRole } from './lib/kofi'
 import { loadVisitStats, useOnlinePresence, type VisitStatRow } from './lib/visits'
@@ -18,7 +20,7 @@ import { CORE_RADIO_TRACKS, DEFAULT_RADIO_TRACKS, ROTATING_RADIO_TRACKS, XMAS_RA
 import { DISCORD_INVITE_URL, postToDiscord } from './lib/discord'
 import { cleanSongTitle, parseYouTubeId } from './lib/video'
 import { PROFILE_ROLES, normalizeRoles, type ProfileRoleId } from './lib/ranks'
-import { readSessionToken } from './lib/accountSync'
+import { isEffectiveTestLab, readSessionToken } from './lib/accountSync'
 import { invalidateDirectoryCache } from './lib/usePlayerDirectory'
 import { voterId } from './lib/voter'
 
@@ -481,7 +483,11 @@ function Panel() {
     <header>
       <h1>Admin – {d.name}</h1>
       <div className="row" style={{ margin: 0 }}>
-        {!isMusicDeleteOnly && <a className="btn" href="/teszt" target="_blank" rel="noreferrer" title="Privát tesztoldal megnyitása, amit mások nem látnak">🧪 Teszt oldal (/teszt)</a>}
+        {isEffectiveTestLab() && (
+          <a className="btn" href="/teszteles" target="_blank" rel="noreferrer" title="Tesztelő Labor megnyitása (csak Tesztelő és Tulajdonos ranggal)">
+            🧪 Tesztelő Labor (/teszteles)
+          </a>
+        )}
         <button onClick={() => supabase.auth.signOut()}>Kilépés</button>
       </div>
     </header>
@@ -710,6 +716,57 @@ function Panel() {
         </div>
       </section>
     )}
+
+    {can('settings') && (() => {
+      const liveBetaIds = parseBetaLiveIds(d.announcements)
+      const toggleBetaLive = async (id: string, enable: boolean) => {
+        const nextSet = new Set(liveBetaIds)
+        if (enable) nextSet.add(id)
+        else nextSet.delete(id)
+        const res = await saveBetaLiveIds(d.id, Array.from(nextSet))
+        if (!res.ok) {
+          setMsg('Hiba a béta mentésekor: ' + (res.error ?? 'ismeretlen hiba'))
+          return
+        }
+        setMsg(enable ? '🚀 Funkció élesítve a főoldalon mindenkinek!' : '⏪ Funkció visszaállítva csak /teszteles módba.')
+        await load(true)
+      }
+      return (
+        <section>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <h2>🧪 Béta Funkciók &amp; Fokozatos Élesítés (/teszteles → Főoldal)</h2>
+            <a className="btn" href="/teszteles" style={{ textDecoration: 'none' }}>🧪 Ugrás a Tesztelő Laborba</a>
+          </div>
+          <p className="meta">
+            Az új fejlesztések alapból először csak a <code>/teszteles</code> oldalon jelennek meg a tesztelőknek és a tulajdonosnak. Ha egy funkció készen áll, itt egy kattintással élesre kapcsolhatod a főoldalon is (újratelepítés nélkül).
+          </p>
+          <div style={{ display: 'grid', gap: 10 }}>
+            {BETA_FEATURES.map(f => {
+              const isLive = liveBetaIds.has(f.id) || f.defaultLive
+              return (
+                <div key={f.id} className="row" style={{ justifyContent: 'space-between', padding: '10px 12px', borderRadius: 12, border: '1px solid var(--line)', background: 'rgba(255,255,255,.03)' }}>
+                  <div style={{ display: 'grid', gap: 2 }}>
+                    <b>{f.icon} {f.title} <small style={{ opacity: 0.7 }}>({f.id})</small></b>
+                    <small className="meta" style={{ margin: 0 }}>{f.desc}</small>
+                  </div>
+                  <div className="row" style={{ gap: 8 }}>
+                    <span className="pill" style={{ background: isLive ? 'rgba(57,255,122,.16)' : 'rgba(45,212,191,.16)', color: isLive ? '#86efac' : '#99f6e4' }}>
+                      {isLive ? '🟢 Éles a főoldalon' : '🧪 Csak /teszteles'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => toggleBetaLive(f.id, !isLive)}
+                    >
+                      {isLive ? '⏪ Csak /teszteles' : '🚀 Élesítés a főoldalra'}
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )
+    })()}
 
     {can('schedules') && <section><h2>Csengetési rendek</h2>
       <div className="row">{d.schedules.map(s => <button key={s.id} className={s.id === cur?.id ? 'on' : ''} onClick={() => setSel(s.id)}>{s.name}{s.is_default ? ' ★' : ''}</button>)}
@@ -951,9 +1008,9 @@ function Panel() {
     {can('announcements') && <section>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <h2>Közlemények (főoldal és TV)</h2>
-        {(d.announcements ?? []).filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text)).length > 0 && <button type="button" onClick={() => confirm('Biztosan törlöd az összes közleményt?') && run(supabase.from('announcements').delete().eq('school_id', d.id).not('text', 'like', '__MAINT__:%').not('text', 'like', '__PARTNERS__:%').not('text', 'like', '__KOFI__:%').not('text', 'like', '__BANNED_WORDS__:%').not('text', 'like', '__RADIO__:%').not('text', 'like', '__DJ_NOW__:%'))}>↺ Összes közlemény törlése</button>}
+        {(d.announcements ?? []).filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text)).length > 0 && <button type="button" onClick={() => confirm('Biztosan törlöd az összes közleményt?') && run(supabase.from('announcements').delete().eq('school_id', d.id).not('text', 'like', '__MAINT__:%').not('text', 'like', '__PARTNERS__:%').not('text', 'like', '__KOFI__:%').not('text', 'like', '__BANNED_WORDS__:%').not('text', 'like', '__RADIO__:%').not('text', 'like', '__DJ_NOW__:%').not('text', 'like', '__BETA__:%'))}>↺ Összes közlemény törlése</button>}
       </div>
-      {(d.announcements ?? []).filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text)).map(n => <div className="row" key={n.id}>{n.text}{n.active_until ? ` (eddig: ${n.active_until})` : ''}
+      {(d.announcements ?? []).filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text)).map(n => <div className="row" key={n.id}>{n.text}{n.active_until ? ` (eddig: ${n.active_until})` : ''}
         <button onClick={() => setAn({ text: n.text, until: n.active_until ?? '' })}>Szerkesztés</button>
         <button onClick={() => run(supabase.from('announcements').delete().eq('id', n.id))}>Törlés</button></div>)}
       <div className="row"><input style={{ minWidth: '18rem' }} placeholder="Közlemény szövege" value={an.text} onChange={e => setAn({ ...an, text: e.target.value })} />

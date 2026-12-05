@@ -2,10 +2,23 @@ import { useEffect, useState } from 'react'
 
 export interface SandboxConfig {
   simTv: boolean
+  /** Ha nem null, akkor a valós dátum helyett ez az YYYY-MM-DD nap szimulálódik */
+  simDate: string | null
   /** Ha nem null, akkor a valós idő helyett ez a másodperc-érték (0..86399) ketyeg */
   simSecs: number | null
+  /** Szimulált idő léptetési sebessége (0 = megállítva, 1 = valós, 5..60 = gyorsítás) */
+  timeSpeed: 0 | 1 | 5 | 15 | 60
+  /** Nézet mérete a Tesztelő Laborban */
+  viewport: 'full' | 'mobile' | 'tablet'
   /** Ha meg van adva, szünnapot/hétvégét szimulál ezzel az indokkal */
   simClosedReason: string | null
+  /** Szimulált bajnoki keret (heti / havi) tesztelése */
+  simChampTier: 'weekly' | 'monthly' | null
+  /** Szimulált szavazás kártya megjelenítése */
+  simPoll: boolean
+  /** Szüneti zene egyedi YouTube ID és cím */
+  simBreakYtId: string
+  simBreakTitle: string
   /** Frissítés/karbantartás képernyő tesztelése */
   maintMain: boolean
   maintTv: boolean
@@ -29,15 +42,24 @@ export interface SandboxConfig {
   forceXmasAfterDec5: boolean
   /** Szilveszter / Újév tűzijáték és ünneplés élő előnézete */
   forceNewYear: boolean
+  /** Helyi béta funkció felülírások (/teszteles-en teszteléshez) */
+  betaOverrides: Record<string, boolean>
 }
 
 export const DEFAULT_SANDBOX: SandboxConfig = {
   simTv: false,
+  simDate: null,
   simSecs: null,
+  timeSpeed: 1,
+  viewport: 'full',
   simClosedReason: null,
+  simChampTier: null,
+  simPoll: false,
+  simBreakYtId: '',
+  simBreakTitle: '',
   maintMain: false,
   maintTv: false,
-  maintText: 'Teszt frissítés folyamatban – ezt csak te látod a teszt oldalon!',
+  maintText: 'Teszt frissítés folyamatban – ezt csak te látod a tesztoldalon!',
   alertActive: false,
   alertText: 'Teszt riadó / fontos közlemény az egész képernyőn!',
   extraChanges: [],
@@ -47,6 +69,7 @@ export const DEFAULT_SANDBOX: SandboxConfig = {
   simWeatherCode: null,
   forceXmasAfterDec5: false,
   forceNewYear: false,
+  betaOverrides: {},
 }
 
 const EVT = 'sulibell:sandbox-change'
@@ -83,17 +106,17 @@ export function useSandbox(enabled: boolean) {
     return () => window.removeEventListener(EVT, sync)
   }, [enabled])
 
-  // Ha szimulált idő van beállítva, másodpercenként léptetjük előre, hogy a visszaszámláló élőben ketyegjen
+  // Ha szimulált idő van beállítva, a megadott sebességgel léptetjük előre
   useEffect(() => {
-    if (!enabled || cfg.simSecs === null) return
+    if (!enabled || cfg.simSecs === null || cfg.timeSpeed === 0) return
     const t = setInterval(() => {
-      if (currentSandbox.simSecs !== null) {
-        currentSandbox = { ...currentSandbox, simSecs: (currentSandbox.simSecs + 1) % 86400 }
+      if (currentSandbox.simSecs !== null && currentSandbox.timeSpeed > 0) {
+        currentSandbox = { ...currentSandbox, simSecs: (currentSandbox.simSecs + currentSandbox.timeSpeed) % 86400 }
         setCfg({ ...currentSandbox })
       }
     }, 1000)
     return () => clearInterval(t)
-  }, [enabled, cfg.simSecs !== null])
+  }, [enabled, cfg.simSecs !== null, cfg.timeSpeed])
 
   return cfg
 }

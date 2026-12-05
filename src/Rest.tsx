@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as PE } from 'react'
 import { ACCOUNT_SYNC_EVENT, recordBestScore } from './lib/accountSync'
 import { botTarget, H, newCatch, stepCatch, W, type C } from './lib/catch'
-import { useGameFocusModal } from './lib/gameFocus'
+import { useAnimatedGameFocus } from './lib/gameFocus'
 import SnakeGame from './SnakeGame'
 import { useArenaLeaderboard } from './Arena'
 import { getChampionBadge, useChampions } from './lib/useChampions'
@@ -52,17 +52,12 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
     if (profile.valid && nameErr) setNameErr('')
   }, [profile.valid, nameErr])
 
-  const [focusOpen, setFocusOpen] = useState(false)
-
-  const closeFocus = useCallback(() => {
-    setFocusOpen(false)
+  const { focusOpen, focusWrapClass, openFocus, closeFocus } = useAnimatedGameFocus(!tv, () => {
     if (m.current === 'play') {
       c.current = newCatch()
       setMode('demo')
     }
-  }, [])
-
-  useGameFocusModal(!tv && focusOpen, closeFocus)
+  })
 
   const start = () => {
     if (!profile.valid) {
@@ -73,7 +68,7 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
     setNameErr('')
     c.current = newCatch()
     setHud({ score: 0, lives: 5 })
-    if (!tv) setFocusOpen(true)
+    if (!tv) openFocus()
     setMode('play')
   }
 
@@ -136,13 +131,13 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
 
   const aim = (e: PE<HTMLCanvasElement>) => { if (m.current !== 'play' || tv) return; const r = e.currentTarget.getBoundingClientRect(); c.current.tx = (e.clientX - r.left) / r.width * W }
 
-  const inFocus = !tv && focusOpen
+  const inFocus = focusOpen
 
   return (
     <>
       {inFocus && <div className="game-focus-placeholder" aria-hidden="true" />}
       <div
-        className={inFocus ? 'game-focus-wrap is-open' : 'game-focus-wrap'}
+        className={focusWrapClass}
         onClick={inFocus && mode !== 'play' ? e => { if (e.target === e.currentTarget) closeFocus() } : undefined}
       >
         <div className={inFocus ? 'game-focus-shell' : 'game-focus-inline'}>

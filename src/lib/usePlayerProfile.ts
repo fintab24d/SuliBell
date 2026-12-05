@@ -120,6 +120,7 @@ export interface PlayerProfileState {
   isAdmin: boolean
   isAllUnlocked: boolean
   isDj: boolean
+  canTestLab: boolean
   validationError?: string
   playerId: string
   saving: boolean
@@ -541,6 +542,7 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
     isAdmin: adminStatus.isAdmin,
     isAllUnlocked: adminStatus.isAllUnlocked,
     isDj: adminStatus.isDj,
+    canTestLab: adminStatus.canTestLab,
     validationError: validation.error,
     playerId,
     saving,

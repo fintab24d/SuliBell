@@ -891,23 +891,29 @@ main.tv{padding:clamp(6px,.9vh,14px) clamp(10px,1.2vw,20px);gap:clamp(6px,.9vh,1
   }
 }
 
-/* ==================== PRIVÁT ADMIN TESZTLABOR (/teszt) ==================== */
-.testlab-dock{position:sticky;top:0;z-index:100000;background:rgba(12,10,24,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:2px solid rgba(167,139,250,.45);box-shadow:0 12px 40px rgba(0,0,0,.65);padding:.75rem 1.25rem;color:var(--fg)}
-.testlab-bar{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
-.testlab-title{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;font-size:.9rem}
-.testlab-badge{background:linear-gradient(135deg,#a78bfa,#f472b6);color:#09090b;font-weight:800;font-size:.75rem;padding:.25rem .65rem;border-radius:99px;letter-spacing:.06em}
-.testlab-actions{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap}
-.testlab-actions button,.testlab-actions .btn,.testlab-btns button,.testlab-row button{padding:.38rem .75rem;font-size:.82rem;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--fg);cursor:pointer;text-decoration:none;font-weight:600}
-.testlab-actions button.active,.testlab-btns button.active{background:linear-gradient(135deg,rgba(167,139,250,.35),rgba(244,114,182,.3));border-color:#c084fc;box-shadow:0 0 14px rgba(167,139,250,.35)}
-.testlab-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:.75rem;margin-top:.75rem;padding-top:.75rem;border-top:1px solid var(--line)}
-.testlab-card{background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:14px;padding:.75rem .9rem;display:flex;flex-direction:column;gap:.55rem}
-.testlab-card h3{margin:0;font-size:.85rem;color:var(--accent);letter-spacing:.02em}
-.testlab-btns{display:flex;flex-wrap:wrap;gap:.38rem}
-.testlab-row{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;font-size:.82rem}
-.testlab-row input[type="text"],.testlab-row input:not([type]),.testlab-row input[type="time"],.testlab-row select{background:rgba(0,0,0,.35);border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:.35rem .55rem;font-size:.82rem}
+/* ==================== PRIVÁT TESZTELŐ LABOR (/teszteles) ==================== */
+.testlab-dock{position:sticky;top:0;z-index:100000;background:rgba(10,12,26,.97);border-bottom:2px solid rgba(45,212,191,.45);box-shadow:0 12px 40px rgba(0,0,0,.65);padding:.7rem 1.15rem;color:var(--fg)}
+.testlab-bar{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap}
+.testlab-title{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;font-size:.88rem}
+.testlab-badge{background:linear-gradient(135deg,#2dd4bf,#a78bfa);color:#060913;font-weight:800;font-size:.74rem;padding:.24rem .62rem;border-radius:99px;letter-spacing:.05em}
+.testlab-fps{font-size:.74rem;font-weight:800;padding:2px 8px;border-radius:99px;color:#4ade80;background:rgba(57,255,122,.14);border:1px solid rgba(57,255,122,.38)}
+.testlab-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:.6rem;padding-top:.55rem;border-top:1px solid var(--line)}
+.testlab-tabs button{padding:.34rem .72rem;font-size:.8rem;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--fg);cursor:pointer;font-weight:700}
+.testlab-tabs button.active{background:rgba(45,212,191,.2);border-color:#2dd4bf;color:#99f6e4}
+.testlab-actions{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+.testlab-actions button,.testlab-actions .btn,.testlab-btns button,.testlab-row button{padding:.36rem .7rem;font-size:.8rem;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--fg);cursor:pointer;text-decoration:none;font-weight:600}
+.testlab-actions button.active,.testlab-btns button.active{background:linear-gradient(135deg,rgba(45,212,191,.3),rgba(167,139,250,.28));border-color:#2dd4bf}
+.testlab-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:.7rem;margin-top:.6rem}
+.testlab-card{background:rgba(255,255,255,.035);border:1px solid var(--line);border-radius:14px;padding:.72rem .88rem;display:flex;flex-direction:column;gap:.5rem}
+.testlab-card h3{margin:0;font-size:.84rem;color:#5eead4;letter-spacing:.02em}
+.testlab-btns{display:flex;flex-wrap:wrap;gap:.35rem}
+.testlab-row{display:flex;align-items:center;gap:.42rem;flex-wrap:wrap;font-size:.8rem}
+.testlab-row input[type="text"],.testlab-row input:not([type]),.testlab-row input[type="time"],.testlab-row input[type="date"],.testlab-row select{background:rgba(0,0,0,.35);border:1px solid var(--line);color:var(--fg);border-radius:8px;padding:.34rem .55rem;font-size:.8rem}
 .testlab-tags{display:flex;flex-wrap:wrap;gap:.35rem}
 .testlab-tag{display:inline-flex;align-items:center;gap:.35rem;background:rgba(244,114,182,.16);border:1px solid rgba(244,114,182,.4);border-radius:99px;padding:.2rem .6rem;font-size:.78rem}
 .testlab-tag button{background:none;border:0;color:var(--fg);cursor:pointer;font-weight:800;padding:0 .2rem}
+.testlab-stage.vp-mobile{max-width:394px;margin:14px auto;border:2px solid rgba(45,212,191,.42);border-radius:26px;overflow-x:hidden;box-shadow:0 18px 48px rgba(0,0,0,.6)}
+.testlab-stage.vp-tablet{max-width:824px;margin:14px auto;border:2px solid rgba(167,139,250,.42);border-radius:20px;overflow-x:hidden;box-shadow:0 18px 48px rgba(0,0,0,.55)}
 
 /* ==================== HÁTTÉR ZENELEJÁTSZÓ + NEON VISUALIZER ==================== */
 .bg-audio-engine{position:absolute;top:0;left:0;width:240px;height:200px;pointer-events:none;overflow:hidden;z-index:0}
@@ -6472,6 +6478,23 @@ html[data-game-focus="1"] :not(.game-focus-shell) .cta {
 .game-focus-inline {
   display: contents;
 }
+@keyframes gameFocusBgIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes gameFocusBgOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes gameFocusShellIn {
+  from { opacity: 0; transform: scale3d(0.91, 0.91, 1) translate3d(0, 18px, 0); }
+  to { opacity: 1; transform: scale3d(1, 1, 1) translate3d(0, 0, 0); }
+}
+@keyframes gameFocusShellOut {
+  from { opacity: 1; transform: scale3d(1, 1, 1) translate3d(0, 0, 0); }
+  to { opacity: 0; transform: scale3d(0.92, 0.92, 1) translate3d(0, 14px, 0); }
+}
+
 .game-focus-wrap.is-open {
   position: fixed;
   inset: 0;
@@ -6481,6 +6504,12 @@ html[data-game-focus="1"] :not(.game-focus-shell) .cta {
   place-items: center;
   padding: clamp(6px, 1.8vmin, 20px);
   overflow-y: auto;
+  animation: gameFocusBgIn 0.22s ease-out both;
+  will-change: opacity;
+}
+.game-focus-wrap.is-open.is-closing {
+  animation: gameFocusBgOut 0.2s ease-in forwards;
+  pointer-events: none;
 }
 .game-focus-shell {
   width: min(96vw, 1140px);
@@ -6502,6 +6531,50 @@ html[data-game-focus="1"] :not(.game-focus-shell) .cta {
   --edge: rgba(175, 185, 255, 0.45);
   --key: #171b36;
   --panel: rgba(12, 16, 36, 0.96);
+  animation: gameFocusShellIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+.game-focus-wrap.is-open.is-closing .game-focus-shell {
+  animation: gameFocusShellOut 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-focus-wrap.is-open,
+  .game-focus-wrap.is-open.is-closing,
+  .game-focus-shell,
+  .game-focus-wrap.is-open.is-closing .game-focus-shell {
+    animation: none !important;
+  }
+}
+:root[data-potato="1"] .game-focus-wrap.is-open,
+:root[data-potato="1"] .game-focus-wrap.is-open.is-closing,
+:root[data-potato="1"] .game-focus-shell,
+:root[data-potato="1"] .game-focus-wrap.is-open.is-closing .game-focus-shell {
+  animation: none !important;
+}
+
+.profile-testlab-btn,
+.testlab-hdr-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none;
+  padding: 7px 12px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 0.85rem;
+  border: 1px solid rgba(45, 212, 191, 0.48);
+  background: rgba(45, 212, 191, 0.14);
+  color: #99f6e4;
+}
+.profile-testlab-btn:hover,
+.testlab-hdr-btn:hover {
+  border-color: #2dd4bf;
+  background: rgba(45, 212, 191, 0.24);
+}
+[data-theme="light"] .profile-testlab-btn,
+[data-theme="light"] .testlab-hdr-btn {
+  color: #0f766e;
+  background: rgba(45, 212, 191, 0.18);
 }
 .game-focus-head {
   display: flex;
@@ -6625,4 +6698,208 @@ html[data-game-focus="1"] :not(.game-focus-shell) .cta {
     grid-template-columns: repeat(3, 1fr);
     min-height: min(60dvh, 460px);
   }
+}
+
+/* ==================== 🧪 BÉTA KAPU, ZEN ÓRA & KARBANTARTÁS ÁTLÉPÉS ==================== */
+.now-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.zen-clock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 99px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border: 1px solid rgba(45, 226, 255, 0.42);
+  background: rgba(45, 226, 255, 0.12);
+  color: var(--n-cyan, #2de2ff);
+  cursor: pointer;
+  transition: transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+.zen-clock-btn:hover {
+  transform: translateY(-1px);
+  background: rgba(45, 226, 255, 0.22);
+  box-shadow: 0 0 14px rgba(45, 226, 255, 0.35);
+}
+[data-theme="light"] .zen-clock-btn {
+  color: #0e7490;
+  border-color: rgba(14, 116, 144, 0.35);
+  background: rgba(14, 116, 144, 0.1);
+}
+.zen-clock-shell {
+  width: min(94vw, 760px);
+}
+.zen-clock-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: clamp(10px, 2.5vmin, 28px) 8px 12px;
+  text-align: center;
+}
+.zen-clock-body .ring {
+  width: min(74vw, 350px);
+  margin: 0 auto;
+}
+.zen-clock-strip {
+  width: 100%;
+  max-width: 620px;
+}
+
+.maint-test-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.maint-prep-inner .maint-test-actions {
+  margin-top: 0;
+}
+.maint-tester-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  font: 700 0.88rem var(--f);
+  text-decoration: none;
+  background: rgba(45, 212, 191, 0.18);
+  border: 1.5px solid rgba(45, 212, 191, 0.65);
+  color: #99f6e4;
+  transition: transform 0.15s, box-shadow 0.2s;
+}
+.maint-tester-link:hover {
+  transform: scale(1.03);
+  box-shadow: 0 0 18px rgba(45, 212, 191, 0.4);
+}
+.maint-bypass-pill {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  z-index: 9800;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(12, 16, 36, 0.94);
+  border: 1.5px solid rgba(251, 191, 36, 0.65);
+  color: #fef3c7;
+  font-size: 0.8rem;
+  font-weight: 700;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+}
+.maint-bypass-pill a {
+  color: #5eead4;
+  text-decoration: none;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(45, 212, 191, 0.15);
+  border: 1px solid rgba(45, 212, 191, 0.4);
+}
+.maint-bypass-pill button {
+  padding: 4px 9px;
+  border-radius: 8px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  background: rgba(251, 191, 36, 0.2);
+  border: 1px solid rgba(251, 191, 36, 0.55);
+  color: #fef3c7;
+  cursor: pointer;
+}
+
+.testlab-live-pill {
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 99px;
+  cursor: pointer;
+  color: #86efac;
+  background: rgba(57, 255, 122, 0.14);
+  border: 1px solid rgba(57, 255, 122, 0.38);
+}
+.testlab-live-pill.maint {
+  color: #fed7aa;
+  background: rgba(249, 115, 22, 0.24);
+  border-color: rgba(251, 146, 60, 0.65);
+}
+.testlab-note {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--mut);
+}
+.testlab-beta-list {
+  display: grid;
+  gap: 8px;
+}
+.testlab-beta-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid var(--line);
+}
+.testlab-beta-info {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 220px;
+}
+.testlab-beta-info small {
+  font-size: 0.74rem;
+  color: var(--mut);
+  line-height: 1.35;
+}
+.testlab-beta-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.82rem;
+}
+.beta-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 99px;
+}
+.beta-pill.staged {
+  color: #99f6e4;
+  background: rgba(45, 212, 191, 0.16);
+  border: 1px solid rgba(45, 212, 191, 0.38);
+}
+.beta-pill.live {
+  color: #86efac;
+  background: rgba(57, 255, 122, 0.16);
+  border: 1px solid rgba(57, 255, 122, 0.42);
+}
+.beta-pill.maint {
+  color: #fed7aa;
+  background: rgba(249, 115, 22, 0.22);
+  border: 1px solid rgba(251, 146, 60, 0.5);
+}
+.beta-promote-btn {
+  background: linear-gradient(135deg, rgba(57, 255, 122, 0.26), rgba(45, 212, 191, 0.26)) !important;
+  border-color: rgba(57, 255, 122, 0.6) !important;
+  color: #bbf7d0 !important;
+}
+.testlab-release-msg {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #99f6e4;
 }

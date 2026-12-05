@@ -1,4 +1,5 @@
 import { Fragment, Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { audioReady, enableAudio, isBellRinging, preload, ring, subscribeBellRinging, type BellKind, type BellSoundStyle } from './lib/sound'
 import { useSupporters, useVip, type VipPrefs } from './lib/vip'
 import { SupporterTicker, type VipModalTab } from './SupporterTicker'
@@ -60,7 +61,8 @@ import { buildMusicWindows, type MusicWindow } from './lib/musicSync'
 import { useMusicSync } from './lib/useMusicSync'
 import { useChampions } from './lib/useChampions'
 import { FOCUS_PROFILE_EVENT, focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
-import { useGameFocusActive } from './lib/gameFocus'
+import { isBetaAnnouncement, isBetaFeatureEnabled, parseBetaLiveIds } from './lib/betaFeatures'
+import { useAnimatedGameFocus, useGameFocusActive } from './lib/gameFocus'
 import { OPEN_QUICK_ADMIN_EVENT } from './lib/accountSync'
 import { PlayerProfileCard } from './PlayerProfileCard'
 import { DISCORD_INVITE_URL, fetchDiscordSync, type DiscordAnnouncementItem } from './lib/discord'
@@ -69,7 +71,7 @@ import { useSchool } from './lib/useSchool'
 import { serverNowMs, startServerTimeSync, subscribeServerTime } from './lib/serverTime'
 import { resolveEventStyle } from './lib/kinds'
 import { APP_NAME } from './lib/brand'
-import { computeState, fmtCount, fmtHM, addDays, instantOf, isLessonCancelled, nextSchoolDay, scheduleFor, schoolDaysBetween, toSec, zoned, type BellState, type Lesson } from './lib/engine'
+import { computeState, fmtCount, fmtHM, addDays, instantOf, isLessonCancelled, nextSchoolDay, scheduleFor, schoolDaysBetween, toSec, weekdayOf, zoned, type BellState, type Lesson } from './lib/engine'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const hms = (s: number) => `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`
@@ -150,8 +152,9 @@ function useBell(tv: boolean, getMyEntry?: (weekday: number, pos?: number) => My
   }, [])
   const now = new Date(nowSec * 1000)
   const rawZ = data ? zoned(now, data.settings.timezone) : null
-  const dayDate = rawZ?.date ?? ''
-  const dayWeekday = rawZ?.weekday ?? 1
+  const simDate = sb?.simDate && /^\d{4}-\d{2}-\d{2}$/.test(sb.simDate) ? sb.simDate : null
+  const dayDate = simDate ?? rawZ?.date ?? ''
+  const dayWeekday = simDate ? weekdayOf(simDate) : (rawZ?.weekday ?? 1)
   const dayPrep = useMemo(() => {
     if (!data || !dayDate) return null
     const ov = Object.fromEntries((data.schedule_dates ?? []).map((x: any) => [x.day, x.schedule_id])) as Record<string, string>
@@ -199,18 +202,23 @@ function useBell(tv: boolean, getMyEntry?: (weekday: number, pos?: number) => My
     const kofi = parseKofiFromAnnouncements(effData.announcements)
     const customRadio = parseCustomRadioFromAnnouncements(effData.announcements)
     const djNow = parseDjNowFromAnnouncements(effData.announcements)
+    const betaLiveIds = parseBetaLiveIds(effData.announcements)
     const centralAllLessons = [...(baseSchedule?.lessons ?? [])].sort((a, b) => a.position - b.position)
     const maxPosAll = centralAllLessons.length ? Math.max(...centralAllLessons.map(l => l.position)) : 0
     const centralActiveLessons = centralAllLessons.filter(l => !isLessonCancelled(l, dayChanges, false, maxPosAll))
     const musicWindows = closed ? [] : buildMusicWindows(centralActiveLessons)
-    return { effData, ov, schedule, activeLessons, cancelledLessons, cancelledIds, closed, week, upcoming, partners, kofi, customRadio, djNow, musicWindows }
+    return { effData, ov, schedule, activeLessons, cancelledLessons, cancelledIds, closed, week, upcoming, partners, kofi, customRadio, djNow, betaLiveIds, musicWindows }
   }, [data, dayDate, dayWeekday, tv, getMyEntry, sb])
 
   return useMemo(() => {
     const now = new Date(nowSec * 1000)
-    if (!data || !dayPrep || !rawZ) return { data, offline, cancelledIds: new Set<string>(), musicWindows: [] as MusicWindow[] }
+    if (!data || !dayPrep || !rawZ) return { data, offline, cancelledIds: new Set<string>(), betaLiveIds: new Set<string>(), musicWindows: [] as MusicWindow[] }
 
-    const z = sb && sb.simSecs !== null ? { ...rawZ, secs: sb.simSecs } : rawZ
+    const z = {
+      ...(rawZ as NonNullable<typeof rawZ>),
+      ...(simDate ? { date: simDate, weekday: dayWeekday } : {}),
+      ...(sb && sb.simSecs !== null ? { secs: sb.simSecs } : {}),
+    }
     const st = computeState(z.secs, dayPrep.activeLessons, dayPrep.closed, !dayPrep.schedule, dayPrep.cancelledLessons)
     return {
       data: dayPrep.effData,
@@ -227,6 +235,7 @@ function useBell(tv: boolean, getMyEntry?: (weekday: number, pos?: number) => My
       kofi: dayPrep.kofi,
       customRadio: dayPrep.customRadio,
       djNow: dayPrep.djNow,
+      betaLiveIds: dayPrep.betaLiveIds,
       musicWindows: dayPrep.musicWindows,
     }
   }, [nowSec, data, offline, dayPrep, rawZ, sb])
@@ -467,19 +476,46 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       return v
     })
   }, [])
-  const { data, offline, z, schedule, state, now, cancelledIds, ovMap, week: weekFromBell, upcoming: upcomingFromBell, partners: partnersFromBell, kofi: kofiFromBell, customRadio: customRadioFromBell, djNow: djNowFromBell, musicWindows: musicWindowsFromBell } = useBell(tv, getEntry, sandbox ? sb : null, potato) as any
+  const { data, offline, z, schedule, state, now, cancelledIds, ovMap, week: weekFromBell, upcoming: upcomingFromBell, partners: partnersFromBell, kofi: kofiFromBell, customRadio: customRadioFromBell, djNow: djNowFromBell, betaLiveIds: betaLiveIdsFromBell, musicWindows: musicWindowsFromBell } = useBell(tv, getEntry, sandbox ? sb : null, potato) as any
   const upcoming: { day: string; reason: string }[] = upcomingFromBell ?? []
   const partners: ReturnType<typeof parsePartnersFromAnnouncements> = partnersFromBell ?? []
   const kofi: ReturnType<typeof parseKofiFromAnnouncements> = kofiFromBell ?? { url: '', donors: [] }
   const customRadio: RadioTrack[] = customRadioFromBell ?? []
   const djNow: DjNowOverride | null = djNowFromBell ?? null
+  const betaLiveIds: Set<string> = betaLiveIdsFromBell ?? new Set<string>()
   const musicWindows: MusicWindow[] = musicWindowsFromBell ?? []
+  const betaOpts = { sandbox: !!sandbox, sandboxOverrides: sandbox ? sb.betaOverrides : undefined, liveIds: betaLiveIds }
+  const betaTabTimer = isBetaFeatureEnabled('live-tab-timer', betaOpts)
+  const betaZenClock = isBetaFeatureEnabled('zen-clock-mode', betaOpts)
+  const [zenClockOpen, setZenClockOpen] = useState(false)
+  const zenAnim = useAnimatedGameFocus(betaZenClock && !tv && zenClockOpen)
+  const [testerMaintBypass, setTesterMaintBypass] = useState(false)
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') ?? '')
   const style = 'neon'
   useEffect(() => { document.documentElement.dataset.style = 'neon'; try { localStorage.setItem('style', 'neon') } catch { /* nem baj */ } }, [])
   useEffect(() => { document.documentElement.dataset.theme = theme || data?.settings.theme || 'dark' }, [theme, data?.settings.theme])
   useEffect(() => { document.documentElement.dataset.phase = state?.phase ?? '' }, [state?.phase])
-  useEffect(() => { document.title = `${APP_NAME} – Élő iskolai csengetési rend, visszaszámláló és szüneti zenegép` }, [])
+  useEffect(() => {
+    if (!betaTabTimer || !state) {
+      document.title = sandbox
+        ? `${APP_NAME} – 🧪 Tesztelő Labor (/teszteles)`
+        : `${APP_NAME} – Élő iskolai csengetési rend, visszaszámláló és szüneti zenegép`
+      return
+    }
+    const pfx = sandbox ? '🧪 ' : ''
+    if (state.phase === 'lesson' && state.current) {
+      const custom = !tv ? formatMyLesson(state.current, z ? getEntry(z.weekday, state.current.position) : undefined) : null
+      const lbl = custom?.title || state.current.label
+      document.title = `${pfx}⏳ ${fmtCount(state.remaining)} • ${lbl} | ${APP_NAME}`
+    } else if (state.phase === 'break') {
+      document.title = `${pfx}🎉 ${fmtCount(state.remaining)} • Szünet | ${APP_NAME}`
+    } else if (state.phase === 'before') {
+      document.title = `${pfx}🌅 ${fmtCount(state.remaining)} • 1. óráig | ${APP_NAME}`
+    } else {
+      const phaseTitle = TITLE[state.phase as BellState['phase']]
+      document.title = `${pfx}${APP_NAME} – ${state.reason || phaseTitle || 'Pihenő'}`
+    }
+  }, [betaTabTimer, sandbox, tv, state?.phase, state?.remaining, state?.current?.label, state?.current?.position, state?.reason, z?.weekday, getEntry])
   useEffect(() => {
     document.documentElement.classList.toggle('tv-lock', tv)
     return () => document.documentElement.classList.remove('tv-lock')
@@ -490,7 +526,15 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   const isTvWeekend = tv && !!z && (z.weekday === 6 || z.weekday === 7) && state?.phase === 'closed'
   const tvActive = tv && !isTvWeekend
   const needAll = tvActive || (!tv && layoutMode === 'classic')
-  const { poll, counts } = usePoll(needAll ? data?.id : undefined)
+  const { poll: realPoll, counts: realCounts } = usePoll(needAll ? data?.id : undefined)
+  const poll = sandbox && sb.simPoll
+    ? {
+        id: 'sb-poll',
+        question: '🧪 Teszt szavazás: Melyik új SuliBell funkció a kedvenced?',
+        options: ['🎮 Fókusz játékablak', '🎧 SuliDJ élő pult', '🎄 Adventi naptár & témák', '📊 Saját órarend'],
+      }
+    : realPoll
+  const counts = sandbox && sb.simPoll ? [24, 19, 15, 11] : realCounts
   const pollQr = useQr(location.origin + '/szavazas', tv && !!poll)
   const [myModalOpen, setMyModalOpen] = useState(false)
   useOnlinePresence(sandbox ? undefined : data?.id, tv ? 'tv' : 'web')
@@ -571,9 +615,9 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
           id: 'sb-demo',
           day: sbDemoDay,
           kind: 'music',
-          title: 'Cartoon – On & On (Szüneti Zene Mix)',
-          by: 'Admin Tesztlabor',
-          ytId: 'K4DyBUG242c',
+          title: sb.simBreakTitle.trim() || 'Cartoon – On & On (Szüneti Zene Mix)',
+          by: 'Tesztelő Labor',
+          ytId: sb.simBreakYtId.trim() || 'K4DyBUG242c',
           votes: 99,
           at: Date.now(),
         },
@@ -581,7 +625,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       ]
     }
     return jbWishes
-  }, [sandbox, sb.forceBreakMedia, sbDemoDay, jbWishes])
+  }, [sandbox, sb.forceBreakMedia, sb.simBreakTitle, sb.simBreakYtId, sbDemoDay, jbWishes])
   const isWeekendDay = !!z && (z.weekday === 6 || z.weekday === 7)
   const isMorningMusic = !!state && state.phase === 'before' && !!z && z.secs >= 7 * 3600 + 45 * 60
   const isAfterSchoolMusic = !!state && state.phase === 'after' && !!z && z.secs < 15 * 3600
@@ -603,7 +647,15 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     djNow,
     enabled: musicEnabled,
   })
-  const { myTier: champTier } = useChampions(data?.id, z?.date ?? '', true)
+  const { myTier: champTier } = useChampions(data?.id, z?.date ?? '', !(sandbox && sb.simChampTier))
+  const effectiveChampTier = sandbox && sb.simChampTier ? sb.simChampTier : champTier
+  useEffect(() => {
+    if (!sandbox || !sb.simChampTier) return
+    document.documentElement.dataset.champion = sb.simChampTier
+    return () => {
+      delete document.documentElement.dataset.champion
+    }
+  }, [sandbox, sb.simChampTier])
   const profile = usePlayerProfile(data?.id)
   const [profileModalOpen, setProfileModalOpen] = useState(false)
   const [quickAdminOpen, setQuickAdminOpen] = useState(false)
@@ -744,7 +796,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     }).sort((x: any, y: any) => x.t - y.t)
 
     const notes = ((data.announcements ?? []) as { id: string; text: string; active_until: string | null }[])
-      .filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && (!n.active_until || n.active_until >= curDate))
+      .filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text) && (!n.active_until || n.active_until >= curDate))
       .concat(discordNotes.map(dn => ({ id: dn.id, text: dn.text, active_until: null })))
 
     const startDay = curPhase === 'after' || curPhase === 'closed' ? addDays(curDate, 1) : curDate
@@ -1074,6 +1126,10 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     <div className="alertbox"><div className="tag">Fontos közlemény</div><p>{sett.alert_text}</p>{!tv && <button onClick={() => setDismissed(sett.alert_text)}>Értettem</button>}</div></div>
 
   const maintTargetOn = tv ? maint.tv : maint.main
+  useEffect(() => {
+    if (!maintTargetOn) setTesterMaintBypass(false)
+  }, [maintTargetOn])
+  const effectiveMaintBypass = !sandbox && testerMaintBypass && profile.canTestLab && maintTargetOn
   const rawStartsAt = tv ? maint.tvStartsAt : maint.mainStartsAt
   const maintDlKey = 'csengeto-maint-dl-' + (tv ? 'tv' : 'main')
   if (!maintTargetOn) {
@@ -1100,8 +1156,8 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     }
   }
   const prepLeftSec = maintTargetOn ? Math.max(0, Math.ceil((maintSeenRef.current.deadline - serverNowMs()) / 1000)) : 0
-  const isPrepCountdown = maintTargetOn && prepLeftSec > 0
-  const isUpdating = maintTargetOn && prepLeftSec <= 0
+  const isPrepCountdown = maintTargetOn && prepLeftSec > 0 && !effectiveMaintBypass
+  const isUpdating = maintTargetOn && prepLeftSec <= 0 && !effectiveMaintBypass
   const maintPrepBanner = isPrepCountdown && (
     <div className="maint-prep-banner" role="alert" aria-live="polite">
       <div className="maint-prep-inner">
@@ -1120,6 +1176,18 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
           >
             ✕ Mégse / Kilépés
           </button>
+        )}
+        {!sandbox && profile.canTestLab && (
+          <div className="maint-test-actions">
+            <a className="maint-tester-link" href="/teszteles">🧪 /teszteles</a>
+            <button
+              type="button"
+              className="maint-test-exit-btn"
+              onClick={() => setTesterMaintBypass(true)}
+            >
+              👁️ Átlépés tesztelőként
+            </button>
+          </div>
         )}
       </div>
       <div className="maint-prep-progress"><i style={{ width: `${Math.min(100, (prepLeftSec / 10) * 100)}%` }} /></div>
@@ -1144,7 +1212,28 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
             </button>
           </div>
         )}
+        {!sandbox && profile.canTestLab && (
+          <div className="maint-test-actions">
+            <a className="maint-tester-link" href="/teszteles">
+              🧪 Ugrás a Tesztelő Laborba (/teszteles)
+            </a>
+            <button
+              type="button"
+              className="maint-test-exit-btn"
+              onClick={() => setTesterMaintBypass(true)}
+            >
+              👁️ Átlépés tesztelőként (csak nekem)
+            </button>
+          </div>
+        )}
       </div>
+    </div>
+  )
+  const maintBypassPill = effectiveMaintBypass && (
+    <div className="maint-bypass-pill" role="status">
+      <span>🔄 Frissítési képernyő aktív a diákoknak</span>
+      <a href="/teszteles">🧪 /teszteles</a>
+      <button type="button" onClick={() => setTesterMaintBypass(false)}>Függöny vissza</button>
     </div>
   )
 
@@ -1248,6 +1337,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
           </main>
           {maintPrepBanner}
           {maintOverlay}
+          {maintBypassPill}
           {fx && <Fx phase={s.phase} bellKey={key} elapsed={s.elapsed} day={z.date} tv={tv} wx={wx?.c} night={isNight} sound={false} festiveSnow={advent.state.snowEnabled && !potato} />}
           {isNewYearWindow && (
             <Suspense fallback={null}>
@@ -1369,6 +1459,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
         )}
         {maintPrepBanner}
       {maintOverlay}
+      {maintBypassPill}
         {!potato && <VibeOverlay floats={vibeFloats} />}
         {fx && <Fx phase={s.phase} bellKey={key} elapsed={s.elapsed} day={z.date} tv={tv} wx={wx?.c} night={isNight} sound={!!data.settings.sound_enabled && audioOn} festiveSnow={advent.state.snowEnabled && !potato} />}
         <Celebrate enabled={fx} sound={!!data.settings.sound_enabled && audioOn} phase={s.phase} elapsed={s.elapsed} day={z.date} awayDays={awayDays} events={events} allowEasterEggs={false} />
@@ -1470,13 +1561,22 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               {layoutMode === 'tabbed' ? '🧩 Sima nézet' : '📑 Menüs nézet'}
             </button>
             <button onClick={() => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('theme', t); setTheme(t) }}>Téma</button>
-            {champTier && (
+            {effectiveChampTier && (
               <span
-                className={`champ-badge hdr ${champTier}`}
-                title={champTier === 'monthly' ? 'Aktív Havi Nagy Győztes jutalomkeret' : 'Aktív Heti Nagy Győztes jutalomkeret'}
+                className={`champ-badge hdr ${effectiveChampTier}`}
+                title={effectiveChampTier === 'monthly' ? 'Aktív Havi Nagy Győztes jutalomkeret' : 'Aktív Heti Nagy Győztes jutalomkeret'}
               >
-                {champTier === 'monthly' ? '💎 Havi Bajnok' : '🏆 Heti Bajnok'}
+                {effectiveChampTier === 'monthly' ? '💎 Havi Bajnok' : '🏆 Heti Bajnok'}
               </span>
+            )}
+            {!sandbox && profile.canTestLab && (
+              <a
+                className="testlab-hdr-btn"
+                href="/teszteles"
+                title="Tesztelő Labor megnyitása (/teszteles)"
+              >
+                🧪 Tesztlabor
+              </a>
             )}
             {profile.hasStaffAccess && (
               <button
@@ -1514,7 +1614,19 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
             {/* 1. OSZLOP (BAL): Fő visszaszámláló + Napsáv + Gyors statisztika + Következő csengetések */}
             <div className="dash-col col-hero">
               <section className={`panel now ${s.phase}${lastMinuteGlow ? ' vip-last-min' : ''}`}>
-                <div className="tag">Most</div>
+                <div className="now-head">
+                  <div className="tag" style={{ marginBottom: 0 }}>Most</div>
+                  {betaZenClock && (
+                    <button
+                      type="button"
+                      className="zen-clock-btn"
+                      onClick={() => setZenClockOpen(true)}
+                      title="Teljes képernyős, zavaró panelektől mentes Zen óra megnyitása"
+                    >
+                      🧘 Zen óra{sandbox && !betaLiveIds.has('zen-clock-mode') ? ' • BÉTA' : ''}
+                    </button>
+                  )}
+                </div>
                 <Ring s={s} my={myCur} lastMin={lastMinuteGlow} christmas={isXmasSkin} />
                 {isXmasSkin && (s.phase === 'lesson' || s.phase === 'break' || s.phase === 'before') && (
                   <div className="xmas-bar" aria-hidden="true"><i style={{ width: `${Math.round(s.progress * 100)}%` }} /></div>
@@ -1714,7 +1826,19 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
           <div className="home-grid">
             <div className="dash-col col-hero">
               <section className={`panel now ${s.phase}${lastMinuteGlow ? ' vip-last-min' : ''}`}>
-                <div className="tag">Most</div>
+                <div className="now-head">
+                  <div className="tag" style={{ marginBottom: 0 }}>Most</div>
+                  {betaZenClock && (
+                    <button
+                      type="button"
+                      className="zen-clock-btn"
+                      onClick={() => setZenClockOpen(true)}
+                      title="Teljes képernyős, zavaró panelektől mentes Zen óra megnyitása"
+                    >
+                      🧘 Zen óra{sandbox && !betaLiveIds.has('zen-clock-mode') ? ' • BÉTA' : ''}
+                    </button>
+                  )}
+                </div>
                 <Ring s={s} my={myCur} lastMin={lastMinuteGlow} christmas={isXmasSkin} />
                 {isXmasSkin && (s.phase === 'lesson' || s.phase === 'break' || s.phase === 'before') && (
                   <div className="xmas-bar" aria-hidden="true"><i style={{ width: `${Math.round(s.progress * 100)}%` }} /></div>
@@ -2040,6 +2164,36 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       )}
       {maintPrepBanner}
       {maintOverlay}
+      {maintBypassPill}
+      {zenAnim.focusOpen && typeof document !== 'undefined' && createPortal(
+        <div
+          className={zenAnim.focusWrapClass}
+          onClick={e => { if (e.target === e.currentTarget) zenAnim.closeFocus() }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Zen Óra Fókusz"
+        >
+          <div className="game-focus-shell zen-clock-shell">
+            <div className="game-focus-head">
+              <div className="game-focus-title">
+                <span>🧘 Zen Óra Fókusz</span>
+                <small className="game-focus-pill">🕒 {hms(z.secs)} • zavartalan nézet</small>
+              </div>
+              <button type="button" className="game-focus-close" onClick={zenAnim.closeFocus}>
+                ✕ Kilépés (Esc)
+              </button>
+            </div>
+            <div className={`zen-clock-body ${s.phase}`}>
+              <Ring s={s} my={myCur} lastMin={lastMinuteGlow} christmas={isXmasSkin} />
+              {pv && first
+                ? <NextDay label={pvWeekdayLabel} time={fmtHM(first.start_time)} until={until} />
+                : <Next s={s} secs={z.secs} my={myNext} />}
+              {strip && <div className="zen-clock-strip">{strip}</div>}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
       {!potato && !gameFocusActive && (layoutMode === 'classic' || activeTab === 'home') && <VibeOverlay floats={vibeFloats} />}
       {fx && <Fx phase={s.phase} bellKey={key} elapsed={s.elapsed} day={z.date} tv={tv} wx={wx?.c} night={isNight} sound={!!data.settings.sound_enabled && audioOn} festiveSnow={advent.state.snowEnabled && !potato} />}
       <Celebrate enabled={fx} sound={!!data.settings.sound_enabled && audioOn} phase={s.phase} elapsed={s.elapsed} day={z.date} awayDays={awayDays} events={events} />

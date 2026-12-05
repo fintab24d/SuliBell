@@ -6,7 +6,7 @@ import { checkProfanity, isAnonymousName, validatePlayerName } from './lib/moder
 import SnakeGame from './SnakeGame'
 import { getChampionBadge, useChampions } from './lib/useChampions'
 import { normalizePlayerNameKey } from './lib/playerProfile'
-import { useGameFocusModal } from './lib/gameFocus'
+import { useAnimatedGameFocus } from './lib/gameFocus'
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
 import { RoleBadges, usePlayerDirectory } from './lib/usePlayerDirectory'
 
@@ -606,26 +606,17 @@ export default memo(function Arena({
   const [qIdx, setQIdx] = useState(0)
   const [qFlash, setQFlash] = useState<'ok' | 'bad' | null>(null)
 
-  const [reflexFocus, setReflexFocus] = useState(false)
-  const [quizFocus, setQuizFocus] = useState(false)
-
-  const closeReflexFocus = useCallback(() => {
-    setReflexFocus(false)
-    setRState(prev => (prev === 'play' ? 'idle' : prev))
-  }, [])
-
-  const closeQuizFocus = useCallback(() => {
-    setQuizFocus(false)
-    setQState(prev => (prev === 'play' ? 'idle' : prev))
-  }, [])
-
-  useGameFocusModal(!tv && reflexFocus, closeReflexFocus)
-  useGameFocusModal(!tv && quizFocus, closeQuizFocus)
+  const reflexFocusCtrl = useAnimatedGameFocus(!tv, () => setRState(prev => (prev === 'play' ? 'idle' : prev)))
+  const quizFocusCtrl = useAnimatedGameFocus(!tv, () => setQState(prev => (prev === 'play' ? 'idle' : prev)))
+  const reflexFocus = reflexFocusCtrl.focusOpen
+  const quizFocus = quizFocusCtrl.focusOpen
+  const closeReflexFocus = reflexFocusCtrl.closeFocus
+  const closeQuizFocus = quizFocusCtrl.closeFocus
 
   useEffect(() => {
-    if (tab !== 'reflex' && reflexFocus) setReflexFocus(false)
-    if (tab !== 'quiz' && quizFocus) setQuizFocus(false)
-  }, [tab, reflexFocus, quizFocus])
+    if (tab !== 'reflex' && reflexFocus) closeReflexFocus()
+    if (tab !== 'quiz' && quizFocus) closeQuizFocus()
+  }, [tab, reflexFocus, quizFocus, closeReflexFocus, closeQuizFocus])
 
   useEffect(() => {
     pruneOldArenaDays(day)
@@ -707,7 +698,7 @@ export default memo(function Arena({
     setTargets([
       { cell: Math.floor(Math.random() * 12), kind: 'normal', born: Date.now() },
     ])
-    if (!tv) setReflexFocus(true)
+    if (!tv) reflexFocusCtrl.openFocus()
     setRState('play')
   }
 
@@ -777,7 +768,7 @@ export default memo(function Arena({
     setQTime(30)
     setQBaseIdx(loadQuizOffset(day))
     setQIdx(0)
-    if (!tv) setQuizFocus(true)
+    if (!tv) quizFocusCtrl.openFocus()
     setQState('play')
   }
 
@@ -940,10 +931,10 @@ export default memo(function Arena({
 
             {tab === 'reflex' ? (
               <>
-                {!tv && reflexFocus && <div className="game-focus-placeholder" aria-hidden="true" />}
+                {reflexFocus && <div className="game-focus-placeholder" aria-hidden="true" />}
                 <div
-                  className={!tv && reflexFocus ? 'game-focus-wrap is-open' : 'game-focus-wrap'}
-                  onClick={!tv && reflexFocus && rState !== 'play' ? e => { if (e.target === e.currentTarget) closeReflexFocus() } : undefined}
+                  className={reflexFocusCtrl.focusWrapClass}
+                  onClick={reflexFocus && rState !== 'play' ? e => { if (e.target === e.currentTarget) closeReflexFocus() } : undefined}
                 >
                   <div className={!tv && reflexFocus ? 'game-focus-shell' : 'game-focus-inline'}>
                     {!tv && reflexFocus && (
@@ -1036,10 +1027,10 @@ export default memo(function Arena({
               </>
             ) : tab === 'quiz' ? (
               <>
-                {!tv && quizFocus && <div className="game-focus-placeholder" aria-hidden="true" />}
+                {quizFocus && <div className="game-focus-placeholder" aria-hidden="true" />}
                 <div
-                  className={!tv && quizFocus ? 'game-focus-wrap is-open' : 'game-focus-wrap'}
-                  onClick={!tv && quizFocus && qState !== 'play' ? e => { if (e.target === e.currentTarget) closeQuizFocus() } : undefined}
+                  className={quizFocusCtrl.focusWrapClass}
+                  onClick={quizFocus && qState !== 'play' ? e => { if (e.target === e.currentTarget) closeQuizFocus() } : undefined}
                 >
                   <div className={!tv && quizFocus ? 'game-focus-shell' : 'game-focus-inline'}>
                     {!tv && quizFocus && (

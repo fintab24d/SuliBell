@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as PE } from 'react'
 import { ACCOUNT_SYNC_EVENT, recordBestScore } from './lib/accountSync'
-import { useGameFocusModal } from './lib/gameFocus'
+import { useAnimatedGameFocus } from './lib/gameFocus'
 import { fxSound, type FxSoundKind } from './lib/sound'
 import { getWeekendGameMeta, type WeekendGameId } from './lib/weekendGames'
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
@@ -1168,17 +1168,12 @@ export default function WeekendArcade({
     if (profile.valid && nameErr) setNameErr('')
   }, [profile.valid, nameErr])
 
-  const [focusOpen, setFocusOpen] = useState(false)
-
-  const closeFocus = useCallback(() => {
-    setFocusOpen(false)
+  const { focusOpen, focusWrapClass, openFocus, closeFocus } = useAnimatedGameFocus(!tv, () => {
     if (modeRef.current === 'play') {
       driverRef.current.reset()
       setMode('demo')
     }
-  }, [])
-
-  useGameFocusModal(!tv && focusOpen, closeFocus)
+  })
 
   const start = () => {
     if (!profile.valid) {
@@ -1191,7 +1186,7 @@ export default function WeekendArcade({
     inputRef.current.flapQueued = false
     inputRef.current.pointerX = null
     setHud({ score: 0, lives: gameId === 'breakout' || gameId === 'invaders' ? 3 : 1 })
-    if (!tv) setFocusOpen(true)
+    if (!tv) openFocus()
     setMode('play')
   }
 
@@ -1321,13 +1316,13 @@ export default function WeekendArcade({
   }
 
   const showLives = gameId === 'breakout' || gameId === 'invaders'
-  const inFocus = !tv && focusOpen
+  const inFocus = focusOpen
 
   return (
     <>
       {inFocus && <div className="game-focus-placeholder" aria-hidden="true" />}
       <div
-        className={inFocus ? 'game-focus-wrap is-open' : 'game-focus-wrap'}
+        className={focusWrapClass}
         onClick={inFocus && mode !== 'play' ? e => { if (e.target === e.currentTarget) closeFocus() } : undefined}
       >
         <div className={inFocus ? 'game-focus-shell' : 'game-focus-inline'}>

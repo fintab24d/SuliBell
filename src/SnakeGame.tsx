@@ -3,7 +3,7 @@ import { ACCOUNT_SYNC_EVENT, isEffectiveAllUnlocked, recordBestScore } from './l
 import { botDir, drawSnakeBoard, newGame, step, type G, type P, type SnakeSkin } from './lib/snake'
 import { getAdventUnlocked, loadAdventState, saveAdventState } from './lib/advent'
 import type { ChampionTier } from './lib/champions'
-import { useGameFocusModal } from './lib/gameFocus'
+import { useAnimatedGameFocus } from './lib/gameFocus'
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
 
 const COLS = 22
@@ -170,21 +170,16 @@ export default function SnakeGame({
   const onOverRef = useRef(onGameOver)
   onOverRef.current = onGameOver
   const deadSentRef = useRef(false)
-  const [focusOpen, setFocusOpen] = useState(false)
-  const focusRef = useRef(focusOpen)
-  focusRef.current = focusOpen
-
-  const closeFocus = useCallback(() => {
-    setFocusOpen(false)
+  const { focusOpen, focusWrapClass, openFocus, closeFocus } = useAnimatedGameFocus(!tv, () => {
     if (m.current === 'play') {
       g.current = newGame(COLS, ROWS)
       q.current = []
       setApples(0)
       setMode('demo')
     }
-  }, [])
-
-  useGameFocusModal(!tv && focusOpen, closeFocus)
+  })
+  const focusRef = useRef(focusOpen)
+  focusRef.current = focusOpen
 
   const start = () => {
     if (locked) {
@@ -202,7 +197,7 @@ export default function SnakeGame({
     g.current = newGame(COLS, ROWS)
     q.current = []
     setApples(0)
-    if (!tv) setFocusOpen(true)
+    if (!tv) openFocus()
     setMode('play')
   }
 
@@ -296,13 +291,13 @@ export default function SnakeGame({
     }
   }
 
-  const inFocus = !tv && focusOpen
+  const inFocus = focusOpen
 
   return (
     <>
       {inFocus && <div className="game-focus-placeholder" aria-hidden="true" />}
       <div
-        className={inFocus ? 'game-focus-wrap is-open' : 'game-focus-wrap'}
+        className={focusWrapClass}
         onClick={inFocus && mode !== 'play' ? e => { if (e.target === e.currentTarget) closeFocus() } : undefined}
       >
         <div className={inFocus ? 'game-focus-shell' : 'game-focus-inline'}>

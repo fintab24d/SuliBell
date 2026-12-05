@@ -27,7 +27,7 @@ export const PROFILE_ROLES: readonly ProfileRoleMeta[] = [
     border: 'rgba(251, 191, 36, 0.55)',
     adminRole: true,
     staffQuick: true,
-    hint: 'Tulajdonos: teljes Admin hozzáférés és Admin gyorsmenü (játékos extrák nélkül).',
+    hint: 'Tulajdonos: teljes Admin hozzáférés, Admin gyorsmenü és Tesztelő Labor (/teszteles).',
   },
   {
     id: 'admin',
@@ -81,7 +81,7 @@ export const PROFILE_ROLES: readonly ProfileRoleMeta[] = [
     bg: 'rgba(45, 212, 191, 0.16)',
     border: 'rgba(45, 212, 191, 0.44)',
     allUnlock: true,
-    hint: 'Tesztelő: minden VIP, bajnoki, adventi, zenei és játékos extra feloldva teszteléshez.',
+    hint: 'Tesztelő: minden extra feloldva + hozzáférés a Tesztelő Laborhoz (/teszteles).',
   },
 ] as const
 
@@ -118,4 +118,8 @@ export function hasStaffQuickRole(roles: readonly ProfileRoleId[]): boolean {
 
 export function hasDjRole(roles: readonly ProfileRoleId[]): boolean {
   return roles.includes('dj')
+}
+
+export function hasTestLabRole(roles: readonly ProfileRoleId[]): boolean {
+  return roles.includes('tester') || roles.includes('owner')
 }

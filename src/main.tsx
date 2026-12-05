@@ -9,6 +9,10 @@ const TestLab = lazy(() => import('./TestLab'))
 const Install = lazy(() => import('./Install'))
 const Vote = lazy(() => import('./VotePage'))
 
+if (location.pathname === '/teszt' || location.pathname === '/teszt/') {
+  history.replaceState(null, '', '/teszteles' + location.search + location.hash)
+}
+
 const page = location.pathname.startsWith('/admin')
   ? <Admin />
   : location.pathname.startsWith('/teszt')

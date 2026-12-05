@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { mergeAdventOpenedDays, mergeBestScores, type BestScoresMap, type SyncedAccountData } from './accountMerge'
-import { hasAdminRole, hasAllUnlockRole, hasDjRole, hasStaffQuickRole, normalizeRoles, type ProfileRoleId } from './ranks'
+import { hasAdminRole, hasAllUnlockRole, hasDjRole, hasStaffQuickRole, hasTestLabRole, normalizeRoles, type ProfileRoleId } from './ranks'
 import { supabase } from './supabase'
 import { voterId } from './voter'
 
@@ -220,6 +220,11 @@ export function isEffectiveDj(): boolean {
   return hasDjRole(readProfileFlags().roles)
 }
 
+export function isEffectiveTestLab(): boolean {
+  if (!readSessionToken()) return false
+  return hasTestLabRole(readProfileFlags().roles)
+}
+
 export function hasEffectiveStaffAccess(schoolId?: string): boolean {
   if (isEffectiveAdmin(schoolId)) return true
   if (!readSessionToken()) return false
@@ -241,11 +246,13 @@ export function useAdminStatus(schoolId?: string) {
     const isAdmin = supaAdmin || (hasToken && (flags.isAdminUnlocked || hasAdminRole(flags.roles)))
     const isAllUnlocked = hasToken && hasAllUnlockRole(flags.roles)
     const isDj = hasToken && hasDjRole(flags.roles)
+    const canTestLab = hasToken && hasTestLabRole(flags.roles)
     const hasStaffAccess = isAdmin || (hasToken && (flags.hasStaffAccess || flags.hasStaffPw || hasStaffQuickRole(flags.roles)))
     return {
       isAdmin,
       isAllUnlocked,
       isDj,
+      canTestLab,
       hasStaffAccess,
       roles: hasToken ? flags.roles : ([] as ProfileRoleId[]),
       hasLinkedAdmin: hasToken && flags.hasLinkedAdmin,

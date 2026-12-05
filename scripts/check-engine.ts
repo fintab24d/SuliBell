@@ -337,36 +337,59 @@ if (mergedDays.join(',') !== '1,2,5,10,12') {
   throw new Error(`mergeAdventOpenedDays hibás: ${JSON.stringify(mergedDays)}`)
 }
 
-const { normalizeRoles, hasAdminRole, hasAllUnlockRole, hasStaffQuickRole, hasDjRole } = await import('../src/lib/ranks.ts')
+const { normalizeRoles, hasAdminRole, hasAllUnlockRole, hasStaffQuickRole, hasDjRole, hasTestLabRole } = await import('../src/lib/ranks.ts')
 const cleanRoles = normalizeRoles(['dj', 'owner', 'invalid', 'dj', 'tester'])
 if (
   cleanRoles.join(',') !== 'owner,dj,tester' ||
   !hasAdminRole(cleanRoles) ||
   !hasStaffQuickRole(cleanRoles) ||
   !hasAllUnlockRole(cleanRoles) ||
-  !hasDjRole(cleanRoles)
+  !hasDjRole(cleanRoles) ||
+  !hasTestLabRole(cleanRoles)
 ) {
   throw new Error(`ranks logika hibás: ${JSON.stringify(cleanRoles)}`)
 }
-const adminOnly = normalizeRoles(['owner', 'admin'])
-if (!hasAdminRole(adminOnly) || !hasStaffQuickRole(adminOnly) || hasAllUnlockRole(adminOnly) || hasDjRole(adminOnly)) {
-  throw new Error('admin rang nem kaphat automata all-unlock jogot')
+const ownerOnly = normalizeRoles(['owner'])
+if (!hasAdminRole(ownerOnly) || !hasStaffQuickRole(ownerOnly) || hasAllUnlockRole(ownerOnly) || !hasTestLabRole(ownerOnly)) {
+  throw new Error('owner rang jogosultsága hibás')
+}
+const adminOnly = normalizeRoles(['admin'])
+if (!hasAdminRole(adminOnly) || !hasStaffQuickRole(adminOnly) || hasAllUnlockRole(adminOnly) || hasDjRole(adminOnly) || hasTestLabRole(adminOnly)) {
+  throw new Error('admin rang nem kaphat automata all-unlock vagy Tesztelő Labor jogot')
 }
 const modOnly = normalizeRoles(['mod'])
-if (hasAdminRole(modOnly) || !hasStaffQuickRole(modOnly) || hasAllUnlockRole(modOnly) || hasDjRole(modOnly)) {
+if (hasAdminRole(modOnly) || !hasStaffQuickRole(modOnly) || hasAllUnlockRole(modOnly) || hasDjRole(modOnly) || hasTestLabRole(modOnly)) {
   throw new Error('mod rang jogosultsága hibás')
 }
 const testerOnly = normalizeRoles(['tester'])
-if (hasAdminRole(testerOnly) || hasStaffQuickRole(testerOnly) || !hasAllUnlockRole(testerOnly) || hasDjRole(testerOnly)) {
+if (hasAdminRole(testerOnly) || hasStaffQuickRole(testerOnly) || !hasAllUnlockRole(testerOnly) || hasDjRole(testerOnly) || !hasTestLabRole(testerOnly)) {
   throw new Error('tester rang jogosultsága hibás')
 }
 const djOnly = normalizeRoles(['dj'])
-if (hasAdminRole(djOnly) || hasStaffQuickRole(djOnly) || hasAllUnlockRole(djOnly) || !hasDjRole(djOnly)) {
+if (hasAdminRole(djOnly) || hasStaffQuickRole(djOnly) || hasAllUnlockRole(djOnly) || !hasDjRole(djOnly) || hasTestLabRole(djOnly)) {
   throw new Error('dj rang jogosultsága hibás')
 }
 const studentSpecial = normalizeRoles(['og'])
-if (hasAdminRole(studentSpecial) || hasStaffQuickRole(studentSpecial) || hasAllUnlockRole(studentSpecial) || hasDjRole(studentSpecial)) {
+if (hasAdminRole(studentSpecial) || hasStaffQuickRole(studentSpecial) || hasAllUnlockRole(studentSpecial) || hasDjRole(studentSpecial) || hasTestLabRole(studentSpecial)) {
   throw new Error('og rang jogosultsága hibás')
 }
+
+const { BETA_PREFIX, isBetaAnnouncement, parseBetaLiveIds, isBetaFeatureEnabled } = await import('../src/lib/betaFeatures.ts')
+ok('betaFeatures: __BETA__ szűrés, parse és sandbox vs éles kapu', () => {
+  assert.equal(isBetaAnnouncement(`${BETA_PREFIX}{"liveIds":["zen-clock-mode"]}`), true)
+  assert.equal(isBetaAnnouncement('Normál közlemény'), false)
+  const parsed = parseBetaLiveIds([
+    { text: 'Sima közlemény' },
+    { text: `${BETA_PREFIX}{"liveIds":["zen-clock-mode","  "]}` },
+  ])
+  assert.equal(parsed.has('zen-clock-mode'), true)
+  assert.equal(parsed.has('live-tab-timer'), false)
+  // Éles oldalon csak az élesített béta funkció aktív
+  assert.equal(isBetaFeatureEnabled('zen-clock-mode', { sandbox: false, liveIds: parsed }), true)
+  assert.equal(isBetaFeatureEnabled('live-tab-timer', { sandbox: false, liveIds: parsed }), false)
+  // /teszteles (sandbox) oldalon minden új béta funkció alapból aktív, és helyileg felülírható
+  assert.equal(isBetaFeatureEnabled('live-tab-timer', { sandbox: true, liveIds: parsed }), true)
+  assert.equal(isBetaFeatureEnabled('live-tab-timer', { sandbox: true, sandboxOverrides: { 'live-tab-timer': false }, liveIds: parsed }), false)
+})
 
 console.log(`TZ=${process.env.TZ ?? '(rendszer)'}: ${n} teszt OK`)
