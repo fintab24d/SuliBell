@@ -1525,12 +1525,12 @@ function Panel() {
           )}
 
           {canManageRadio && (() => {
-            const todayRadio = getDailyRadioPlaylist(todayStr, false, customRadioTracks)
+            const todayRadio = getDailyRadioPlaylist(todayStr, undefined, customRadioTracks)
             const allCatalog = [...customRadioTracks, ...DEFAULT_RADIO_TRACKS, ...XMAS_RADIO_TRACKS]
             return (
               <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--line)' }}>
                 <h3 style={{ margin: '0 0 6px', fontSize: '1.05rem' }}>
-                  📻 SuliRádió (Auto-DJ) — Mai műsorlista ({todayRadio.length} aktív dal: {DEFAULT_RADIO_TRACKS.length} beépített + {customRadioTracks.length} saját)
+                  📻 SuliRádió (Auto-DJ) — Mai műsorlista ({todayRadio.length} aktív dal: {todayRadio.length - customRadioTracks.length} beépített + {customRadioTracks.length} saját)
                 </h3>
                 <p style={{ color: 'var(--mut)', fontSize: '0.88rem', margin: '0 0 10px' }}>
                   Automatikus zenei rotáció: ha épp nincs beküldött diák-kívánság, reggel 07:45-től, a szünetekben és tanítás után 15:00-ig innen szól a zene. A {CORE_RADIO_TRACKS.length} állandó alap-szám és a {ROTATING_RADIO_TRACKS.length} rotálódó slágerből naponta megjelenő {todayRadio.filter(t => t.tier === 'daily').length} dal mellett a saját listába felvett számok (akár diákbeküldésből kiválasztva, akár linkkel) automatikusan bekerülnek a műsorba.

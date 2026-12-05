@@ -1,6 +1,9 @@
 import { readSessionToken } from './accountSync'
+import { isRadioChristmasSeason } from './musicSync'
 import { supabase } from './supabase'
 import { voterId } from './voter'
+
+export { isRadioChristmasSeason }
 
 /**
  * Beépített és admin által bővíthető szüneti „SuliRádió” (Auto-DJ) zenerotáció:
@@ -358,12 +361,13 @@ function dayNumber(day: string): number {
  * Összeállítja az adott nap determinisztikus SuliRádió műsorlistáját:
  * - mind a 18 állandó alap-sláger szerepel benne,
  * - a 70 rotálódó slágerből csúszóablakkal 18 aktív (naponta 9 friss dal lép be),
+ * - ünnepi időszakban (nov. 29 – dec. 26., naptár alapján, témától függetlenül) +3 ünnepi dal,
  * - az admin által felvett állandó saját dalok is automatikusan bekerülnek,
  * - majd a nap alapján determinisztikusan összekeverve.
  */
 export function getDailyRadioPlaylist(
   day: string,
-  christmas = false,
+  christmas?: boolean,
   customTracks: RadioTrack[] = getCustomRadioTracks()
 ): RadioTrack[] {
   const dIdx = dayNumber(day)
@@ -374,7 +378,8 @@ export function getDailyRadioPlaylist(
     pickedRotating.push(ROTATING_RADIO_TRACKS[idx])
   }
 
-  const base = christmas
+  const useXmas = christmas ?? isRadioChristmasSeason(day)
+  const base = useXmas
     ? [...XMAS_RADIO_TRACKS, ...CORE_RADIO_TRACKS, ...pickedRotating]
     : [...CORE_RADIO_TRACKS, ...pickedRotating]
 
@@ -407,7 +412,7 @@ export function pickRadioTrack(
   day: string,
   breakKey: string,
   offset = 0,
-  christmas = false,
+  christmas?: boolean,
   customTracks: RadioTrack[] = getCustomRadioTracks()
 ): RadioTrack {
   const pool = getDailyRadioPlaylist(day, christmas, customTracks)

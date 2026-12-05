@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type PointerEvent as PE } from 'react'
+import { useCallback, useEffect, useRef, useState, type PointerEvent as PE } from 'react'
 import { ACCOUNT_SYNC_EVENT, isEffectiveAllUnlocked, recordBestScore } from './lib/accountSync'
 import { botDir, drawSnakeBoard, newGame, step, type G, type P, type SnakeSkin } from './lib/snake'
 import { getAdventUnlocked, loadAdventState, saveAdventState } from './lib/advent'
 import type { ChampionTier } from './lib/champions'
+import { useGameFocusModal } from './lib/gameFocus'
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
 
 const COLS = 22
@@ -169,6 +170,21 @@ export default function SnakeGame({
   const onOverRef = useRef(onGameOver)
   onOverRef.current = onGameOver
   const deadSentRef = useRef(false)
+  const [focusOpen, setFocusOpen] = useState(false)
+  const focusRef = useRef(focusOpen)
+  focusRef.current = focusOpen
+
+  const closeFocus = useCallback(() => {
+    setFocusOpen(false)
+    if (m.current === 'play') {
+      g.current = newGame(COLS, ROWS)
+      q.current = []
+      setApples(0)
+      setMode('demo')
+    }
+  }, [])
+
+  useGameFocusModal(!tv && focusOpen, closeFocus)
 
   const start = () => {
     if (locked) {
@@ -186,6 +202,7 @@ export default function SnakeGame({
     g.current = newGame(COLS, ROWS)
     q.current = []
     setApples(0)
+    if (!tv) setFocusOpen(true)
     setMode('play')
   }
 
@@ -194,10 +211,12 @@ export default function SnakeGame({
       const c = cv.current
       if (!c) return
       const w = c.clientWidth || 440
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      if (c.width !== Math.round(w * dpr)) {
-        c.width = Math.round(w * dpr)
-        c.height = Math.round((w * ROWS / COLS) * dpr)
+      const dpr = Math.min(window.devicePixelRatio || 1, focusRef.current ? 1.35 : 1.5)
+      const targetW = Math.round(w * dpr)
+      const targetH = Math.round((w * ROWS / COLS) * dpr)
+      if (c.width !== targetW || c.height !== targetH) {
+        c.width = targetW
+        c.height = targetH
       }
       const x = c.getContext('2d')!
       drawSnakeBoard(x, c.width, c.height, g.current, skinRef.current, performance.now())
@@ -277,106 +296,136 @@ export default function SnakeGame({
     }
   }
 
+  const inFocus = !tv && focusOpen
+
   return (
-    <div className="snake">
-      <div className="snakehud">
-        <span>🐍 Snake</span>
-        {playerName && <span>Játékos: <b>{playerName}</b></span>}
-        <span>
-          {mode === 'demo' ? (tv ? 'Gépi játékos' : 'Bemutató') : 'Pont'}: <b>{score}</b>
-          {mode !== 'demo' && <small style={{ opacity: 0.75 }}> ({apples} 🍎)</small>}
-        </span>
-        <span>Rekord: <b>{best} p</b></span>
-      </div>
-
-      {!tv && (
-        <div className="snakediff" role="group" aria-label="Nehézségi szint és kinézet">
-          <span>Nehézség:</span>
-          {SNAKE_DIFFS.map(d => (
-            <button
-              key={d.id}
-              type="button"
-              className={diff === d.id ? 'on' : ''}
-              onClick={() => changeDiff(d.id)}
-              disabled={mode === 'play'}
-              title={`${d.ptsPerApple} pont / alma`}
-            >
-              {d.label} ({d.ptsPerApple}p)
-            </button>
-          ))}
-          {(championTier || xmasUnlocked) && (
-            <>
-              <button
-                type="button"
-                className={skin === 'neon' ? 'on' : ''}
-                onClick={() => selectSkin('neon')}
-              >
-                ⚡ Alap
+    <>
+      {inFocus && <div className="game-focus-placeholder" aria-hidden="true" />}
+      <div
+        className={inFocus ? 'game-focus-wrap is-open' : 'game-focus-wrap'}
+        onClick={inFocus && mode !== 'play' ? e => { if (e.target === e.currentTarget) closeFocus() } : undefined}
+      >
+        <div className={inFocus ? 'game-focus-shell' : 'game-focus-inline'}>
+          {inFocus && (
+            <div className="game-focus-head">
+              <div className="game-focus-title">
+                <span>🐍 Neon Snake</span>
+                <small className="game-focus-pill">⚡ Fókusz mód • háttér-animációk szünetelve</small>
+              </div>
+              <button type="button" className="game-focus-close" onClick={closeFocus}>
+                ✕ Kilépés
               </button>
-              {xmasUnlocked && (
-                <button
-                  type="button"
-                  className={skin === 'christmas' ? 'on' : ''}
-                  onClick={() => selectSkin(skin === 'christmas' ? 'neon' : 'christmas')}
-                  title="Adventi Karácsonyi Snake kinézet"
-                >
-                  🎄 Karácsonyi
-                </button>
-              )}
-              {championTier && (
-                <button
-                  type="button"
-                  className={skin === 'champion' ? 'on champ-skin-btn' : 'champ-skin-btn'}
-                  onClick={() => selectSkin(skin === 'champion' ? 'neon' : 'champion')}
-                  title="Exkluzív arany Bajnok Snake kinézet"
-                >
-                  👑 Bajnok skin
-                </button>
-              )}
-            </>
+            </div>
           )}
-        </div>
-      )}
+          <div className="snake">
+            <div className="snakehud">
+              <span>🐍 Snake</span>
+              {playerName && <span>Játékos: <b>{playerName}</b></span>}
+              <span>
+                {mode === 'demo' ? (tv ? 'Gépi játékos' : 'Bemutató') : 'Pont'}: <b>{score}</b>
+                {mode !== 'demo' && <small style={{ opacity: 0.75 }}> ({apples} 🍎)</small>}
+              </span>
+              <span>Rekord: <b>{best} p</b></span>
+            </div>
 
-      <div className="snakescreen">
-        <canvas ref={cv} onPointerDown={down} onPointerUp={up} aria-label="Snake játék" />
-        {tv && (
-          <div className="tvplay">
-            📱 Játssz te is! Menj fel a <b>{location.host}</b> oldalra, vagy nyisd meg az alkalmazást.
-          </div>
-        )}
-        {!tv && mode !== 'play' && (
-          <div className="snakeover">
-            {mode === 'over' && (
-              <b>
-                Vége! {score} pont ({apples} 🍎 × {ptsPerApple}p)
-              </b>
-            )}
-            {!profile.valid && (
-              <div style={{ margin: '6px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-                <small style={{ color: '#ffb02e' }}>
-                  🔒 {nameErr || 'A játékhoz előbb állítsd be a neved a Játékosprofil kártyán!'}
-                </small>
-                <button type="button" className="profile-chip-cta" onClick={() => focusPlayerProfile()}>
-                  👤 Név megadása
-                </button>
+            {!tv && (
+              <div className="snakediff" role="group" aria-label="Nehézségi szint és kinézet">
+                <span>Nehézség:</span>
+                {SNAKE_DIFFS.map(d => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    className={diff === d.id ? 'on' : ''}
+                    onClick={() => changeDiff(d.id)}
+                    disabled={mode === 'play'}
+                    title={`${d.ptsPerApple} pont / alma`}
+                  >
+                    {d.label} ({d.ptsPerApple}p)
+                  </button>
+                ))}
+                {(championTier || xmasUnlocked) && (
+                  <>
+                    <button
+                      type="button"
+                      className={skin === 'neon' ? 'on' : ''}
+                      onClick={() => selectSkin('neon')}
+                    >
+                      ⚡ Alap
+                    </button>
+                    {xmasUnlocked && (
+                      <button
+                        type="button"
+                        className={skin === 'christmas' ? 'on' : ''}
+                        onClick={() => selectSkin(skin === 'christmas' ? 'neon' : 'christmas')}
+                        title="Adventi Karácsonyi Snake kinézet"
+                      >
+                        🎄 Karácsonyi
+                      </button>
+                    )}
+                    {championTier && (
+                      <button
+                        type="button"
+                        className={skin === 'champion' ? 'on champ-skin-btn' : 'champ-skin-btn'}
+                        onClick={() => selectSkin(skin === 'champion' ? 'neon' : 'champion')}
+                        title="Exkluzív arany Bajnok Snake kinézet"
+                      >
+                        👑 Bajnok skin
+                      </button>
+                    )}
+                  </>
+                )}
               </div>
             )}
-            {profile.valid && nameErr && (
-              <small style={{ color: '#ff3b5c', display: 'block', margin: '4px 0' }}>⚠️ {nameErr}</small>
-            )}
-            {playsHint && (
-              <p style={{ color: locked ? '#facc15' : '#4ade80', fontSize: '0.82rem', margin: '4px 0', fontWeight: 600 }}>
-                {playsHint}
-              </p>
-            )}
-            <button type="button" className="cta" onClick={start} disabled={locked}>
-              {locked ? '⏸️ Elérted a szüneti limitet' : mode === 'over' ? '🔄 Újra' : '▶ Játssz te is'}
-            </button>
-            <small>Nyilak / WASD, vagy húzd az ujjad</small>
+
+            <div className="snakescreen">
+              <canvas ref={cv} onPointerDown={down} onPointerUp={up} aria-label="Snake játék" />
+              {tv && (
+                <div className="tvplay">
+                  📱 Játssz te is! Menj fel a <b>{location.host}</b> oldalra, vagy nyisd meg az alkalmazást.
+                </div>
+              )}
+              {!tv && mode !== 'play' && (
+                <div className="snakeover">
+                  {mode === 'over' && (
+                    <b>
+                      Vége! {score} pont ({apples} 🍎 × {ptsPerApple}p)
+                    </b>
+                  )}
+                  {!profile.valid && (
+                    <div style={{ margin: '6px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                      <small style={{ color: '#ffb02e' }}>
+                        🔒 {nameErr || 'A játékhoz előbb állítsd be a neved a Játékosprofil kártyán!'}
+                      </small>
+                      <button type="button" className="profile-chip-cta" onClick={() => focusPlayerProfile()}>
+                        👤 Név megadása
+                      </button>
+                    </div>
+                  )}
+                  {profile.valid && nameErr && (
+                    <small style={{ color: '#ff3b5c', display: 'block', margin: '4px 0' }}>⚠️ {nameErr}</small>
+                  )}
+                  {playsHint && (
+                    <p style={{ color: locked ? '#facc15' : '#4ade80', fontSize: '0.82rem', margin: '4px 0', fontWeight: 600 }}>
+                      {playsHint}
+                    </p>
+                  )}
+                  <div className="game-over-actions">
+                    <button type="button" className="cta" onClick={start} disabled={locked}>
+                      {locked ? '⏸️ Elérted a szüneti limitet' : mode === 'over' ? '🔄 Újra' : '▶ Játssz te is'}
+                    </button>
+                    {inFocus && (
+                      <button type="button" className="game-exit-btn" onClick={closeFocus}>
+                        ✕ Kilépés
+                      </button>
+                    )}
+                  </div>
+                  <small>Nyilak / WASD, vagy húzd az ujjad</small>
+                </div>
+              )}
+            </div>
           </div>
-        )}
+        </div>
       </div>
-    </div>
+    </>
   )
 }

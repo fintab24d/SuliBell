@@ -6413,3 +6413,216 @@ iframe {
 [data-theme="light"] .dj-live-pill {
   color: #991b1b;
 }
+
+/* ==================== 🎮 JÁTÉK FÓKUSZ ABLAK & HÁTTÉR-SZÜNET ==================== */
+html[data-game-focus="1"] main,
+html[data-game-focus="1"] main > *,
+html[data-game-focus="1"] .dash-grid,
+html[data-game-focus="1"] .home-grid,
+html[data-game-focus="1"] .page-grid,
+html[data-game-focus="1"] .dash-col,
+html[data-game-focus="1"] .panel,
+html[data-game-focus="1"] .arena,
+html[data-game-focus="1"] .rest,
+html[data-game-focus="1"] .restgrid {
+  transform: none !important;
+  filter: none !important;
+  perspective: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  contain: none !important;
+  animation: none !important;
+}
+html[data-game-focus="1"] .fxcanvas,
+html[data-game-focus="1"] .fxcanvas-bg,
+html[data-game-focus="1"] .fxcanvas-fg,
+html[data-game-focus="1"] .fx-ledges-root,
+html[data-game-focus="1"] .scroll-cue-dock,
+html[data-game-focus="1"] .xmas-sleigh-track,
+html[data-game-focus="1"] .xmas-peek-slot,
+html[data-game-focus="1"] .vibe-overlay,
+html[data-game-focus="1"] .ask-fab {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+html[data-game-focus="1"] body::before,
+html[data-game-focus="1"] .ticks,
+html[data-game-focus="1"] .tile,
+html[data-game-focus="1"] .mark,
+html[data-game-focus="1"] .l.now .chip,
+html[data-game-focus="1"] .viz-disc.spin,
+html[data-game-focus="1"] .viz-ring,
+html[data-game-focus="1"] .viz-bar,
+html[data-game-focus="1"] .kofi-panel::before,
+html[data-game-focus="1"] .kofi-panel::after,
+html[data-game-focus="1"] .ev.ev-holiday::before,
+html[data-game-focus="1"] .ev-hol-sparkles i,
+html[data-game-focus="1"] .adv-hdr-btn.has-new,
+html[data-game-focus="1"] .ring.vip-last-min,
+html[data-game-focus="1"] :not(.game-focus-shell) .cta {
+  animation: none !important;
+}
+
+.game-focus-placeholder {
+  min-height: 240px;
+  border-radius: 14px;
+  border: 1px dashed var(--line);
+  opacity: 0.35;
+}
+.game-focus-inline {
+  display: contents;
+}
+.game-focus-wrap.is-open {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  background: rgba(4, 6, 15, 0.96);
+  display: grid;
+  place-items: center;
+  padding: clamp(6px, 1.8vmin, 20px);
+  overflow-y: auto;
+}
+.game-focus-shell {
+  width: min(96vw, 1140px);
+  max-height: 96dvh;
+  padding: clamp(10px, 1.8vmin, 20px);
+  border-radius: 20px;
+  background: #090d1f;
+  color: #f1f3ff;
+  border: 1.5px solid color-mix(in srgb, var(--n-cyan, #2de2ff) 48%, rgba(150, 160, 255, 0.28));
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  --fg: #f1f3ff;
+  --mut: #9ca6cc;
+  --line: rgba(150, 160, 255, 0.24);
+  --edge: rgba(175, 185, 255, 0.45);
+  --key: #171b36;
+  --panel: rgba(12, 16, 36, 0.96);
+}
+.game-focus-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(150, 160, 255, 0.2);
+}
+.game-focus-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-weight: 800;
+  font-size: clamp(0.96rem, 2.2vmin, 1.25rem);
+}
+.game-focus-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  color: #4ade80;
+  background: rgba(57, 255, 122, 0.12);
+  border: 1px solid rgba(57, 255, 122, 0.34);
+}
+.game-focus-close {
+  padding: 6px 12px;
+  font-size: 0.84rem;
+  border-radius: 10px;
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(248, 113, 113, 0.14);
+  color: #fecaca;
+}
+.game-focus-close:hover:not(:disabled) {
+  border-color: #f87171;
+  background: rgba(248, 113, 113, 0.24);
+}
+.game-over-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+.game-exit-btn {
+  padding: 8px 14px;
+  border-radius: 12px;
+  border-color: rgba(150, 160, 255, 0.34);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+}
+
+.game-focus-shell .snake {
+  gap: 10px;
+}
+.game-focus-shell .snakehud,
+.game-focus-shell .arena-hud {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  font-size: clamp(0.88rem, 1.8vmin, 1.08rem);
+}
+.game-focus-shell .snakediff {
+  justify-content: center;
+}
+.game-focus-shell .snakescreen {
+  width: 100%;
+  max-width: min(100%, calc((94dvh - 185px) * 22 / 14));
+  margin: 0 auto;
+}
+.game-focus-shell .reflex-box {
+  width: min(100%, 780px);
+  margin: 0 auto;
+  gap: 12px;
+}
+.game-focus-shell .reflex-grid {
+  min-height: min(62dvh, 520px);
+  gap: clamp(8px, 1.6vmin, 14px);
+  padding: clamp(10px, 2vmin, 18px);
+}
+.game-focus-shell .rcell {
+  font-size: clamp(1.85rem, 4.5vmin, 2.85rem);
+}
+.game-focus-shell .quiz-box {
+  width: min(100%, 840px);
+  margin: 0 auto;
+  gap: 12px;
+}
+.game-focus-shell .quiz-stage {
+  padding: clamp(16px, 3vmin, 28px);
+  gap: 18px;
+}
+.game-focus-shell .quiz-q h3 {
+  font-size: clamp(1.25rem, 2.8vmin, 1.8rem);
+}
+.game-focus-shell .quiz-opts button {
+  padding: 14px 16px;
+  font-size: clamp(0.98rem, 2vmin, 1.15rem);
+}
+.game-focus-shell .arena-over {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgba(6, 8, 22, 0.94);
+}
+@media (max-width: 640px) {
+  .game-focus-shell {
+    width: 98vw;
+    max-height: 97dvh;
+    padding: 10px;
+    border-radius: 16px;
+  }
+  .game-focus-pill {
+    display: none;
+  }
+  .game-focus-shell .snakescreen {
+    max-width: min(100%, calc((95dvh - 165px) * 22 / 14));
+  }
+  .game-focus-shell .reflex-grid {
+    grid-template-columns: repeat(3, 1fr);
+    min-height: min(60dvh, 460px);
+  }
+}

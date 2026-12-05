@@ -75,7 +75,6 @@ const MediaPage = memo(function MediaPage({
     windows: musicWindows,
     wishes: effectiveWishes,
     ghosts: jbGhosts,
-    christmas,
     customRadio: extraRadioTracks,
     djNow,
     enabled: showPlayer,

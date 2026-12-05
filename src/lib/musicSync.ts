@@ -179,3 +179,12 @@ export function fallbackUpcomingRadio(radio: SyncTrack[], nowSec: number, count 
   }
   return out
 }
+
+/** Ünnepi SuliRádió időszak (nov. 29 – dec. 26.), kizárólag a naptári dátum alapján (témától függetlenül). */
+export function isRadioChristmasSeason(day: string): boolean {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day.trim())
+  if (!m) return false
+  const month = Number(m[2])
+  const d = Number(m[3])
+  return (month === 11 && d >= 29) || (month === 12 && d >= 1 && d <= 26)
+}

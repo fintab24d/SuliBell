@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import type { CelebrateKind, FxEngine } from './lib/fx'
 import { fxSound } from './lib/sound'
 import { canTriggerEasterEgg, claimLiveBellEvent } from './lib/animGuard'
+import { GAME_FOCUS_EVENT, isGameFocusActive } from './lib/gameFocus'
 import { serverNowMs } from './lib/serverTime'
 
 const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -46,7 +47,9 @@ const Fx = memo(function Fx({ phase, bellKey, elapsed, day, tv, wx, night, sound
         instance.setFestiveSnow(snowRef.current)
         instance.setWeather(wxRef.current)
         instance.onSound = soundRef.current ? fxSound : undefined
-        instance.start()
+        if (!isGameFocusActive()) {
+          instance.start()
+        }
       })
       .catch(() => {})
     return () => {
@@ -61,6 +64,19 @@ const Fx = memo(function Fx({ phase, bellKey, elapsed, day, tv, wx, night, sound
   useEffect(() => { eng.current?.setWeather(wx) }, [wx])      // valódi időjárás: eső, hó, vihar
   useEffect(() => { eng.current?.setNight(!!night) }, [night]) // napszak: nappal Nap, este Hold
   useEffect(() => { eng.current?.setFestiveSnow(!!festiveSnow) }, [festiveSnow]) // kapcsolható ünnepi hóesés
+  useEffect(() => {
+    const syncFocus = () => {
+      const inst = eng.current
+      if (!inst) return
+      if (isGameFocusActive()) {
+        inst.stop()
+      } else if (!off && !document.hidden) {
+        inst.start()
+      }
+    }
+    window.addEventListener(GAME_FOCUS_EVENT, syncFocus)
+    return () => window.removeEventListener(GAME_FOCUS_EVENT, syncFocus)
+  }, [off])
   useEffect(() => {                                                    // tűzijáték / konfetti a nagy pillanatokra
     const on = (e: Event) => {
       if (typeof document !== 'undefined' && document.hidden) return

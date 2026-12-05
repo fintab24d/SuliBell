@@ -66,23 +66,22 @@ export function useMusicSync(params: {
   windows: MusicWindow[]
   wishes: SongWish[]
   ghosts: SongWish[]
-  christmas: boolean
   customRadio?: RadioTrack[]
   djNow?: DjNowOverride | null
   enabled: boolean
 }): MusicSyncResult {
-  const { day, tz, secs, windows, wishes, ghosts, christmas, customRadio, djNow, enabled } = params
+  const { day, tz, secs, windows, wishes, ghosts, customRadio, djNow, enabled } = params
 
   const radio = useMemo<SyncTrack[]>(() => {
     if (!day) return []
-    return getDailyRadioPlaylist(day, christmas, customRadio).map(t => ({
+    return getDailyRadioPlaylist(day, undefined, customRadio).map(t => ({
       id: t.id,
       title: t.title,
       ytId: t.ytId,
       by: t.addedBy,
       dur: t.dur,
     }))
-  }, [day, christmas, customRadio])
+  }, [day, customRadio])
 
   const syncWishes = useMemo<SyncWish[]>(() => {
     if (!day) return []

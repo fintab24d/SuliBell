@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type PointerEvent as PE } from 'react'
+import { useCallback, useEffect, useRef, useState, type PointerEvent as PE } from 'react'
 import { ACCOUNT_SYNC_EVENT, recordBestScore } from './lib/accountSync'
 import { botTarget, H, newCatch, stepCatch, W, type C } from './lib/catch'
+import { useGameFocusModal } from './lib/gameFocus'
 import SnakeGame from './SnakeGame'
 import { useArenaLeaderboard } from './Arena'
 import { getChampionBadge, useChampions } from './lib/useChampions'
@@ -51,6 +52,18 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
     if (profile.valid && nameErr) setNameErr('')
   }, [profile.valid, nameErr])
 
+  const [focusOpen, setFocusOpen] = useState(false)
+
+  const closeFocus = useCallback(() => {
+    setFocusOpen(false)
+    if (m.current === 'play') {
+      c.current = newCatch()
+      setMode('demo')
+    }
+  }, [])
+
+  useGameFocusModal(!tv && focusOpen, closeFocus)
+
   const start = () => {
     if (!profile.valid) {
       setNameErr(profile.validationError || 'A játékhoz előbb add meg a neved a Játékosprofil kártyán!')
@@ -60,6 +73,7 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
     setNameErr('')
     c.current = newCatch()
     setHud({ score: 0, lives: 5 })
+    if (!tv) setFocusOpen(true)
     setMode('play')
   }
 
@@ -67,8 +81,9 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
     let raf = 0, last = performance.now()
     const draw = () => {
       const el = cv.current; if (!el) return
-      const w = el.clientWidth || 440, dpr = Math.min(window.devicePixelRatio || 1, 2)
-      if (el.width !== Math.round(w * dpr)) { el.width = Math.round(w * dpr); el.height = Math.round(w * (H / W) * dpr) }
+      const w = el.clientWidth || 440, dpr = Math.min(window.devicePixelRatio || 1, 1.35)
+      const tw = Math.round(w * dpr), th = Math.round(w * (H / W) * dpr)
+      if (el.width !== tw || el.height !== th) { el.width = tw; el.height = th }
       const x = el.getContext('2d')!, k = el.width / W, C = c.current
       x.setTransform(1, 0, 0, 1, 0, 0)
       const g = x.createLinearGradient(0, 0, 0, el.height); g.addColorStop(0, T.bg[0]); g.addColorStop(1, T.bg[1])
@@ -121,33 +136,65 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
 
   const aim = (e: PE<HTMLCanvasElement>) => { if (m.current !== 'play' || tv) return; const r = e.currentTarget.getBoundingClientRect(); c.current.tx = (e.clientX - r.left) / r.width * W }
 
-  return <div className="snake">
-    <div className="snakehud">
-      <span>{T.title}</span>
-      {playerName && <span>Játékos: <b>{playerName}</b></span>}
-      <span>{mode === 'demo' ? (tv ? 'Gépi játékos' : 'Bemutató') : 'Pont'}: <b>{hud.score}</b></span>
-      <span>{'❤️'.repeat(Math.max(0, hud.lives))}</span>
-      <span>Rekord: <b>{best}</b></span>
-    </div>
-    <div className="snakescreen">
-      <canvas ref={cv} onPointerMove={aim} onPointerDown={e => { if (m.current !== 'play' && !tv) start(); else aim(e) }} aria-label={T.title} />
-      {tv && <div className="tvplay">📱 Játssz te is! Menj fel a <b>{location.host}</b> oldalra, vagy nyisd meg az alkalmazást.</div>}
-      {!tv && mode !== 'play' && <div className="snakeover">
-        {mode === 'over' && <b>Vége! {hud.score} pont</b>}
-        {!profile.valid && (
-          <div style={{ margin: '6px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-            <small style={{ color: '#ffb02e' }}>
-              🔒 {nameErr || 'A játékhoz előbb állítsd be a neved a Játékosprofil kártyán!'}
-            </small>
-            <button type="button" className="profile-chip-cta" onClick={() => focusPlayerProfile()}>
-              👤 Név megadása
-            </button>
+  const inFocus = !tv && focusOpen
+
+  return (
+    <>
+      {inFocus && <div className="game-focus-placeholder" aria-hidden="true" />}
+      <div
+        className={inFocus ? 'game-focus-wrap is-open' : 'game-focus-wrap'}
+        onClick={inFocus && mode !== 'play' ? e => { if (e.target === e.currentTarget) closeFocus() } : undefined}
+      >
+        <div className={inFocus ? 'game-focus-shell' : 'game-focus-inline'}>
+          {inFocus && (
+            <div className="game-focus-head">
+              <div className="game-focus-title">
+                <span>{T.title}</span>
+                <small className="game-focus-pill">⚡ Fókusz mód • háttér-animációk szünetelve</small>
+              </div>
+              <button type="button" className="game-focus-close" onClick={closeFocus}>
+                ✕ Kilépés
+              </button>
+            </div>
+          )}
+          <div className="snake">
+            <div className="snakehud">
+              <span>{T.title}</span>
+              {playerName && <span>Játékos: <b>{playerName}</b></span>}
+              <span>{mode === 'demo' ? (tv ? 'Gépi játékos' : 'Bemutató') : 'Pont'}: <b>{hud.score}</b></span>
+              <span>{'❤️'.repeat(Math.max(0, hud.lives))}</span>
+              <span>Rekord: <b>{best}</b></span>
+            </div>
+            <div className="snakescreen">
+              <canvas ref={cv} onPointerMove={aim} onPointerDown={e => { if (m.current !== 'play' && !tv) start(); else aim(e) }} aria-label={T.title} />
+              {tv && <div className="tvplay">📱 Játssz te is! Menj fel a <b>{location.host}</b> oldalra, vagy nyisd meg az alkalmazást.</div>}
+              {!tv && mode !== 'play' && <div className="snakeover">
+                {mode === 'over' && <b>Vége! {hud.score} pont</b>}
+                {!profile.valid && (
+                  <div style={{ margin: '6px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+                    <small style={{ color: '#ffb02e' }}>
+                      🔒 {nameErr || 'A játékhoz előbb állítsd be a neved a Játékosprofil kártyán!'}
+                    </small>
+                    <button type="button" className="profile-chip-cta" onClick={() => focusPlayerProfile()}>
+                      👤 Név megadása
+                    </button>
+                  </div>
+                )}
+                <div className="game-over-actions">
+                  <button className="cta" onClick={start}>{mode === 'over' ? 'Újra' : '▶ Játssz te is'}</button>
+                  {inFocus && (
+                    <button type="button" className="game-exit-btn" onClick={closeFocus}>
+                      ✕ Kilépés
+                    </button>
+                  )}
+                </div>
+                <small>{T.hint}. Egér / ujj vagy nyilak</small></div>}
+            </div>
           </div>
-        )}
-        <button className="cta" onClick={start}>{mode === 'over' ? 'Újra' : '▶ Játssz te is'}</button>
-        <small>{T.hint}. Egér / ujj vagy nyilak</small></div>}
-    </div>
-  </div>
+        </div>
+      </div>
+    </>
+  )
 }
 
 const QUIPS = ['Pihenj egy nagyot!', 'Ma nincs csengő, csak nyugi.', 'Tölts fel, jön az új hét!', 'Az ágy ma erősebb, mint a csengő.', 'Játsz egyet, a házi úgyis ráér.', 'Szünet van, a csengő is alszik.']

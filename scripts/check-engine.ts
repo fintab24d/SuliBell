@@ -1,7 +1,7 @@
 // Futtatás: npm run check  (Node 22.6+). Az időlogikát ellenőrzi, hálózat nélkül.
 import assert from 'node:assert/strict'
 import { computeState, instantOf, isLessonCancelled, nextSchoolDay, pickSchedule, schoolDaysBetween, zoned, type Lesson, type Schedule } from '../src/lib/engine.ts'
-import { buildMusicWindows, computeMusicTimeline, type SyncTrack, type SyncWish } from '../src/lib/musicSync.ts'
+import { buildMusicWindows, computeMusicTimeline, isRadioChristmasSeason, type SyncTrack, type SyncWish } from '../src/lib/musicSync.ts'
 import { computeChampions, getChampionBounds, type ChampionScoreRow } from '../src/lib/champions.ts'
 
 const A = [['08:00','08:45'],['08:55','09:40'],['09:50','10:35'],['10:45','11:30'],['11:40','12:25'],['12:35','13:20'],['13:30','14:15'],['14:25','15:10']]
@@ -139,6 +139,14 @@ ok('musicSync: törölt kívánság helyén filler szól, későbbi slotok nem t
   assert.equal(tl3Removed.current?.kind, 'radio')
   assert.equal(tl3Removed.current?.track.id, tl3Active.current?.track.id)
   assert.equal(tl3Removed.current?.start, tl3Active.current?.start)
+})
+
+ok('musicSync: ünnepi rádió szezon kizárólag naptári dátumtól függ (témaváltás nem hat rá)', () => {
+  assert.equal(isRadioChristmasSeason('2026-11-28'), false)
+  assert.equal(isRadioChristmasSeason('2026-11-29'), true)
+  assert.equal(isRadioChristmasSeason('2026-12-05'), true)
+  assert.equal(isRadioChristmasSeason('2026-12-26'), true)
+  assert.equal(isRadioChristmasSeason('2026-12-27'), false)
 })
 
 ok('champions: ISO hét és hónap határok + hátralévő napok', () => {

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as PE } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as PE } from 'react'
 import { ACCOUNT_SYNC_EVENT, recordBestScore } from './lib/accountSync'
+import { useGameFocusModal } from './lib/gameFocus'
 import { fxSound, type FxSoundKind } from './lib/sound'
 import { getWeekendGameMeta, type WeekendGameId } from './lib/weekendGames'
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
@@ -1167,6 +1168,18 @@ export default function WeekendArcade({
     if (profile.valid && nameErr) setNameErr('')
   }, [profile.valid, nameErr])
 
+  const [focusOpen, setFocusOpen] = useState(false)
+
+  const closeFocus = useCallback(() => {
+    setFocusOpen(false)
+    if (modeRef.current === 'play') {
+      driverRef.current.reset()
+      setMode('demo')
+    }
+  }, [])
+
+  useGameFocusModal(!tv && focusOpen, closeFocus)
+
   const start = () => {
     if (!profile.valid) {
       setNameErr(profile.validationError || 'A játékhoz előbb add meg a neved a Játékosprofil kártyán!')
@@ -1178,6 +1191,7 @@ export default function WeekendArcade({
     inputRef.current.flapQueued = false
     inputRef.current.pointerX = null
     setHud({ score: 0, lives: gameId === 'breakout' || gameId === 'invaders' ? 3 : 1 })
+    if (!tv) setFocusOpen(true)
     setMode('play')
   }
 
@@ -1196,7 +1210,7 @@ export default function WeekendArcade({
       const el = cv.current
       if (!el) return
       const w = el.clientWidth || 440
-      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.35)
       const targetW = Math.round(w * dpr)
       const targetH = Math.round(w * (H / W) * dpr)
       if (el.width !== targetW || el.height !== targetH) {
@@ -1307,12 +1321,31 @@ export default function WeekendArcade({
   }
 
   const showLives = gameId === 'breakout' || gameId === 'invaders'
+  const inFocus = !tv && focusOpen
 
   return (
-    <div
-      className="snake weekend-arcade"
-      style={{ '--n-cyan': meta.accent, '--wk2': meta.accent2 } as CSSProperties}
-    >
+    <>
+      {inFocus && <div className="game-focus-placeholder" aria-hidden="true" />}
+      <div
+        className={inFocus ? 'game-focus-wrap is-open' : 'game-focus-wrap'}
+        onClick={inFocus && mode !== 'play' ? e => { if (e.target === e.currentTarget) closeFocus() } : undefined}
+      >
+        <div className={inFocus ? 'game-focus-shell' : 'game-focus-inline'}>
+          {inFocus && (
+            <div className="game-focus-head">
+              <div className="game-focus-title">
+                <span>{meta.icon} {meta.title}</span>
+                <small className="game-focus-pill">⚡ Fókusz mód • háttér-animációk szünetelve</small>
+              </div>
+              <button type="button" className="game-focus-close" onClick={closeFocus}>
+                ✕ Kilépés
+              </button>
+            </div>
+          )}
+          <div
+            className="snake weekend-arcade"
+            style={{ '--n-cyan': meta.accent, '--wk2': meta.accent2 } as CSSProperties}
+          >
       <div className="snakehud">
         <span>{meta.icon} {meta.title}</span>
         {playerName && <span>Játékos: <b>{playerName}</b></span>}
@@ -1359,11 +1392,21 @@ export default function WeekendArcade({
                 </button>
               </div>
             )}
-            <button className="cta" onClick={start}>{mode === 'over' ? 'Újra' : '▶ Játssz te is'}</button>
+            <div className="game-over-actions">
+              <button className="cta" onClick={start}>{mode === 'over' ? 'Újra' : '▶ Játssz te is'}</button>
+              {inFocus && (
+                <button type="button" className="game-exit-btn" onClick={closeFocus}>
+                  ✕ Kilépés
+                </button>
+              )}
+            </div>
             <small>{meta.hint}</small>
           </div>
         )}
       </div>
     </div>
+        </div>
+      </div>
+    </>
   )
 }

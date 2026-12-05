@@ -60,6 +60,7 @@ import { buildMusicWindows, type MusicWindow } from './lib/musicSync'
 import { useMusicSync } from './lib/useMusicSync'
 import { useChampions } from './lib/useChampions'
 import { FOCUS_PROFILE_EVENT, focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
+import { useGameFocusActive } from './lib/gameFocus'
 import { OPEN_QUICK_ADMIN_EVENT } from './lib/accountSync'
 import { PlayerProfileCard } from './PlayerProfileCard'
 import { DISCORD_INVITE_URL, fetchDiscordSync, type DiscordAnnouncementItem } from './lib/discord'
@@ -484,6 +485,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     return () => document.documentElement.classList.remove('tv-lock')
   }, [tv])
   const [fxOn, setFxOn] = useState(() => localStorage.getItem('fx') !== '0')
+  const gameFocusActive = useGameFocusActive()
   const fx = !potato && fxOn && data?.settings.particles !== false && style === 'neon'
   const isTvWeekend = tv && !!z && (z.weekday === 6 || z.weekday === 7) && state?.phase === 'closed'
   const tvActive = tv && !isTvWeekend
@@ -525,7 +527,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   const nyePreviewActive = devNyePreview || sandboxNyePreview
   const isXmasSkin = advent.activeTheme === 'christmas' || xmasPreviewActive
   const showBrandHoliday = isXmasSkin || advent.santaFrameActive
-  const showXmasAfterDec5 = !potato && isXmasSkin && (isAfterDec5(advent.serverDate) || xmasPreviewActive)
+  const showXmasAfterDec5 = !potato && !gameFocusActive && isXmasSkin && (isAfterDec5(advent.serverDate) || xmasPreviewActive)
   useEffect(() => {
     if (!xmasPreviewActive) return
     document.documentElement.dataset.holidayTheme = 'christmas'
@@ -597,7 +599,6 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     windows: musicWindows,
     wishes: effectiveWishes,
     ghosts: jbGhosts,
-    christmas: isXmasSkin,
     customRadio,
     djNow,
     enabled: musicEnabled,
@@ -2039,17 +2040,17 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       )}
       {maintPrepBanner}
       {maintOverlay}
-      {!potato && (layoutMode === 'classic' || activeTab === 'home') && <VibeOverlay floats={vibeFloats} />}
+      {!potato && !gameFocusActive && (layoutMode === 'classic' || activeTab === 'home') && <VibeOverlay floats={vibeFloats} />}
       {fx && <Fx phase={s.phase} bellKey={key} elapsed={s.elapsed} day={z.date} tv={tv} wx={wx?.c} night={isNight} sound={!!data.settings.sound_enabled && audioOn} festiveSnow={advent.state.snowEnabled && !potato} />}
       <Celebrate enabled={fx} sound={!!data.settings.sound_enabled && audioOn} phase={s.phase} elapsed={s.elapsed} day={z.date} awayDays={awayDays} events={events} />
       {isNewYearWindow && (
         <Suspense fallback={null}>
-          <NewYearEffect date={z.date} secs={z.secs} tv={tv} enabled={fx && !potato} sound={!!data.settings.sound_enabled && audioOn} preview={nyePreviewActive} />
+          <NewYearEffect date={z.date} secs={z.secs} tv={tv} enabled={fx && !potato && !gameFocusActive} sound={!!data.settings.sound_enabled && audioOn} preview={nyePreviewActive} />
         </Suspense>
       )}
       {fx && <FinalCount phase={s.phase} remaining={Math.ceil(s.remaining)} />}
       {fx && <BellFlash bellKey={key} elapsed={s.elapsed} day={z.date} phase={s.phase} label={s.current?.label} />}
-      {!isUpdating && !overlay && !adventModal.open && !vipModal.open && !myModalOpen && !profileModalOpen && (
+      {!isUpdating && !overlay && !gameFocusActive && !adventModal.open && !vipModal.open && !myModalOpen && !profileModalOpen && (
         <ScrollCue layoutKey={`${layoutMode}:${activeTab}`} />
       )}
     </>

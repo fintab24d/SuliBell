@@ -6,6 +6,7 @@ import { checkProfanity, isAnonymousName, validatePlayerName } from './lib/moder
 import SnakeGame from './SnakeGame'
 import { getChampionBadge, useChampions } from './lib/useChampions'
 import { normalizePlayerNameKey } from './lib/playerProfile'
+import { useGameFocusModal } from './lib/gameFocus'
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
 import { RoleBadges, usePlayerDirectory } from './lib/usePlayerDirectory'
 
@@ -605,6 +606,27 @@ export default memo(function Arena({
   const [qIdx, setQIdx] = useState(0)
   const [qFlash, setQFlash] = useState<'ok' | 'bad' | null>(null)
 
+  const [reflexFocus, setReflexFocus] = useState(false)
+  const [quizFocus, setQuizFocus] = useState(false)
+
+  const closeReflexFocus = useCallback(() => {
+    setReflexFocus(false)
+    setRState(prev => (prev === 'play' ? 'idle' : prev))
+  }, [])
+
+  const closeQuizFocus = useCallback(() => {
+    setQuizFocus(false)
+    setQState(prev => (prev === 'play' ? 'idle' : prev))
+  }, [])
+
+  useGameFocusModal(!tv && reflexFocus, closeReflexFocus)
+  useGameFocusModal(!tv && quizFocus, closeQuizFocus)
+
+  useEffect(() => {
+    if (tab !== 'reflex' && reflexFocus) setReflexFocus(false)
+    if (tab !== 'quiz' && quizFocus) setQuizFocus(false)
+  }, [tab, reflexFocus, quizFocus])
+
   useEffect(() => {
     pruneOldArenaDays(day)
     setBreakPlays(loadBreakPlays(day))
@@ -685,6 +707,7 @@ export default memo(function Arena({
     setTargets([
       { cell: Math.floor(Math.random() * 12), kind: 'normal', born: Date.now() },
     ])
+    if (!tv) setReflexFocus(true)
     setRState('play')
   }
 
@@ -754,6 +777,7 @@ export default memo(function Arena({
     setQTime(30)
     setQBaseIdx(loadQuizOffset(day))
     setQIdx(0)
+    if (!tv) setQuizFocus(true)
     setQState('play')
   }
 
@@ -915,144 +939,200 @@ export default memo(function Arena({
             )}
 
             {tab === 'reflex' ? (
-              <div className="reflex-box">
-                <div className="arena-hud">
-                  <span>Pont: <b>{rScore}</b></span>
-                  <span>Kombo: <b className="combo">{rCombo}×</b></span>
-                  <span>Idő: <b>{rTime} mp</b></span>
-                </div>
-
-                <div className="reflex-grid">
-                  {Array.from({ length: 12 }, (_, idx) => {
-                    const t = targets.find(x => x.cell === idx)
-                    return (
-                      <button
-                        key={idx}
-                        type="button"
-                        className={`rcell ${t ? `active ${t.kind}` : ''}`}
-                        onClick={() => hitCell(idx)}
-                        aria-label={`Mező ${idx + 1}`}
-                      >
-                        {t?.kind === 'gold' ? '⭐' : t?.kind === 'bomb' ? '💣' : t ? '⚡' : ''}
-                      </button>
-                    )
-                  })}
-
-                  {rState !== 'play' && (
-                    <div className="arena-over">
-                      {rState === 'over' && <h3>🎉 Vége! Pontszámod: {rScore}</h3>}
-                      <p>Kapd el a felvillanó ⚡ (+10) és ⭐ (+25) csempéket, de kerüld a 💣 bombát!</p>
-                      {!profile.valid && (
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, margin: '4px 0' }}>
-                          <p style={{ color: '#ffb02e', fontSize: '0.85rem', margin: 0 }}>
-                            🔒 {profile.validationError || 'Add meg a neved a Játékosprofil kártyán a játék indításához!'}
-                          </p>
-                          <button type="button" className="profile-chip-cta" onClick={() => focusPlayerProfile()}>
-                            👤 Név megadása
-                          </button>
+              <>
+                {!tv && reflexFocus && <div className="game-focus-placeholder" aria-hidden="true" />}
+                <div
+                  className={!tv && reflexFocus ? 'game-focus-wrap is-open' : 'game-focus-wrap'}
+                  onClick={!tv && reflexFocus && rState !== 'play' ? e => { if (e.target === e.currentTarget) closeReflexFocus() } : undefined}
+                >
+                  <div className={!tv && reflexFocus ? 'game-focus-shell' : 'game-focus-inline'}>
+                    {!tv && reflexFocus && (
+                      <div className="game-focus-head">
+                        <div className="game-focus-title">
+                          <span>⚡ Csengő-Reflex (20 mp)</span>
+                          <small className="game-focus-pill">⚡ Fókusz mód • háttér-animációk szünetelve</small>
                         </div>
-                      )}
-                      {reflexLocked ? (
-                        <p style={{ color: '#facc15', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
-                          {maxPlaysPerBreak > 1
-                            ? `⏸️ Ebben a ${breakMins} perces szünetben már lejátszottad mind a(z) ${maxPlaysPerBreak} engedélyezett Reflex kört! A következő szünetben újra játszhatsz.`
-                            : '⏸️ Ebben a szünetben már játszottál! Szünetenként 1 játék engedélyezett, a következő szünetben újra játszhatsz!'}
-                        </p>
-                      ) : isLongBreak && reflexLeft !== null ? (
-                        <p style={{ color: '#4ade80', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
-                          ⏱️ Hosszú szünet ({breakMins} perc): ebben a szünetben még {reflexLeft} / {maxPlaysPerBreak} Reflex kör indítható!
-                        </p>
-                      ) : !isBreak && phase !== 'lesson' && (
-                        <p style={{ color: '#4ade80', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
-                          🎉 Tanítási szüneten kívül (pl. téli szünet, hétvége): korlátlan a játék!
-                        </p>
-                      )}
-                      <button type="button" className="cta" onClick={startReflex} disabled={reflexLocked}>
-                        {reflexLocked
-                          ? '⏸️ Elérted a szüneti limitet'
-                          : rState === 'over'
-                            ? isLongBreak && reflexLeft !== null
-                              ? `🔄 Újra próbálom (még ${reflexLeft}/${maxPlaysPerBreak})`
-                              : '🔄 Újra próbálom'
-                            : isLongBreak && reflexLeft !== null
-                              ? `⚡ Játék indítása (20 mp • ${reflexLeft}/${maxPlaysPerBreak})`
-                              : '⚡ Játék indítása (20 mp)'}
-                      </button>
+                        <button type="button" className="game-focus-close" onClick={closeReflexFocus}>
+                          ✕ Kilépés
+                        </button>
+                      </div>
+                    )}
+                    <div className="reflex-box">
+                      <div className="arena-hud">
+                        <span>Pont: <b>{rScore}</b></span>
+                        <span>Kombo: <b className="combo">{rCombo}×</b></span>
+                        <span>Idő: <b>{rTime} mp</b></span>
+                      </div>
+
+                      <div className="reflex-grid">
+                        {Array.from({ length: 12 }, (_, idx) => {
+                          const t = targets.find(x => x.cell === idx)
+                          return (
+                            <button
+                              key={idx}
+                              type="button"
+                              className={`rcell ${t ? `active ${t.kind}` : ''}`}
+                              onClick={() => hitCell(idx)}
+                              aria-label={`Mező ${idx + 1}`}
+                            >
+                              {t?.kind === 'gold' ? '⭐' : t?.kind === 'bomb' ? '💣' : t ? '⚡' : ''}
+                            </button>
+                          )
+                        })}
+
+                        {rState !== 'play' && (
+                          <div className="arena-over">
+                            {rState === 'over' && <h3>🎉 Vége! Pontszámod: {rScore}</h3>}
+                            <p>Kapd el a felvillanó ⚡ (+10) és ⭐ (+25) csempéket, de kerüld a 💣 bombát!</p>
+                            {!profile.valid && (
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, margin: '4px 0' }}>
+                                <p style={{ color: '#ffb02e', fontSize: '0.85rem', margin: 0 }}>
+                                  🔒 {profile.validationError || 'Add meg a neved a Játékosprofil kártyán a játék indításához!'}
+                                </p>
+                                <button type="button" className="profile-chip-cta" onClick={() => focusPlayerProfile()}>
+                                  👤 Név megadása
+                                </button>
+                              </div>
+                            )}
+                            {reflexLocked ? (
+                              <p style={{ color: '#facc15', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
+                                {maxPlaysPerBreak > 1
+                                  ? `⏸️ Ebben a ${breakMins} perces szünetben már lejátszottad mind a(z) ${maxPlaysPerBreak} engedélyezett Reflex kört! A következő szünetben újra játszhatsz.`
+                                  : '⏸️ Ebben a szünetben már játszottál! Szünetenként 1 játék engedélyezett, a következő szünetben újra játszhatsz!'}
+                              </p>
+                            ) : isLongBreak && reflexLeft !== null ? (
+                              <p style={{ color: '#4ade80', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
+                                ⏱️ Hosszú szünet ({breakMins} perc): ebben a szünetben még {reflexLeft} / {maxPlaysPerBreak} Reflex kör indítható!
+                              </p>
+                            ) : !isBreak && phase !== 'lesson' && (
+                              <p style={{ color: '#4ade80', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
+                                🎉 Tanítási szüneten kívül (pl. téli szünet, hétvége): korlátlan a játék!
+                              </p>
+                            )}
+                            <div className="game-over-actions">
+                              <button type="button" className="cta" onClick={startReflex} disabled={reflexLocked}>
+                                {reflexLocked
+                                  ? '⏸️ Elérted a szüneti limitet'
+                                  : rState === 'over'
+                                    ? isLongBreak && reflexLeft !== null
+                                      ? `🔄 Újra próbálom (még ${reflexLeft}/${maxPlaysPerBreak})`
+                                      : '🔄 Újra próbálom'
+                                    : isLongBreak && reflexLeft !== null
+                                      ? `⚡ Játék indítása (20 mp • ${reflexLeft}/${maxPlaysPerBreak})`
+                                      : '⚡ Játék indítása (20 mp)'}
+                              </button>
+                              {!tv && reflexFocus && (
+                                <button type="button" className="game-exit-btn" onClick={closeReflexFocus}>
+                                  ✕ Kilépés
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  )}
+                  </div>
                 </div>
-              </div>
+              </>
             ) : tab === 'quiz' ? (
-              <div className={`quiz-box ${qFlash ? `flash-${qFlash}` : ''}`}>
-                <div className="arena-hud">
-                  <span>Pont: <b>{qScore}</b></span>
-                  <span>Széria: <b className="combo">🔥 {qStreak}</b></span>
-                  <span>
-                    Idő: <b>{qTime} mp</b>
-                    {qFlash === 'ok' && <b style={{ color: '#4ade80', marginLeft: 6 }}>+5 mp</b>}
-                    {qFlash === 'bad' && <b style={{ color: '#ff4f6a', marginLeft: 6 }}>−10 mp</b>}
-                  </span>
-                </div>
-
-                <div className="quiz-stage">
-                  {qState === 'play' ? (
-                    <>
-                      <div className="quiz-q">
-                        <small>{qIdx + 1}. kérdés</small>
-                        <h3>{curQ.q}</h3>
-                      </div>
-                      <div className="quiz-opts">
-                        {curQ.opts.map((o, i) => (
-                          <button key={i} type="button" onClick={() => answerQuiz(i)}>
-                            {o}
-                          </button>
-                        ))}
-                      </div>
-                    </>
-                  ) : (
-                    <div className="arena-over static">
-                      {qState === 'over' && <h3>🎉 Szép munka! Pontszámod: {qScore}</h3>}
-                      <p>Mindenki ugyanazt a napi feladatsort kapja! Helyes válasz: <b>+5 mp</b>, hibás válasz: <b>−10 mp</b>.</p>
-                      {!profile.valid && (
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, margin: '4px 0' }}>
-                          <p style={{ color: '#ffb02e', fontSize: '0.85rem', margin: 0 }}>
-                            🔒 {profile.validationError || 'Add meg a neved a Játékosprofil kártyán a kvíz indításához!'}
-                          </p>
-                          <button type="button" className="profile-chip-cta" onClick={() => focusPlayerProfile()}>
-                            👤 Név megadása
-                          </button>
+              <>
+                {!tv && quizFocus && <div className="game-focus-placeholder" aria-hidden="true" />}
+                <div
+                  className={!tv && quizFocus ? 'game-focus-wrap is-open' : 'game-focus-wrap'}
+                  onClick={!tv && quizFocus && qState !== 'play' ? e => { if (e.target === e.currentTarget) closeQuizFocus() } : undefined}
+                >
+                  <div className={!tv && quizFocus ? 'game-focus-shell' : 'game-focus-inline'}>
+                    {!tv && quizFocus && (
+                      <div className="game-focus-head">
+                        <div className="game-focus-title">
+                          <span>🧠 Napi Villámkvíz (30 mp)</span>
+                          <small className="game-focus-pill">⚡ Fókusz mód • háttér-animációk szünetelve</small>
                         </div>
-                      )}
-                      {quizLocked ? (
-                        <p style={{ color: '#facc15', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
-                          {maxPlaysPerBreak > 1
-                            ? `⏸️ Ebben a ${breakMins} perces szünetben már lejátszottad mind a(z) ${maxPlaysPerBreak} engedélyezett Kvíz kört! A következő szünetben újra játszhatsz.`
-                            : '⏸️ Ebben a szünetben már játszottál! Szünetenként 1 játék engedélyezett, a következő szünetben újra játszhatsz!'}
-                        </p>
-                      ) : isLongBreak && quizLeft !== null ? (
-                        <p style={{ color: '#4ade80', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
-                          ⏱️ Hosszú szünet ({breakMins} perc): ebben a szünetben még {quizLeft} / {maxPlaysPerBreak} Kvíz kör indítható (új kérdésekkel)!
-                        </p>
-                      ) : !isBreak && phase !== 'lesson' && (
-                        <p style={{ color: '#4ade80', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
-                          🎉 Tanítási szüneten kívül (pl. téli szünet, hétvége): korlátlan a játék!
-                        </p>
-                      )}
-                      <button type="button" className="cta" onClick={startQuiz} disabled={quizLocked}>
-                        {quizLocked
-                          ? '⏸️ Elérted a szüneti limitet'
-                          : qState === 'over'
-                            ? isLongBreak && quizLeft !== null
-                              ? `🔄 Újra próbálom (még ${quizLeft}/${maxPlaysPerBreak})`
-                              : '🔄 Újra próbálom'
-                            : isLongBreak && quizLeft !== null
-                              ? `🧠 Kvíz indítása (30 mp • ${quizLeft}/${maxPlaysPerBreak})`
-                              : '🧠 Kvíz indítása (30 mp)'}
-                      </button>
+                        <button type="button" className="game-focus-close" onClick={closeQuizFocus}>
+                          ✕ Kilépés
+                        </button>
+                      </div>
+                    )}
+                    <div className={`quiz-box ${qFlash ? `flash-${qFlash}` : ''}`}>
+                      <div className="arena-hud">
+                        <span>Pont: <b>{qScore}</b></span>
+                        <span>Széria: <b className="combo">🔥 {qStreak}</b></span>
+                        <span>
+                          Idő: <b>{qTime} mp</b>
+                          {qFlash === 'ok' && <b style={{ color: '#4ade80', marginLeft: 6 }}>+5 mp</b>}
+                          {qFlash === 'bad' && <b style={{ color: '#ff4f6a', marginLeft: 6 }}>−10 mp</b>}
+                        </span>
+                      </div>
+
+                      <div className="quiz-stage">
+                        {qState === 'play' ? (
+                          <>
+                            <div className="quiz-q">
+                              <small>{qIdx + 1}. kérdés</small>
+                              <h3>{curQ.q}</h3>
+                            </div>
+                            <div className="quiz-opts">
+                              {curQ.opts.map((o, i) => (
+                                <button key={i} type="button" onClick={() => answerQuiz(i)}>
+                                  {o}
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        ) : (
+                          <div className="arena-over static">
+                            {qState === 'over' && <h3>🎉 Szép munka! Pontszámod: {qScore}</h3>}
+                            <p>Mindenki ugyanazt a napi feladatsort kapja! Helyes válasz: <b>+5 mp</b>, hibás válasz: <b>−10 mp</b>.</p>
+                            {!profile.valid && (
+                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, margin: '4px 0' }}>
+                                <p style={{ color: '#ffb02e', fontSize: '0.85rem', margin: 0 }}>
+                                  🔒 {profile.validationError || 'Add meg a neved a Játékosprofil kártyán a kvíz indításához!'}
+                                </p>
+                                <button type="button" className="profile-chip-cta" onClick={() => focusPlayerProfile()}>
+                                  👤 Név megadása
+                                </button>
+                              </div>
+                            )}
+                            {quizLocked ? (
+                              <p style={{ color: '#facc15', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
+                                {maxPlaysPerBreak > 1
+                                  ? `⏸️ Ebben a ${breakMins} perces szünetben már lejátszottad mind a(z) ${maxPlaysPerBreak} engedélyezett Kvíz kört! A következő szünetben újra játszhatsz.`
+                                  : '⏸️ Ebben a szünetben már játszottál! Szünetenként 1 játék engedélyezett, a következő szünetben újra játszhatsz!'}
+                              </p>
+                            ) : isLongBreak && quizLeft !== null ? (
+                              <p style={{ color: '#4ade80', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
+                                ⏱️ Hosszú szünet ({breakMins} perc): ebben a szünetben még {quizLeft} / {maxPlaysPerBreak} Kvíz kör indítható (új kérdésekkel)!
+                              </p>
+                            ) : !isBreak && phase !== 'lesson' && (
+                              <p style={{ color: '#4ade80', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
+                                🎉 Tanítási szüneten kívül (pl. téli szünet, hétvége): korlátlan a játék!
+                              </p>
+                            )}
+                            <div className="game-over-actions">
+                              <button type="button" className="cta" onClick={startQuiz} disabled={quizLocked}>
+                                {quizLocked
+                                  ? '⏸️ Elérted a szüneti limitet'
+                                  : qState === 'over'
+                                    ? isLongBreak && quizLeft !== null
+                                      ? `🔄 Újra próbálom (még ${quizLeft}/${maxPlaysPerBreak})`
+                                      : '🔄 Újra próbálom'
+                                    : isLongBreak && quizLeft !== null
+                                      ? `🧠 Kvíz indítása (30 mp • ${quizLeft}/${maxPlaysPerBreak})`
+                                      : '🧠 Kvíz indítása (30 mp)'}
+                              </button>
+                              {!tv && quizFocus && (
+                                <button type="button" className="game-exit-btn" onClick={closeQuizFocus}>
+                                  ✕ Kilépés
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  )}
+                  </div>
                 </div>
-              </div>
+              </>
             ) : (
               <div className="arena-snake-wrap">
                 <SnakeGame
