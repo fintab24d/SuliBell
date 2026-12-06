@@ -17,6 +17,7 @@ import {
   writeSessionToken,
   type RemoteAccountPayload,
 } from './accountSync'
+import { startProfileAdopt2fa, startProfileLogin2fa, translate2faError, verifyProfile2fa } from './twoFactorClient'
 import { supabase } from './supabase'
 
 export const PROFILE_EVENT = 'sulibell-profile-changed'
@@ -97,8 +98,23 @@ export interface SaveProfileResult {
   name?: string
   playerId?: string
   error?: string
-  code?: 'invalid_name' | 'pin_invalid' | 'pin_required' | 'not_found' | 'no_pin' | 'wrong_pin' | 'locked' | 'network'
+  code?:
+    | 'invalid_name'
+    | 'pin_invalid'
+    | 'pin_must_be_6'
+    | 'pin_required'
+    | 'twofa_challenge'
+    | 'twofa_adopt_required'
+    | 'session_required'
+    | 'not_found'
+    | 'no_pin'
+    | 'wrong_pin'
+    | 'locked'
+    | 'network'
   existingName?: string
+  challengeId?: string
+  maskedEmail?: string
+  needsPinUpgrade?: boolean
 }
 
 export interface PinResetRequestResult {
@@ -121,6 +137,9 @@ export interface PlayerProfileState {
   isAllUnlocked: boolean
   isDj: boolean
   canTestLab: boolean
+  requires2fa: boolean
+  pinDigits: 4 | 6
+  needsPinUpgrade: boolean
   validationError?: string
   playerId: string
   saving: boolean
@@ -128,6 +147,7 @@ export interface PlayerProfileState {
   clearSaveError: () => void
   saveName: (rawName: string, pin?: string) => Promise<SaveProfileResult>
   loginWithPin: (rawName: string, pin: string) => Promise<SaveProfileResult>
+  complete2faLogin: (challengeId: string, code: string, newPin?: string) => Promise<SaveProfileResult>
   requestPinReset: (rawName: string, note?: string) => Promise<PinResetRequestResult>
   logout: () => void
 }
@@ -223,6 +243,40 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
 
   const clearSaveError = useCallback(() => setSaveError(''), [])
 
+  const applyAuthenticatedProfile = useCallback((
+    payload: {
+      player_id?: string
+      name?: string
+      session_token?: string
+    } & RemoteAccountPayload,
+    fallbackName: string,
+    isAccountSwitch: boolean,
+  ): SaveProfileResult => {
+    const targetId = String(payload.player_id || '').trim()
+    const targetName = String(payload.name || fallbackName).trim()
+    const sessionToken = String(payload.session_token || '').trim()
+    if (sessionToken) {
+      writeSessionToken(sessionToken)
+      setHasSession(true)
+    }
+    if (targetId && schoolId) {
+      setVoterId(targetId)
+      setPlayerId(targetId)
+      syncedKeys.add(`${schoolId}:${targetId}:${sessionToken ? 's' : 'n'}`)
+    }
+    writeStoredProfile(targetName, true)
+    setName(targetName)
+    setHasPin(true)
+    applyRemoteAccountState(payload, {
+      isAccountSwitch,
+      schoolId,
+      playerId: targetId || voterId(),
+      token: sessionToken || readSessionToken(),
+    })
+    broadcastIdentityRefresh()
+    return { ok: true, name: targetName, playerId: targetId || voterId() }
+  }, [schoolId])
+
   const saveName = useCallback(async (rawName: string, rawPin = ''): Promise<SaveProfileResult> => {
     const res = validatePlayerName(rawName, true)
     if (!res.valid || !res.cleanName) {
@@ -231,12 +285,16 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
       return { ok: false, code: 'invalid_name', error: msg }
     }
 
-    const cleanPin = sanitizePinInput(rawPin)
+    const expectedDigits: 4 | 6 = adminStatus.requires2fa ? 6 : 4
+    const cleanPin = sanitizePinInput(rawPin, 6)
     const needsPin = !validation.valid || !hasPin
-    if ((cleanPin && !isValidPin(cleanPin)) || (needsPin && !isValidPin(cleanPin))) {
-      const msg = 'Adj meg egy pontosan 4 számjegyű PIN-kódot (pl. 4821)!'
+    const pinValid = isValidPin(cleanPin, adminStatus.requires2fa ? 6 : '4or6')
+    if ((cleanPin && !pinValid) || (needsPin && !isValidPin(cleanPin, expectedDigits))) {
+      const msg = expectedDigits === 6
+        ? 'Admin, Moderátor, Tesztelő és Tulajdonos ranghoz pontosan 6 számjegyű PIN-kód kötelező!'
+        : 'Adj meg egy pontosan 4 számjegyű PIN-kódot (pl. 4821)!'
       setSaveError(msg)
-      return { ok: false, code: 'pin_invalid', error: msg }
+      return { ok: false, code: expectedDigits === 6 ? 'pin_must_be_6' : 'pin_invalid', error: msg }
     }
 
     const nextName = res.cleanName
@@ -252,6 +310,7 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
           p_name: nextName,
           p_pin: cleanPin || null,
           p_name_key: normalizePlayerNameKey(nextName),
+          p_token: readSessionToken() || null,
         })
 
         if (!error && data && typeof data === 'object') {
@@ -268,9 +327,41 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
           if (payload.ok === false) {
             if (payload.error === 'pin_required') {
               const existingName = payload.existing_name || nextName
-              const msg = `A(z) ${existingName} név már foglalt! Ha ez a te profilod, lépj be a 4 jegyű PIN-kódoddal.`
+              const msg = `A(z) ${existingName} név már foglalt! Ha ez a te profilod, lépj be a PIN-kódoddal.`
               setSaveError(msg)
               return { ok: false, code: 'pin_required', existingName, error: msg }
+            }
+            if (payload.error === 'twofa_adopt_required') {
+              const existingName = payload.existing_name || nextName
+              if (!isValidPin(cleanPin, 6)) {
+                const msg = `A(z) ${existingName} egy védett stáb/tesztelő profil! Adj meg egy 6 számjegyű új PIN-kódot a 2FA belépéshez.`
+                setSaveError(msg)
+                return { ok: false, code: 'twofa_adopt_required', existingName, error: msg }
+              }
+              const startRes = await startProfileAdopt2fa(schoolId, existingName, cleanPin)
+              if (!startRes.ok) {
+                const msg = startRes.error || 'Nem sikerült elindítani az e-mailes 2FA-t.'
+                setSaveError(msg)
+                return { ok: false, error: msg }
+              }
+              return {
+                ok: false,
+                code: 'twofa_challenge',
+                existingName: startRes.playerName || existingName,
+                challengeId: startRes.challengeId,
+                maskedEmail: startRes.maskedEmail,
+                needsPinUpgrade: false,
+              }
+            }
+            if (payload.error === 'pin_must_be_6') {
+              const msg = 'Admin, Moderátor, Tesztelő és Tulajdonos ranghoz pontosan 6 számjegyű PIN-kód kötelező!'
+              setSaveError(msg)
+              return { ok: false, code: 'pin_must_be_6', error: msg }
+            }
+            if (payload.error === 'session_required') {
+              const msg = 'A profil módosításához jelentkezz be újra PIN-nel és 2FA kóddal!'
+              setSaveError(msg)
+              return { ok: false, code: 'session_required', error: msg }
             }
             if (payload.error === 'pin_invalid') {
               const msg = 'Adj meg egy 4 számjegyű PIN-kódot (pl. 4821)!'
@@ -341,7 +432,7 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
     } finally {
       setSaving(false)
     }
-  }, [schoolId, validation.valid, hasPin])
+  }, [schoolId, validation.valid, hasPin, adminStatus.requires2fa])
 
   const loginWithPin = useCallback(async (rawName: string, rawPin: string): Promise<SaveProfileResult> => {
     const res = validatePlayerName(rawName, true)
@@ -350,9 +441,9 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
       setSaveError(msg)
       return { ok: false, code: 'invalid_name', error: msg }
     }
-    const cleanPin = sanitizePinInput(rawPin)
-    if (!isValidPin(cleanPin)) {
-      const msg = 'Írd be a 4 számjegyű PIN-kódodat!'
+    const cleanPin = sanitizePinInput(rawPin, 6)
+    if (!isValidPin(cleanPin, '4or6')) {
+      const msg = 'Írd be a 4 (vagy stábtagként 6) számjegyű PIN-kódodat!'
       setSaveError(msg)
       return { ok: false, code: 'pin_invalid', error: msg }
     }
@@ -372,7 +463,7 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
       })
 
       if (error || !data || typeof data !== 'object') {
-        const msg = 'A PIN-es belépés még nem elérhető (futtasd az update28.sql frissítést!).'
+        const msg = 'A PIN-es belépés jelenleg nem elérhető.'
         setSaveError(msg)
         return { ok: false, code: 'network', error: msg }
       }
@@ -388,13 +479,35 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
       } & RemoteAccountPayload
 
       if (payload.ok === false) {
+        if (payload.error === 'twofa_required') {
+          const startRes = await startProfileLogin2fa(schoolId, payload.name || res.cleanName, cleanPin)
+          if (!startRes.ok) {
+            const msg = startRes.error || 'Nem sikerült elindítani a 2FA belépést.'
+            setSaveError(msg)
+            return {
+              ok: false,
+              code: startRes.rawError === 'wrong_pin' ? 'wrong_pin' : startRes.rawError === 'locked' ? 'locked' : undefined,
+              error: msg,
+            }
+          }
+          return {
+            ok: false,
+            code: 'twofa_challenge',
+            existingName: startRes.playerName || payload.name || res.cleanName,
+            challengeId: startRes.challengeId,
+            maskedEmail: startRes.maskedEmail,
+            needsPinUpgrade: startRes.needsPinUpgrade,
+          }
+        }
         if (payload.error === 'not_found') {
           const msg = 'Még nincs ilyen névvel regisztrált profil — válaszd az új név létrehozását!'
           setSaveError(msg)
           return { ok: false, code: 'not_found', error: msg }
         }
         if (payload.error === 'no_pin') {
-          const msg = 'Ehhez a névhez nullázták a PIN-t — válaszd a Mentés nézetet, és adj meg egy új 4 jegyű PIN-t!'
+          const msg = (payload as any).requires_2fa
+            ? 'Ehhez a stáb/tesztelő profilhoz nullázták a PIN-t — válaszd a Mentés nézetet, adj meg egy új 6 jegyű PIN-t, és erősítsd meg e-mailes 2FA-val!'
+            : 'Ehhez a névhez nullázták a PIN-t — válaszd a Mentés nézetet, és adj meg egy új 4 jegyű PIN-t!'
           setSaveError(msg)
           return { ok: false, code: 'no_pin', error: msg }
         }
@@ -415,24 +528,7 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
         return { ok: false, error: msg }
       }
 
-      const targetId = String(payload.player_id || '').trim()
-      const targetName = String(payload.name || res.cleanName).trim()
-      const sessionToken = String(payload.session_token || '').trim()
-      if (sessionToken) {
-        writeSessionToken(sessionToken)
-        setHasSession(true)
-      }
-      if (targetId) {
-        setVoterId(targetId)
-        setPlayerId(targetId)
-        syncedKeys.add(`${schoolId}:${targetId}:${sessionToken ? 's' : 'n'}`)
-      }
-      writeStoredProfile(targetName, true)
-      setName(targetName)
-      setHasPin(true)
-      applyRemoteAccountState(payload, { isAccountSwitch: true, schoolId, playerId: targetId, token: sessionToken })
-      broadcastIdentityRefresh()
-      return { ok: true, name: targetName, playerId: targetId }
+      return applyAuthenticatedProfile(payload, res.cleanName, true)
     } catch {
       const msg = 'Hálózati hiba történt belépés közben.'
       setSaveError(msg)
@@ -440,7 +536,53 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
     } finally {
       setSaving(false)
     }
-  }, [schoolId])
+  }, [schoolId, applyAuthenticatedProfile])
+
+  const complete2faLogin = useCallback(async (
+    challengeId: string,
+    rawCode: string,
+    newPin?: string
+  ): Promise<SaveProfileResult> => {
+    const cleanCode = sanitizePinInput(rawCode, 6)
+    if (!isValidPin(cleanCode, 6)) {
+      const msg = 'Írd be az e-mailben kapott 6 jegyű biztonsági kódot!'
+      setSaveError(msg)
+      return { ok: false, error: msg }
+    }
+    const cleanNewPin = newPin ? sanitizePinInput(newPin, 6) : undefined
+    if (cleanNewPin !== undefined && !isValidPin(cleanNewPin, 6)) {
+      const msg = 'Az új PIN-kódnak pontosan 6 számjegyből kell állnia!'
+      setSaveError(msg)
+      return { ok: false, code: 'pin_must_be_6', error: msg }
+    }
+
+    setSaving(true)
+    setSaveError('')
+    try {
+      const payload = await verifyProfile2fa(challengeId, cleanCode, cleanNewPin)
+      if (!payload) {
+        const msg = 'Hálózati hiba a 2FA ellenőrzésekor.'
+        setSaveError(msg)
+        return { ok: false, code: 'network', error: msg }
+      }
+      if (payload.ok !== true) {
+        const msg = translate2faError(payload.error, payload)
+        setSaveError(msg)
+        return {
+          ok: false,
+          code: payload.error === 'pin_must_be_6' ? 'pin_must_be_6' : payload.error === 'locked' ? 'locked' : undefined,
+          error: msg,
+        }
+      }
+      return applyAuthenticatedProfile(payload as any, '', true)
+    } catch {
+      const msg = 'Hálózati hiba a 2FA ellenőrzésekor.'
+      setSaveError(msg)
+      return { ok: false, code: 'network', error: msg }
+    } finally {
+      setSaving(false)
+    }
+  }, [applyAuthenticatedProfile])
 
   const requestPinReset = useCallback(async (rawName: string, note = ''): Promise<PinResetRequestResult> => {
     const res = validatePlayerName(rawName, true)
@@ -543,6 +685,9 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
     isAllUnlocked: adminStatus.isAllUnlocked,
     isDj: adminStatus.isDj,
     canTestLab: adminStatus.canTestLab,
+    requires2fa: adminStatus.requires2fa,
+    pinDigits: adminStatus.pinDigits,
+    needsPinUpgrade: Boolean(hasSession && adminStatus.requires2fa && adminStatus.pinDigits < 6),
     validationError: validation.error,
     playerId,
     saving,
@@ -550,6 +695,7 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
     clearSaveError,
     saveName,
     loginWithPin,
+    complete2faLogin,
     requestPinReset,
     logout,
   }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { mergeAdventOpenedDays, mergeBestScores, type BestScoresMap, type SyncedAccountData } from './accountMerge'
-import { hasAdminRole, hasAllUnlockRole, hasDjRole, hasStaffQuickRole, hasTestLabRole, normalizeRoles, type ProfileRoleId } from './ranks'
+import { has2faRole, hasAdminRole, hasAllUnlockRole, hasDjRole, hasStaffQuickRole, hasTestLabRole, normalizeRoles, type ProfileRoleId } from './ranks'
 import { supabase } from './supabase'
 import { voterId } from './voter'
 
@@ -25,6 +25,7 @@ export interface ProfileFlags {
   hasStaffPw: boolean
   isAdminUnlocked: boolean
   hasStaffAccess: boolean
+  pinDigits: 4 | 6
 }
 
 const DEFAULT_FLAGS: ProfileFlags = {
@@ -33,6 +34,7 @@ const DEFAULT_FLAGS: ProfileFlags = {
   hasStaffPw: false,
   isAdminUnlocked: false,
   hasStaffAccess: false,
+  pinDigits: 4,
 }
 
 const SCORE_STORAGE_MAP: Record<string, string> = {
@@ -106,6 +108,10 @@ function ensureAuthListener() {
   })
 }
 
+export async function refreshAdminStatusNow(schoolId?: string) {
+  await refreshSupaAdminState(schoolId)
+}
+
 export function setAccountSchoolId(schoolId?: string) {
   const clean = (schoolId || '').trim()
   const changed = clean !== activeSchoolId
@@ -168,6 +174,7 @@ export function readProfileFlags(): ProfileFlags {
       hasStaffPw: Boolean(p?.hasStaffPw),
       isAdminUnlocked,
       hasStaffAccess,
+      pinDigits: p?.pinDigits === 6 ? 6 : 4,
     }
   } catch {
     return DEFAULT_FLAGS
@@ -190,6 +197,7 @@ export function writeProfileFlags(flags: Partial<ProfileFlags> | null) {
           hasStaffPw: Boolean(flags.hasStaffPw),
           isAdminUnlocked,
           hasStaffAccess,
+          pinDigits: flags.pinDigits === 6 ? 6 : 4,
         }),
       )
     }
@@ -255,6 +263,8 @@ export function useAdminStatus(schoolId?: string) {
       canTestLab,
       hasStaffAccess,
       roles: hasToken ? flags.roles : ([] as ProfileRoleId[]),
+      pinDigits: (hasToken ? flags.pinDigits : 4) as 4 | 6,
+      requires2fa: hasToken && has2faRole(flags.roles),
       hasLinkedAdmin: hasToken && flags.hasLinkedAdmin,
       hasStaffPw: hasToken && flags.hasStaffPw,
       hasSupabaseAdminSession: supaAdmin,
@@ -370,6 +380,7 @@ export interface RemoteAccountPayload {
   vip_unlocked_at?: number | null
   account_data?: SyncedAccountData | null
   roles?: string[]
+  pin_digits?: number
   has_linked_admin?: boolean
   has_staff_pw?: boolean
   is_admin_unlocked?: boolean
@@ -391,17 +402,20 @@ export function applyRemoteAccountState(
   try {
     if (
       payload.roles !== undefined ||
+      payload.pin_digits !== undefined ||
       payload.has_linked_admin !== undefined ||
       payload.has_staff_pw !== undefined ||
       payload.is_admin_unlocked !== undefined ||
       payload.has_staff_access !== undefined
     ) {
+      const prevFlags = readProfileFlags()
       writeProfileFlags({
-        roles: normalizeRoles(payload.roles),
-        hasLinkedAdmin: Boolean(payload.has_linked_admin),
-        hasStaffPw: Boolean(payload.has_staff_pw),
-        isAdminUnlocked: Boolean(payload.is_admin_unlocked),
-        hasStaffAccess: Boolean(payload.has_staff_access),
+        roles: payload.roles !== undefined ? normalizeRoles(payload.roles) : prevFlags.roles,
+        pinDigits: payload.pin_digits !== undefined ? (payload.pin_digits === 6 ? 6 : 4) : prevFlags.pinDigits,
+        hasLinkedAdmin: payload.has_linked_admin !== undefined ? Boolean(payload.has_linked_admin) : prevFlags.hasLinkedAdmin,
+        hasStaffPw: payload.has_staff_pw !== undefined ? Boolean(payload.has_staff_pw) : prevFlags.hasStaffPw,
+        isAdminUnlocked: payload.is_admin_unlocked !== undefined ? Boolean(payload.is_admin_unlocked) : prevFlags.isAdminUnlocked,
+        hasStaffAccess: payload.has_staff_access !== undefined ? Boolean(payload.has_staff_access) : prevFlags.hasStaffAccess,
       })
     }
 

@@ -2,9 +2,12 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
   readSessionToken,
   readStaffToken,
+  refreshAdminStatusNow,
   useAdminStatus,
   writeStaffToken,
 } from './lib/accountSync'
+import { sanitizePinInput } from './lib/playerProfile'
+import { resend2faCode, startAdminLogin2fa, verifyAdmin2fa } from './lib/twoFactorClient'
 import { supabase } from './lib/supabase'
 import { usePlayerProfile } from './lib/usePlayerProfile'
 import { useAdminBroadcaster } from './lib/useSchool'
@@ -63,6 +66,8 @@ export default function QuickAdminModal({
   const [manualEmail, setManualEmail] = useState('')
   const [authBusy, setAuthBusy] = useState(false)
   const [authMsg, setAuthMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const [twofa, setTwofa] = useState<{ challengeId: string; maskedEmail: string } | null>(null)
+  const [otpCode, setOtpCode] = useState('')
 
   const [overview, setOverview] = useState<QuickOverview | null>(null)
   const [loadingOverview, setLoadingOverview] = useState(false)
@@ -125,6 +130,8 @@ export default function QuickAdminModal({
     if (!open || !schoolId) return
     setActionMsg('')
     setAuthMsg(null)
+    setTwofa(null)
+    setOtpCode('')
 
     if (unlocked) {
       void loadOverview()
@@ -177,29 +184,27 @@ export default function QuickAdminModal({
     setAuthMsg(null)
     try {
       if (authMode === 'manual') {
-        const { error } = await supabase.auth.signInWithPassword({
-          email: manualEmail.trim(),
-          password: pw,
-        })
-        if (error) {
-          setAuthMsg({ ok: false, text: 'Hibás admin e-mail vagy jelszó.' })
+        const res = await startAdminLogin2fa(manualEmail.trim(), pw)
+        if (!res.ok || !res.challengeId) {
+          setAuthMsg({ ok: false, text: res.error || 'Hibás admin e-mail vagy jelszó.' })
           return
         }
+        setTwofa({ challengeId: res.challengeId, maskedEmail: res.maskedEmail || '***' })
+        setOtpCode('')
         setPw('')
         return
       }
 
       if (linkedInfo?.hasLinkedAdmin && linkedInfo.email) {
-        const { error } = await supabase.auth.signInWithPassword({
-          email: linkedInfo.email,
-          password: pw,
-        })
-        if (!error) {
+        const res = await startAdminLogin2fa(linkedInfo.email, pw)
+        if (res.ok && res.challengeId) {
+          setTwofa({ challengeId: res.challengeId, maskedEmail: res.maskedEmail || '***' })
+          setOtpCode('')
           setPw('')
           return
         }
-        if (!linkedInfo.hasStaffPw) {
-          setAuthMsg({ ok: false, text: 'Hibás admin jelszó.' })
+        if (!linkedInfo.hasStaffPw || res.rawError !== 'invalid_credentials') {
+          setAuthMsg({ ok: false, text: res.error || 'Hibás admin jelszó.' })
           return
         }
       }
@@ -226,20 +231,28 @@ export default function QuickAdminModal({
     }
   }
 
-  const sendMagicLink = async () => {
-    if (!linkedInfo?.email || authBusy) return
+  const handleVerify2fa = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!twofa || authBusy || !schoolId) return
     setAuthBusy(true)
     setAuthMsg(null)
     try {
-      const { error } = await supabase.auth.signInWithOtp({
-        email: linkedInfo.email,
-        options: { emailRedirectTo: location.origin + '/admin' },
-      })
-      if (error) {
-        setAuthMsg({ ok: false, text: 'Nem sikerült elküldeni a belépési linket: ' + error.message })
-      } else {
-        setAuthMsg({ ok: true, text: `Belépési link elküldve a(z) ${linkedInfo.email} címre!` })
+      const res = await verifyAdmin2fa(twofa.challengeId, otpCode)
+      if (!res.ok || !res.accessToken || !res.refreshToken) {
+        setAuthMsg({ ok: false, text: res.error || 'Hibás 2FA kód.' })
+        return
       }
+      const { error: sessErr } = await supabase.auth.setSession({
+        access_token: res.accessToken,
+        refresh_token: res.refreshToken,
+      })
+      if (sessErr) {
+        setAuthMsg({ ok: false, text: 'Munkamenet hiba: ' + sessErr.message })
+        return
+      }
+      await refreshAdminStatusNow(schoolId)
+      setTwofa(null)
+      setOtpCode('')
     } finally {
       setAuthBusy(false)
     }
@@ -294,6 +307,59 @@ export default function QuickAdminModal({
 
         {!unlocked ? (
           <div className="qa-auth-box">
+            {twofa ? (
+              <>
+                <p className="qa-auth-desc">
+                  📧 6 jegyű biztonsági kódot küldtünk a(z) <b>{twofa.maskedEmail}</b> e-mail címre:
+                </p>
+                <form className="qa-auth-form" onSubmit={handleVerify2fa}>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="6 jegyű email kód *"
+                    maxLength={6}
+                    value={otpCode}
+                    onChange={e => setOtpCode(sanitizePinInput(e.target.value, 6))}
+                    required
+                    autoFocus
+                    disabled={authBusy}
+                  />
+                  <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                    <button type="submit" className="cta" disabled={authBusy || otpCode.length !== 6}>
+                      {authBusy ? '⏳…' : '✅ Megerősítés'}
+                    </button>
+                    <button
+                      type="button"
+                      className="vip-mini-btn"
+                      disabled={authBusy}
+                      onClick={async () => {
+                        setAuthBusy(true)
+                        try {
+                          const r = await resend2faCode(twofa.challengeId)
+                          setAuthMsg(r.ok
+                            ? { ok: true, text: `Új kód elküldve: ${r.maskedEmail || twofa.maskedEmail}` }
+                            : { ok: false, text: r.error || 'Sikertelen újraküldés.' })
+                        } finally {
+                          setAuthBusy(false)
+                        }
+                      }}
+                    >
+                      🔄 Újraküldés
+                    </button>
+                    <button
+                      type="button"
+                      className="vip-mini-btn"
+                      disabled={authBusy}
+                      onClick={() => { setTwofa(null); setOtpCode(''); setAuthMsg(null) }}
+                    >
+                      ← Vissza
+                    </button>
+                  </div>
+                </form>
+              </>
+            ) : (
+              <>
             <p className="qa-auth-desc">
               {authMode === 'auto' && (linkedInfo?.hasLinkedAdmin || linkedInfo?.hasStaffPw)
                 ? <>Üdv, <b>{linkedInfo.profileName || profile.cleanName}</b>! Írd be a {linkedInfo.hasLinkedAdmin ? 'fiókodhoz kapcsolt Admin' : 'Moderátor'} jelszavadat — az e-mail címedet már nem kell megadnod:</>
@@ -322,13 +388,8 @@ export default function QuickAdminModal({
               />
               <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                 <button type="submit" className="cta" disabled={authBusy}>
-                  {authBusy ? '⏳ Belépés…' : '🔓 Megnyitás'}
+                  {authBusy ? '⏳ Belépés…' : '🔓 Megnyitás (2FA)'}
                 </button>
-                {authMode === 'auto' && linkedInfo?.hasLinkedAdmin && linkedInfo.email && (
-                  <button type="button" className="vip-mini-btn" disabled={authBusy} onClick={() => void sendMagicLink()}>
-                    📧 Magic Link küldése
-                  </button>
-                )}
                 {(linkedInfo?.hasLinkedAdmin || linkedInfo?.hasStaffPw) && (
                   <button
                     type="button"
@@ -343,6 +404,8 @@ export default function QuickAdminModal({
                 )}
               </div>
             </form>
+              </>
+            )}
 
             {authMsg && (
               <div className={`vip-feedback ${authMsg.ok ? 'ok' : 'err'}`} role="status">

@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { rankProfileSuggestions, sanitizePinInput } from './lib/playerProfile'
 import { ACCOUNT_SYNC_EVENT, openQuickAdminModal } from './lib/accountSync'
+import { resend2faCode } from './lib/twoFactorClient'
 import { supabase } from './lib/supabase'
 import { RoleBadges } from './lib/usePlayerDirectory'
 import { FOCUS_PROFILE_EVENT, usePlayerProfile } from './lib/usePlayerProfile'
@@ -13,13 +14,13 @@ interface PlayerProfileCardProps {
   onSaved?: () => void
 }
 
-type CardMode = 'view' | 'edit' | 'login' | 'forgot'
+type CardMode = 'view' | 'edit' | 'login' | 'forgot' | '2fa'
 
 const knownNamesCache = new Map<string, { names: string[]; at: number }>()
 const KNOWN_NAMES_TTL_MS = 30_000
 
 export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, compact = false, modal = false, onSaved }: PlayerProfileCardProps) {
-  const { cleanName, valid, hasPin, hasSession, roles, hasStaffAccess, isAdmin, isAllUnlocked, canTestLab, saving, saveError, clearSaveError, saveName, loginWithPin, requestPinReset, logout } = usePlayerProfile(schoolId)
+  const { cleanName, valid, hasPin, hasSession, roles, hasStaffAccess, isAdmin, isAllUnlocked, canTestLab, requires2fa, needsPinUpgrade, saving, saveError, clearSaveError, saveName, loginWithPin, complete2faLogin, requestPinReset, logout } = usePlayerProfile(schoolId)
   const [vipStatus, setVipStatus] = useState<VipStatus>(() => loadVipStatus())
   useEffect(() => {
     const syncVip = () => setVipStatus(loadVipStatus())
@@ -38,6 +39,19 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
   const [forgotCanResetNow, setForgotCanResetNow] = useState(false)
   const [showPin, setShowPin] = useState(false)
   const [loginHint, setLoginHint] = useState('')
+  const [adopt6Required, setAdopt6Required] = useState(false)
+  const [twofa, setTwofa] = useState<{
+    challengeId: string
+    maskedEmail: string
+    needsPinUpgrade: boolean
+    pendingAdoptPin: string
+    targetName: string
+  } | null>(null)
+  const [otpCode, setOtpCode] = useState('')
+  const [upgradePin, setUpgradePin] = useState('')
+  const [twofaMsg, setTwofaMsg] = useState('')
+  const [resendCooldown, setResendCooldown] = useState(0)
+  const otpInputRef = useRef<HTMLInputElement>(null)
   const [knownNames, setKnownNames] = useState<string[]>(() => (schoolId ? knownNamesCache.get(schoolId)?.names ?? [] : []))
   const [showSuggest, setShowSuggest] = useState(false)
   const [activeSuggest, setActiveSuggest] = useState(0)
@@ -97,10 +111,21 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
   }, [valid, mode])
 
   useEffect(() => {
+    if (resendCooldown <= 0) return
+    const t = window.setTimeout(() => setResendCooldown(c => Math.max(0, c - 1)), 1000)
+    return () => window.clearTimeout(t)
+  }, [resendCooldown])
+
+  useEffect(() => {
     if (mode === 'view') {
       setDraft(cleanName)
       setPin('')
       setLoginHint('')
+      setAdopt6Required(false)
+      setTwofa(null)
+      setOtpCode('')
+      setUpgradePin('')
+      setTwofaMsg('')
     }
   }, [cleanName, mode])
 
@@ -128,6 +153,7 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
     if (res.ok) {
       setPin('')
       setLoginHint('')
+      setAdopt6Required(false)
       setMode('view')
       onSaved?.()
       return
@@ -135,9 +161,32 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
     if (res.code === 'pin_required') {
       setDraft(res.existingName || draft)
       setPin('')
-      setLoginHint(`A(z) ${res.existingName || draft} név már foglalt! Ha ez a te profilod, add meg a 4 jegyű PIN-kódod a belépéshez — ha más vagy, válassz másik nevet.`)
+      setLoginHint(`A(z) ${res.existingName || draft} név már foglalt! Ha ez a te profilod, add meg a PIN-kódodat a belépéshez — ha más vagy, válassz másik nevet.`)
       setMode('login')
       window.setTimeout(() => pinInputRef.current?.focus(), 80)
+      return
+    }
+    if (res.code === 'twofa_adopt_required') {
+      setDraft(res.existingName || draft)
+      setAdopt6Required(true)
+      setPin('')
+      window.setTimeout(() => pinInputRef.current?.focus(), 80)
+      return
+    }
+    if (res.code === 'twofa_challenge' && res.challengeId) {
+      setTwofa({
+        challengeId: res.challengeId,
+        maskedEmail: res.maskedEmail || '***',
+        needsPinUpgrade: Boolean(res.needsPinUpgrade),
+        pendingAdoptPin: sanitizePinInput(pin, 6),
+        targetName: res.existingName || draft,
+      })
+      setOtpCode('')
+      setUpgradePin('')
+      setTwofaMsg('')
+      setResendCooldown(25)
+      setMode('2fa')
+      window.setTimeout(() => otpInputRef.current?.focus(), 80)
     }
   }
 
@@ -149,6 +198,53 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
       setLoginHint('')
       setMode('view')
       onSaved?.()
+      return
+    }
+    if (res.code === 'twofa_challenge' && res.challengeId) {
+      setTwofa({
+        challengeId: res.challengeId,
+        maskedEmail: res.maskedEmail || '***',
+        needsPinUpgrade: Boolean(res.needsPinUpgrade),
+        pendingAdoptPin: '',
+        targetName: res.existingName || draft,
+      })
+      setOtpCode('')
+      setUpgradePin('')
+      setTwofaMsg('')
+      setResendCooldown(25)
+      setMode('2fa')
+      window.setTimeout(() => otpInputRef.current?.focus(), 80)
+    }
+  }
+
+  const submit2fa = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!twofa) return
+    setTwofaMsg('')
+    const newPin = twofa.pendingAdoptPin || (twofa.needsPinUpgrade ? upgradePin : undefined)
+    const res = await complete2faLogin(twofa.challengeId, otpCode, newPin)
+    if (res.ok) {
+      setPin('')
+      setOtpCode('')
+      setUpgradePin('')
+      setTwofa(null)
+      setLoginHint('')
+      setAdopt6Required(false)
+      setMode('view')
+      onSaved?.()
+    }
+  }
+
+  const handleResend2fa = async () => {
+    if (!twofa || resendCooldown > 0) return
+    setTwofaMsg('')
+    clearSaveError()
+    const res = await resend2faCode(twofa.challengeId)
+    if (res.ok) {
+      setResendCooldown(25)
+      setTwofaMsg(`📧 Új 6 jegyű kód elküldve ide: ${res.maskedEmail || twofa.maskedEmail}`)
+    } else {
+      setTwofaMsg(`⚠️ ${res.error || 'Nem sikerült újraküldeni a kódot.'}`)
     }
   }
 
@@ -255,6 +351,22 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
                 ☁️ Szinkron bekapcsolása
               </button>
             )}
+            {needsPinUpgrade && (
+              <button
+                type="button"
+                className="profile-chip-cta"
+                onClick={() => {
+                  setDraft(cleanName)
+                  setPin('')
+                  setLoginHint('')
+                  clearSaveError()
+                  setMode('edit')
+                  window.setTimeout(() => pinInputRef.current?.focus(), 60)
+                }}
+              >
+                🔐 Válts 6 jegyű PIN-re!
+              </button>
+            )}
             <button
               type="button"
               className="profile-edit-btn"
@@ -285,13 +397,108 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
             </button>
           </div>
         </div>
+      ) : mode === '2fa' && twofa ? (
+        <form className="profile-form" onSubmit={submit2fa}>
+          <p className="profile-login-banner">
+            📧 Kétlépcsős hitelesítés (2FA): 6 jegyű biztonsági kódot küldtünk a(z) <b>{twofa.maskedEmail}</b> címre ({twofa.targetName}).
+          </p>
+          {twofa.needsPinUpgrade && !twofa.pendingAdoptPin && (
+            <p className="profile-desc" style={{ marginTop: 0 }}>
+              🔐 Stáb / Tesztelő profilodhoz mostantól <b>6 számjegyű PIN-kód</b> szükséges — add meg alább az új 6 jegyű PIN-edet is!
+            </p>
+          )}
+          <div className="profile-row">
+            <input
+              ref={otpInputRef}
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="6 jegyű email kód *"
+              maxLength={6}
+              value={otpCode}
+              onChange={e => {
+                setOtpCode(sanitizePinInput(e.target.value, 6))
+                if (saveError) clearSaveError()
+                if (twofaMsg) setTwofaMsg('')
+              }}
+              disabled={saving}
+              aria-label="6 jegyű e-mailes 2FA kód"
+            />
+            {twofa.needsPinUpgrade && !twofa.pendingAdoptPin && (
+              <div className="profile-pin-wrap">
+                <input
+                  type={showPin ? 'text' : 'password'}
+                  inputMode="numeric"
+                  autoComplete="new-password"
+                  placeholder="Új 6 jegyű PIN *"
+                  maxLength={6}
+                  value={upgradePin}
+                  onChange={e => {
+                    setUpgradePin(sanitizePinInput(e.target.value, 6))
+                    if (saveError) clearSaveError()
+                  }}
+                  disabled={saving}
+                  aria-label="Új 6 számjegyű PIN-kód"
+                />
+                <button
+                  type="button"
+                  className="profile-pin-toggle"
+                  onClick={() => setShowPin(v => !v)}
+                  tabIndex={-1}
+                  title={showPin ? 'PIN elrejtése' : 'PIN mutatása'}
+                  aria-label={showPin ? 'PIN elrejtése' : 'PIN mutatása'}
+                >
+                  {showPin ? '🙈' : '👁️'}
+                </button>
+              </div>
+            )}
+            <button
+              type="submit"
+              className="cta"
+              disabled={
+                saving ||
+                otpCode.length !== 6 ||
+                (twofa.needsPinUpgrade && !twofa.pendingAdoptPin && upgradePin.length !== 6)
+              }
+            >
+              {saving ? '⏳…' : '✅ Ellenőrzés & Belépés'}
+            </button>
+            <button
+              type="button"
+              className="profile-cancel-btn"
+              onClick={() => {
+                clearSaveError()
+                setTwofa(null)
+                setOtpCode('')
+                setUpgradePin('')
+                setTwofaMsg('')
+                setMode('login')
+              }}
+              disabled={saving}
+            >
+              ← Vissza
+            </button>
+          </div>
+          <div className="profile-sub-links">
+            <button
+              type="button"
+              className="profile-link-btn"
+              disabled={saving || resendCooldown > 0}
+              onClick={() => void handleResend2fa()}
+            >
+              {resendCooldown > 0 ? `🔄 Újraküldés (${resendCooldown} mp)` : '🔄 2FA kód újraküldése'}
+            </button>
+          </div>
+          {twofaMsg && <p className="profile-ok" role="status">{twofaMsg}</p>}
+          {saveError && <p className="profile-err" role="alert">⚠️ {saveError}</p>}
+        </form>
       ) : mode === 'login' ? (
         <form className="profile-form" onSubmit={submitLogin}>
           {loginHint ? (
             <p className="profile-login-banner">🔑 {loginHint}</p>
           ) : (
             <p className="profile-desc">
-              Írd be a meglévő neved és a hozzá tartozó 4 jegyű PIN-kódot — az eredményeid és bajnoki kereted is átjön ide!
+              Írd be a meglévő neved és a PIN-kódodat (diákoknak 4, stáb/tesztelőknek 6 számjegy + e-mailes 2FA)!
             </p>
           )}
           <div className="profile-row">
@@ -356,15 +563,15 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
                 type={showPin ? 'text' : 'password'}
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                placeholder="PIN *"
-                maxLength={4}
+                placeholder="PIN (4 vagy 6 jegy) *"
+                maxLength={6}
                 value={pin}
                 onChange={e => {
-                  setPin(sanitizePinInput(e.target.value))
+                  setPin(sanitizePinInput(e.target.value, 6))
                   if (saveError) clearSaveError()
                 }}
                 disabled={saving}
-                aria-label="4 jegyű PIN-kód"
+                aria-label="4 vagy 6 jegyű PIN-kód"
               />
               <button
                 type="button"
@@ -377,7 +584,7 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
                 {showPin ? '🙈' : '👁️'}
               </button>
             </div>
-            <button type="submit" className="cta" disabled={saving || !draft.trim() || pin.length !== 4}>
+            <button type="submit" className="cta" disabled={saving || !draft.trim() || (pin.length !== 4 && pin.length !== 6)}>
               {saving ? '⏳…' : '🔓 Belépés'}
             </button>
             <button
@@ -526,12 +733,17 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
             </div>
           )}
         </form>
-      ) : (
+      ) : (() => {
+        const force6 = requires2fa || adopt6Required
+        const reqLen = force6 ? 6 : 4
+        return (
         <form className="profile-form" onSubmit={submitSave}>
           <p className="profile-desc">
-            {valid && hasPin
-              ? 'Itt módosíthatod a neved vagy adhatsz meg új 4 jegyű PIN-kódot (hagyd üresen a PIN-t, ha marad a régi).'
-              : 'Add meg egyszer az osztályod, neved és egy 4 jegyű PIN-kódot! Így bármilyen másik gépen vagy telefonon vissza tudsz lépni a profilodba.'}
+            {force6
+              ? '🔐 Admin, Moderátor, Tesztelő és Tulajdonos ranghoz pontosan 6 számjegyű PIN-kód kötelező!'
+              : valid && hasPin
+                ? 'Itt módosíthatod a neved vagy adhatsz meg új 4 jegyű PIN-kódot (hagyd üresen a PIN-t, ha marad a régi).'
+                : 'Add meg egyszer az osztályod, neved és egy 4 jegyű PIN-kódot! Így bármilyen másik gépen vagy telefonon vissza tudsz lépni a profilodba.'}
           </p>
           <div className="profile-row">
             <input
@@ -553,15 +765,15 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
                 type={showPin ? 'text' : 'password'}
                 inputMode="numeric"
                 autoComplete="new-password"
-                placeholder={valid && hasPin ? 'Új PIN (opc.)' : '4 jegyű PIN *'}
-                maxLength={4}
+                placeholder={valid && hasPin && !force6 ? 'Új PIN (opc.)' : `${reqLen} jegyű PIN *`}
+                maxLength={reqLen}
                 value={pin}
                 onChange={e => {
-                  setPin(sanitizePinInput(e.target.value))
+                  setPin(sanitizePinInput(e.target.value, reqLen))
                   if (saveError) clearSaveError()
                 }}
                 disabled={saving}
-                aria-label="4 jegyű PIN-kód"
+                aria-label={`${reqLen} jegyű PIN-kód`}
               />
               <button
                 type="button"
@@ -577,7 +789,7 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
             <button
               type="submit"
               className="cta"
-              disabled={saving || !draft.trim() || (pinRequired && pin.length !== 4)}
+              disabled={saving || !draft.trim() || ((pinRequired || force6) && pin.length !== reqLen && !(valid && hasPin && !needsPinUpgrade && pin.length === 0))}
             >
               {saving ? '⏳…' : '💾 Mentés'}
             </button>
@@ -616,7 +828,8 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
           )}
           {saveError && <p className="profile-err" role="alert">⚠️ {saveError}</p>}
         </form>
-      )}
+        )
+      })()}
     </section>
   )
 })

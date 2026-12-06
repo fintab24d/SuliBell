@@ -43,14 +43,17 @@ export function isNameTakenByOther(
   return false
 }
 
-/** Csak a számjegyeket tartja meg a PIN mezőben, legfeljebb 4 karakterig. */
-export function sanitizePinInput(raw: string): string {
-  return raw.replace(/\D/g, '').slice(0, 4)
+/** Csak a számjegyeket tartja meg a PIN mezőben, legfeljebb 4 vagy 6 karakterig. */
+export function sanitizePinInput(raw: string, maxDigits: 4 | 6 = 4): string {
+  return raw.replace(/\D/g, '').slice(0, maxDigits)
 }
 
-/** Ellenőrzi, hogy a PIN pontosan 4 számjegyből áll-e. */
-export function isValidPin(pin: string): boolean {
-  return /^\d{4}$/.test(pin.trim())
+/** Ellenőrzi, hogy a PIN megfelel-e az elvárt számjegyszámnak (4, 6, vagy 4/6). */
+export function isValidPin(pin: string, mode: 4 | 6 | '4or6' = 4): boolean {
+  const clean = pin.trim()
+  if (mode === 6) return /^\d{6}$/.test(clean)
+  if (mode === '4or6') return /^(\d{4}|\d{6})$/.test(clean)
+  return /^\d{4}$/.test(clean)
 }
 
 function isSubsequence(needle: string, haystack: string): boolean {

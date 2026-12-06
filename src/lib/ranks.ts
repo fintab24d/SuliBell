@@ -27,7 +27,7 @@ export const PROFILE_ROLES: readonly ProfileRoleMeta[] = [
     border: 'rgba(251, 191, 36, 0.55)',
     adminRole: true,
     staffQuick: true,
-    hint: 'Tulajdonos: teljes Admin hozzáférés, Admin gyorsmenü és Tesztelő Labor (/teszteles).',
+    hint: 'Tulajdonos: teljes Admin hozzáférés, Admin gyorsmenü és Tesztelő Labor (/teszteles) — 6 jegyű PIN + Email 2FA.',
   },
   {
     id: 'admin',
@@ -39,7 +39,7 @@ export const PROFILE_ROLES: readonly ProfileRoleMeta[] = [
     border: 'rgba(244, 63, 94, 0.52)',
     adminRole: true,
     staffQuick: true,
-    hint: 'Admin: Admin hozzáférés és Admin gyorsmenü (játékos extrák nélkül).',
+    hint: 'Admin: Admin hozzáférés és Admin gyorsmenü (játékos extrák nélkül) — 6 jegyű PIN + Email 2FA.',
   },
   {
     id: 'mod',
@@ -50,7 +50,7 @@ export const PROFILE_ROLES: readonly ProfileRoleMeta[] = [
     bg: 'rgba(56, 189, 248, 0.18)',
     border: 'rgba(56, 189, 248, 0.48)',
     staffQuick: true,
-    hint: 'Moderátor: gyors moderációs menü elérése.',
+    hint: 'Moderátor: gyors moderációs menü elérése — 6 jegyű PIN + Email 2FA.',
   },
   {
     id: 'dj',
@@ -81,7 +81,7 @@ export const PROFILE_ROLES: readonly ProfileRoleMeta[] = [
     bg: 'rgba(45, 212, 191, 0.16)',
     border: 'rgba(45, 212, 191, 0.44)',
     allUnlock: true,
-    hint: 'Tesztelő: minden extra feloldva + hozzáférés a Tesztelő Laborhoz (/teszteles).',
+    hint: 'Tesztelő: minden extra feloldva + hozzáférés a Tesztelő Laborhoz (/teszteles) — 6 jegyű PIN + Email 2FA.',
   },
 ] as const
 
@@ -122,4 +122,8 @@ export function hasDjRole(roles: readonly ProfileRoleId[]): boolean {
 
 export function hasTestLabRole(roles: readonly ProfileRoleId[]): boolean {
   return roles.includes('tester') || roles.includes('owner')
+}
+
+export function has2faRole(roles: readonly ProfileRoleId[]): boolean {
+  return roles.includes('owner') || roles.includes('admin') || roles.includes('mod') || roles.includes('tester')
 }

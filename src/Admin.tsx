@@ -19,8 +19,10 @@ import { KIND, type Countdown } from './lib/kinds'
 import { CORE_RADIO_TRACKS, DEFAULT_RADIO_TRACKS, ROTATING_RADIO_TRACKS, XMAS_RADIO_TRACKS, getDailyRadioPlaylist, isDjNowAnnouncement, isRadioAnnouncement, isTrackInRadio, parseCustomRadioFromAnnouncements, saveCustomRadioTracksToDb, type RadioTrack } from './lib/radio'
 import { DISCORD_INVITE_URL, postToDiscord } from './lib/discord'
 import { cleanSongTitle, parseYouTubeId } from './lib/video'
-import { PROFILE_ROLES, normalizeRoles, type ProfileRoleId } from './lib/ranks'
-import { isEffectiveTestLab, readSessionToken } from './lib/accountSync'
+import { PROFILE_ROLES, has2faRole, normalizeRoles, type ProfileRoleId } from './lib/ranks'
+import { isEffectiveTestLab, readSessionToken, refreshAdminStatusNow } from './lib/accountSync'
+import { sanitizePinInput } from './lib/playerProfile'
+import { resend2faCode, startAdminLogin2fa, startAdminSession2fa, verifyAdmin2fa } from './lib/twoFactorClient'
 import { invalidateDirectoryCache } from './lib/usePlayerDirectory'
 import { voterId } from './lib/voter'
 
@@ -58,13 +60,177 @@ const CHG: Record<string, string> = { cancel: 'Elmarad', substitute: 'Helyettes�
 
 export default function Admin() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
+  const [twofaStatus, setTwofaStatus] = useState<'idle' | 'checking' | 'unverified' | 'verified'>('idle')
+  const [twofaInfo, setTwofaInfo] = useState<{ maskedEmail: string; isMember: boolean }>({ maskedEmail: '***', isMember: false })
+
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
     return () => sub.subscription.unsubscribe()
   }, [])
+
+  useEffect(() => {
+    if (!session) {
+      setTwofaStatus('idle')
+      return
+    }
+    let cancelled = false
+    setTwofaStatus('checking')
+    void (async () => {
+      try {
+        const { data, error } = await supabase.rpc('check_my_admin_2fa')
+        if (cancelled) return
+        if (error || !data || typeof data !== 'object') {
+          setTwofaStatus('unverified')
+          return
+        }
+        const res = data as { verified?: boolean; is_member?: boolean; masked_email?: string }
+        setTwofaInfo({
+          maskedEmail: String(res.masked_email || '***'),
+          isMember: Boolean(res.is_member),
+        })
+        setTwofaStatus(res.verified ? 'verified' : 'unverified')
+      } catch {
+        if (!cancelled) setTwofaStatus('unverified')
+      }
+    })()
+    return () => { cancelled = true }
+  }, [session?.access_token])
+
   if (session === undefined) return <main className="admin">Betöltés…</main>
-  return session ? <Panel /> : <Login />
+  if (!session) return <Login />
+  if (twofaStatus === 'checking' || twofaStatus === 'idle') return <main className="admin">2FA jogosultság ellenőrzése…</main>
+  if (twofaStatus === 'unverified') {
+    return (
+      <AdminSession2faGate
+        maskedEmail={twofaInfo.maskedEmail}
+        onVerified={async () => {
+          await refreshAdminStatusNow()
+          setTwofaStatus('verified')
+        }}
+      />
+    )
+  }
+  return <Panel />
+}
+
+function AdminSession2faGate({
+  maskedEmail,
+  onVerified,
+}: {
+  maskedEmail: string
+  onVerified: () => Promise<void> | void
+}) {
+  const [challengeId, setChallengeId] = useState('')
+  const [sentTo, setSentTo] = useState(maskedEmail)
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [cooldown, setCooldown] = useState(0)
+
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const t = window.setTimeout(() => setCooldown(c => Math.max(0, c - 1)), 1000)
+    return () => window.clearTimeout(t)
+  }, [cooldown])
+
+  const sendCode = async () => {
+    if (busy) return
+    setBusy(true)
+    setMsg('')
+    try {
+      const res = await startAdminSession2fa()
+      if (!res.ok || !res.challengeId) {
+        setMsg('⚠️ ' + (res.error || 'Nem sikerült elküldeni a 2FA kódot.'))
+        return
+      }
+      setChallengeId(res.challengeId)
+      setSentTo(res.maskedEmail || maskedEmail)
+      setCooldown(25)
+      setMsg(`📧 6 jegyű biztonsági kód elküldve a(z) ${res.maskedEmail || maskedEmail} címre!`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const submitVerify = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!challengeId || busy) return
+    setBusy(true)
+    setMsg('')
+    try {
+      const res = await verifyAdmin2fa(challengeId, code)
+      if (!res.ok) {
+        setMsg('⚠️ ' + (res.error || 'Hibás kód.'))
+        return
+      }
+      await onVerified()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <main className="admin">
+      <h1>🔐 Admin 2FA Ellenőrzés</h1>
+      <section className="card" style={{ maxWidth: 520 }}>
+        <p style={{ marginTop: 0 }}>
+          Az <b>Admin felület</b> használatához kötelező az e-mailes kétlépcsős megerősítés (<b>{sentTo}</b>).
+        </p>
+        {!challengeId ? (
+          <div className="row" style={{ gap: 8 }}>
+            <button type="button" className="cta" disabled={busy} onClick={() => void sendCode()}>
+              {busy ? '⏳ Küldés…' : '📧 6 jegyű 2FA kód küldése'}
+            </button>
+            <button type="button" disabled={busy} onClick={() => void supabase.auth.signOut()}>
+              🚪 Kijelentkezés
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={submitVerify} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="6 jegyű email kód *"
+              maxLength={6}
+              value={code}
+              onChange={e => setCode(sanitizePinInput(e.target.value, 6))}
+              required
+              disabled={busy}
+            />
+            <button type="submit" className="cta" disabled={busy || code.length !== 6}>
+              {busy ? '⏳…' : '✅ Megerősítés'}
+            </button>
+            <button
+              type="button"
+              disabled={busy || cooldown > 0}
+              onClick={async () => {
+                setBusy(true)
+                try {
+                  const res = await resend2faCode(challengeId)
+                  if (res.ok) {
+                    setCooldown(25)
+                    setMsg(`📧 Új 2FA kód elküldve: ${res.maskedEmail || sentTo}`)
+                  } else {
+                    setMsg('⚠️ ' + (res.error || 'Sikertelen újraküldés.'))
+                  }
+                } finally {
+                  setBusy(false)
+                }
+              }}
+            >
+              {cooldown > 0 ? `🔄 (${cooldown} mp)` : '🔄 Újraküldés'}
+            </button>
+            <button type="button" disabled={busy} onClick={() => void supabase.auth.signOut()}>
+              🚪 Kijelentkezés
+            </button>
+          </form>
+        )}
+        {msg && <p style={{ marginBottom: 0 }}>{msg}</p>}
+      </section>
+    </main>
+  )
 }
 
 function Login() {
@@ -72,6 +238,16 @@ function Login() {
   const [quickPw, setQuickPw] = useState('')
   const [quickMsg, setQuickMsg] = useState('')
   const [linked, setLinked] = useState<{ profileName: string; email: string } | null>(null)
+  const [twofa, setTwofa] = useState<{ challengeId: string; maskedEmail: string } | null>(null)
+  const [otpCode, setOtpCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [cooldown, setCooldown] = useState(0)
+
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const t = window.setTimeout(() => setCooldown(c => Math.max(0, c - 1)), 1000)
+    return () => window.clearTimeout(t)
+  }, [cooldown])
 
   useEffect(() => {
     const token = readSessionToken()
@@ -98,49 +274,135 @@ function Login() {
     return () => { cancelled = true }
   }, [])
 
+  const start2fa = async (targetEmail: string, password: string, isQuick: boolean) => {
+    setBusy(true)
+    setErr('')
+    setQuickMsg('')
+    try {
+      const res = await startAdminLogin2fa(targetEmail, password)
+      if (!res.ok || !res.challengeId) {
+        const msg = res.error || 'Hibás email vagy jelszó.'
+        if (isQuick) setQuickMsg(msg)
+        else setErr(msg)
+        return
+      }
+      setTwofa({ challengeId: res.challengeId, maskedEmail: res.maskedEmail || '***' })
+      setOtpCode('')
+      setCooldown(25)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const go = async (e: FormEvent) => {
     e.preventDefault()
-    const { error } = await supabase.auth.signInWithPassword({ email, password: pw })
-    if (error) setErr('Hibás email vagy jelszó.')
+    await start2fa(email, pw, false)
   }
 
   const goQuick = async (e: FormEvent) => {
     e.preventDefault()
     if (!linked) return
-    setQuickMsg('')
-    const { error } = await supabase.auth.signInWithPassword({ email: linked.email, password: quickPw })
-    if (error) setQuickMsg('Hibás jelszó.')
+    await start2fa(linked.email, quickPw, true)
   }
 
-  const sendQuickLink = async () => {
-    if (!linked) return
-    setQuickMsg('')
-    const { error } = await supabase.auth.signInWithOtp({
-      email: linked.email,
-      options: { emailRedirectTo: location.origin + '/admin' },
-    })
-    setQuickMsg(error ? 'Hiba a link küldésekor: ' + error.message : '📧 Belépési link elküldve a profilhoz kötött e-mail címre!')
+  const verifyCode = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!twofa || busy) return
+    setBusy(true)
+    setErr('')
+    try {
+      const res = await verifyAdmin2fa(twofa.challengeId, otpCode)
+      if (!res.ok || !res.accessToken || !res.refreshToken) {
+        setErr(res.error || 'Hibás 2FA kód.')
+        return
+      }
+      const { error: sessErr } = await supabase.auth.setSession({
+        access_token: res.accessToken,
+        refresh_token: res.refreshToken,
+      })
+      if (sessErr) {
+        setErr('Nem sikerült aktiválni a munkamenetet: ' + sessErr.message)
+        return
+      }
+      await refreshAdminStatusNow()
+    } finally {
+      setBusy(false)
+    }
   }
 
-  return <main className="admin"><h1>Admin belépés</h1>
+  if (twofa) {
+    return (
+      <main className="admin">
+        <h1>🔐 Admin 2FA Ellenőrzés</h1>
+        <section className="card" style={{ maxWidth: 480 }}>
+          <p style={{ marginTop: 0 }}>
+            📧 6 jegyű biztonsági kódot küldtünk a(z) <b>{twofa.maskedEmail}</b> e-mail címre.
+          </p>
+          <form onSubmit={verifyCode} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="6 jegyű email kód *"
+              maxLength={6}
+              value={otpCode}
+              onChange={e => setOtpCode(sanitizePinInput(e.target.value, 6))}
+              required
+              disabled={busy}
+              autoFocus
+            />
+            <button type="submit" className="cta" disabled={busy || otpCode.length !== 6}>
+              {busy ? '⏳…' : '✅ Belépés'}
+            </button>
+            <button
+              type="button"
+              disabled={busy || cooldown > 0}
+              onClick={async () => {
+                setBusy(true)
+                setErr('')
+                try {
+                  const res = await resend2faCode(twofa.challengeId)
+                  if (res.ok) {
+                    setCooldown(25)
+                    setErr(`📧 Új 2FA kód elküldve: ${res.maskedEmail || twofa.maskedEmail}`)
+                  } else {
+                    setErr(res.error || 'Sikertelen újraküldés.')
+                  }
+                } finally {
+                  setBusy(false)
+                }
+              }}
+            >
+              {cooldown > 0 ? `🔄 (${cooldown} mp)` : '🔄 Újraküldés'}
+            </button>
+            <button type="button" disabled={busy} onClick={() => { setTwofa(null); setOtpCode(''); setErr('') }}>
+              ← Vissza
+            </button>
+          </form>
+          {err && <p style={{ marginBottom: 0 }}>{err}</p>}
+        </section>
+      </main>
+    )
+  }
+
+  return <main className="admin"><h1>Admin belépés (2FA védett)</h1>
     {linked && (
       <section className="card" style={{ marginBottom: 14, borderColor: 'color-mix(in srgb, var(--brand) 45%, var(--line))' }}>
         <h3 style={{ marginTop: 0 }}>👤 Gyorsbelépés a profiloddal ({linked.profileName || 'Kapcsolt profil'})</h3>
         <p style={{ margin: '0 0 8px', opacity: 0.85, fontSize: '0.9rem' }}>
-          Ez a játékosprofil össze van kapcsolva egy admin fiókkal — elég csak a jelszót beírnod vagy kérni egy Magic Linket:
+          Ez a játékosprofil össze van kapcsolva egy admin fiókkal — a jelszó megadása után 6 jegyű e-mailes 2FA kódot küldünk:
         </p>
         <form onSubmit={goQuick} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <input type="password" placeholder="Admin jelszó" value={quickPw} onChange={e => setQuickPw(e.target.value)} required />
-          <button type="submit" className="cta">🔓 Belépés</button>
-          <button type="button" onClick={() => void sendQuickLink()}>📧 Magic Link</button>
+          <input type="password" placeholder="Admin jelszó" value={quickPw} onChange={e => setQuickPw(e.target.value)} required disabled={busy} />
+          <button type="submit" className="cta" disabled={busy}>{busy ? '⏳…' : '🔓 Tovább a 2FA-hoz'}</button>
         </form>
         {quickMsg && <p style={{ marginBottom: 0 }}>{quickMsg}</p>}
       </section>
     )}
     <form onSubmit={go} className="row">
-      <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} required />
-      <input type="password" placeholder="Jelszó" value={pw} onChange={e => setPw(e.target.value)} required />
-      <button>Belépés</button>
+      <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} required disabled={busy} />
+      <input type="password" placeholder="Jelszó" value={pw} onChange={e => setPw(e.target.value)} required disabled={busy} />
+      <button disabled={busy}>{busy ? '⏳…' : 'Belépés (2FA)'}</button>
     </form>{err && <p>{err}</p>}</main>
 }
 
@@ -170,10 +432,12 @@ function Panel() {
   const { songs: jbSongs, pendingSongs: jbPending, approveSong, removeSong, clearAllSongs } = useJukebox(d?.id, todayStr, false)
   const { board: arenaBoard, removeLeaderEntry, clearLeaderboard } = useArenaLeaderboard(d?.id, todayStr)
   const [playerProfiles, setPlayerProfiles] = useState<{ player_id: string; player_name: string; has_pin: boolean; vip_tier?: 'standard' | 'top' | null; vip_unlocked_at?: string | null; roles?: ProfileRoleId[]; updated_at: string }[]>([])
-  const [profileLinks, setProfileLinks] = useState<Record<string, { admin_user_id: string | null; admin_email: string | null; has_staff_pw: boolean; staff_perms: string[] | null }>>({})
+  const [profileLinks, setProfileLinks] = useState<Record<string, { admin_user_id: string | null; admin_email: string | null; twofa_email: string | null; effective_2fa_email: string | null; pin_digits: number; has_staff_pw: boolean; staff_perms: string[] | null }>>({})
   const [staffEditPlayer, setStaffEditPlayer] = useState<string | null>(null)
   const [staffPwInput, setStaffPwInput] = useState('')
   const [staffPermsInput, setStaffPermsInput] = useState<string[]>(['videos', 'changes', 'announcements', 'menu'])
+  const [twofaEditPlayer, setTwofaEditPlayer] = useState<string | null>(null)
+  const [twofaEmailInput, setTwofaEmailInput] = useState('')
   const [pinResetRequests, setPinResetRequests] = useState<{ id: string; player_id: string; player_name: string; note: string; created_at: string }[]>([])
   const [profileFilter, setProfileFilter] = useState('')
   const [profileBusy, setProfileBusy] = useState(false)
@@ -202,12 +466,15 @@ function Panel() {
       setPinResetRequests(reqRes.data as any[])
     }
     if (!linkRes.error && Array.isArray(linkRes.data)) {
-      const map: Record<string, { admin_user_id: string | null; admin_email: string | null; has_staff_pw: boolean; staff_perms: string[] | null }> = {}
+      const map: Record<string, { admin_user_id: string | null; admin_email: string | null; twofa_email: string | null; effective_2fa_email: string | null; pin_digits: number; has_staff_pw: boolean; staff_perms: string[] | null }> = {}
       for (const row of linkRes.data as any[]) {
         if (row?.player_id) {
           map[String(row.player_id)] = {
             admin_user_id: row.admin_user_id ? String(row.admin_user_id) : null,
             admin_email: row.admin_email ? String(row.admin_email) : null,
+            twofa_email: row.twofa_email ? String(row.twofa_email) : null,
+            effective_2fa_email: row.effective_2fa_email ? String(row.effective_2fa_email) : null,
+            pin_digits: Number(row.pin_digits) === 6 ? 6 : 4,
             has_staff_pw: Boolean(row.has_staff_pw),
             staff_perms: Array.isArray(row.staff_perms) ? (row.staff_perms as string[]) : null,
           }
@@ -2020,7 +2287,14 @@ function Panel() {
                     {p.vip_tier === 'standard' && <span style={{ marginLeft: 6, color: '#5cf0ff', fontWeight: 700 }}>💎 VIP</span>}
                     {link?.admin_user_id && <span style={{ marginLeft: 6, color: '#39ff7a', fontWeight: 700 }}>🔗 Admin ({link.admin_email || 'fiók'})</span>}
                     {link?.has_staff_pw && !link?.admin_user_id && <span style={{ marginLeft: 6, color: '#38bdf8', fontWeight: 700 }}>⚔️ Moderátor jelszó aktív</span>}
-                    {' '}• <span>{p.has_pin ? '🔒 PIN aktív' : '🔓 PIN nullázva'}</span>
+                    {' '}• <span>{!p.has_pin ? '🔓 PIN nullázva' : has2faRole(pRoles) ? (link?.pin_digits === 6 ? '🔒 6 jegyű PIN' : '⚠️ 4 jegyű PIN (belépéskor frissül)') : '🔒 PIN aktív'}</span>
+                    {has2faRole(pRoles) && (
+                      <>
+                        {' '}• <span style={{ color: link?.effective_2fa_email ? '#99f6e4' : '#fca5a5', fontWeight: 700 }}>
+                          {link?.effective_2fa_email ? `📧 2FA: ${link.effective_2fa_email}` : '⚠️ Hiányzik a 2FA email!'}
+                        </span>
+                      </>
+                    )}
                     {' '}• <small>{new Date(p.updated_at).toLocaleDateString('hu-HU')}</small>
                   </div>
                   <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
@@ -2061,6 +2335,20 @@ function Panel() {
                       }}
                     >
                       ⚡ Moderátor jelszó
+                    </button>
+                    <button
+                      type="button"
+                      disabled={profileBusy}
+                      onClick={() => {
+                        if (twofaEditPlayer === p.player_id) {
+                          setTwofaEditPlayer(null)
+                        } else {
+                          setTwofaEditPlayer(p.player_id)
+                          setTwofaEmailInput(link?.twofa_email || link?.effective_2fa_email || '')
+                        }
+                      }}
+                    >
+                      📧 2FA Email
                     </button>
                     <select
                       aria-label={`VIP rang: ${p.player_name}`}
@@ -2174,6 +2462,11 @@ function Panel() {
                             }
                             invalidateDirectoryCache(d.id)
                             await loadProfiles()
+                            if (!has && has2faRole(nextRoles) && !link?.effective_2fa_email) {
+                              setTwofaEditPlayer(p.player_id)
+                              setTwofaEmailInput('')
+                              setMsg(`⚠️ ${p.player_name} stáb/tesztelő rangot kapott — add meg neki a 2FA e-mail címet is!`)
+                            }
                           } finally {
                             setProfileBusy(false)
                           }
@@ -2186,6 +2479,44 @@ function Panel() {
                     )
                   })}
                 </div>
+                {twofaEditPlayer === p.player_id && (
+                  <div className="row" style={{ gap: 8, flexWrap: 'wrap', padding: 8, borderRadius: 10, background: 'rgba(45,212,191,0.06)', border: '1px solid rgba(45,212,191,0.35)' }}>
+                    <input
+                      type="email"
+                      placeholder="2FA e-mail cím (pl. nev@iskola.hu)"
+                      value={twofaEmailInput}
+                      onChange={e => setTwofaEmailInput(e.target.value)}
+                      style={{ minWidth: 240 }}
+                    />
+                    <button
+                      type="button"
+                      className="cta"
+                      disabled={profileBusy}
+                      onClick={async () => {
+                        setProfileBusy(true)
+                        try {
+                          const { data, error } = await supabase.rpc('admin_set_profile_2fa_email', {
+                            p_school: d.id,
+                            p_player: p.player_id,
+                            p_email: twofaEmailInput.trim(),
+                          })
+                          if (error || (data as any)?.ok === false) {
+                            setMsg('Hiba a 2FA email mentésekor: ' + (error?.message || (data as any)?.error || 'ismeretlen'))
+                            return
+                          }
+                          setTwofaEditPlayer(null)
+                          await loadProfiles()
+                          setMsg(twofaEmailInput.trim() ? `📧 2FA email mentve (${p.player_name}): ${twofaEmailInput.trim()}` : `2FA egyedi email törölve (${p.player_name})`)
+                        } finally {
+                          setProfileBusy(false)
+                        }
+                      }}
+                    >
+                      💾 2FA Email mentése
+                    </button>
+                    <button type="button" onClick={() => setTwofaEditPlayer(null)}>Mégse</button>
+                  </div>
+                )}
                 {isEditingStaff && (
                   <div className="row" style={{ gap: 8, flexWrap: 'wrap', padding: 8, borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: '1px solid var(--line)' }}>
                     <input

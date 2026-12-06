@@ -337,7 +337,7 @@ if (mergedDays.join(',') !== '1,2,5,10,12') {
   throw new Error(`mergeAdventOpenedDays hibás: ${JSON.stringify(mergedDays)}`)
 }
 
-const { normalizeRoles, hasAdminRole, hasAllUnlockRole, hasStaffQuickRole, hasDjRole, hasTestLabRole } = await import('../src/lib/ranks.ts')
+const { normalizeRoles, hasAdminRole, hasAllUnlockRole, hasStaffQuickRole, hasDjRole, hasTestLabRole, has2faRole } = await import('../src/lib/ranks.ts')
 const cleanRoles = normalizeRoles(['dj', 'owner', 'invalid', 'dj', 'tester'])
 if (
   cleanRoles.join(',') !== 'owner,dj,tester' ||
@@ -370,8 +370,27 @@ if (hasAdminRole(djOnly) || hasStaffQuickRole(djOnly) || hasAllUnlockRole(djOnly
   throw new Error('dj rang jogosultsága hibás')
 }
 const studentSpecial = normalizeRoles(['og'])
-if (hasAdminRole(studentSpecial) || hasStaffQuickRole(studentSpecial) || hasAllUnlockRole(studentSpecial) || hasDjRole(studentSpecial) || hasTestLabRole(studentSpecial)) {
+if (hasAdminRole(studentSpecial) || hasStaffQuickRole(studentSpecial) || hasAllUnlockRole(studentSpecial) || hasDjRole(studentSpecial) || hasTestLabRole(studentSpecial) || has2faRole(studentSpecial)) {
   throw new Error('og rang jogosultsága hibás')
+}
+if (
+  !has2faRole(['owner']) ||
+  !has2faRole(['admin']) ||
+  !has2faRole(['mod']) ||
+  !has2faRole(['tester']) ||
+  has2faRole(['dj']) ||
+  has2faRole([])
+) {
+  throw new Error('has2faRole jogosultsága hibás')
+}
+if (
+  sanitizePinInput('12a34567', 6) !== '123456' ||
+  !isValidPin('482190', 6) ||
+  isValidPin('4821', 6) ||
+  !isValidPin('4821', '4or6') ||
+  !isValidPin('482190', '4or6')
+) {
+  throw new Error('6 jegyű PIN validáció hibás')
 }
 
 const { BETA_PREFIX, isBetaAnnouncement, parseBetaLiveIds, isBetaFeatureEnabled } = await import('../src/lib/betaFeatures.ts')
