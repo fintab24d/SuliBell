@@ -40,27 +40,27 @@ export default function AdminAi({ schoolId, onDone }: { schoolId: string; onDone
         body: { mode: 'admin', school_id: schoolId, prompt: prompt.trim(), image },
       })
       if (data?.summary) {
-        setRes('✅ ' + data.summary)
+        setRes('Kész: ' + data.summary)
         setPrompt(''); setFile(null)
         onDone()
       } else if (data?.error) {
-        setRes('❌ ' + data.error)
+        setRes('Hiba: ' + data.error)
       } else if (error) {
         let msg = error.message
         try { const j = await (error as any).context?.json?.(); if (j?.error) msg = j.error } catch {}
-        setRes('❌ Hiba: ' + msg)
+        setRes('Hiba: ' + msg)
       }
     } catch (err) {
-      setRes('❌ Hiba történt: ' + String(err))
+      setRes('Hiba történt: ' + String(err))
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <section className="polladm" style={{ borderColor: 'var(--brand)', boxShadow: '0 0 24px -8px var(--brand)' }}>
-      <h2>✨ AI Asszisztens (Gyors kitöltés szövegből vagy képből)</h2>
-      <p style={{ color: 'var(--mut)', margin: '0 0 10px' }}>
+    <section>
+      <h2>AI asszisztens (gyors kitöltés szövegből vagy képből)</h2>
+      <p className="hint" style={{ margin: '0 0 10px' }}>
         Tölts fel egy fotót az étlapról vagy a tanév rendjéről, vagy írd le simán, mit állítsak be (pl. <i>„Jövő héten hétfőn gulyásleves és palacsinta, kedden bolognai”</i> vagy <i>„Téli szünet 2026. dec. 21-től 2027. jan. 3-ig”</i>).
       </p>
       <form onSubmit={run} className="row">
@@ -71,11 +71,11 @@ export default function AdminAi({ schoolId, onDone }: { schoolId: string; onDone
           onChange={e => setPrompt(e.target.value)}
         />
         <label className="btn">
-          📷 {file ? file.name.slice(0, 18) : 'Kép csatolása'}
+          {file ? file.name.slice(0, 18) : 'Kép csatolása'}
           <input type="file" accept="image/*" hidden onChange={e => setFile(e.target.files?.[0] ?? null)} />
         </label>
-        {file && <button type="button" onClick={() => setFile(null)}>✕</button>}
-        <button className="cta" disabled={busy || (!prompt.trim() && !file)}>
+        {file && <button type="button" onClick={() => setFile(null)}>Eltávolítás</button>}
+        <button className="adm-btn-primary" disabled={busy || (!prompt.trim() && !file)}>
           {busy ? 'Dolgozom...' : 'Végrehajtás'}
         </button>
       </form>

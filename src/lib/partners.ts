@@ -11,6 +11,19 @@ export interface PartnerSite {
   icon?: string
 }
 
+export const PARTNER_ICON_OPTIONS: readonly { value: string; label: string }[] = [
+  { value: '🌐', label: 'Weboldal' },
+  { value: '🏫', label: 'Iskola' },
+  { value: '📘', label: 'Napló / Tanulmányok' },
+  { value: '🎓', label: 'Oktatás' },
+  { value: '🍽️', label: 'Menza' },
+  { value: '📸', label: 'Galéria' },
+  { value: '📰', label: 'Hírek' },
+  { value: '🏆', label: 'Eredmények' },
+  { value: '💬', label: 'Közösség' },
+  { value: '🔗', label: 'Link' },
+]
+
 export function isPartnersAnnouncement(text?: string | null): boolean {
   return typeof text === 'string' && text.startsWith(PARTNERS_PREFIX)
 }

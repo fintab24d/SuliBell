@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
 
-const AREAS: [string, string][] = [['ai', '✨ AI Asszisztens használata'], ['menu', 'Étlap'], ['changes', 'Mai változások'], ['announcements', 'Közlemények'], ['calendar', 'Naptár (ünnepnapok, visszaszámlálók, különleges napok)'],
-  ['schedules', 'Csengetési rendek'], ['polls', 'Szavazás'], ['videos', 'Szüneti Zenegép (teljes: SuliRádió + Aréna + moderálás)'], ['music_mod', '🎵 Csak zenék kivétele (Zenegép törlés)'], ['push', 'Értesítések küldése'], ['settings', 'Beállítások (logó, hang, időjárás, kiemelt közlemény, verzió)']]
+const AREAS: [string, string][] = [['ai', 'AI asszisztens használata'], ['menu', 'Étlap'], ['changes', 'Mai változások'], ['announcements', 'Közlemények'], ['calendar', 'Naptár (ünnepnapok, visszaszámlálók, különleges napok)'],
+  ['schedules', 'Csengetési rendek'], ['polls', 'Szavazás'], ['videos', 'Szüneti Zenegép (teljes: SuliRádió + Aréna + moderálás)'], ['music_mod', 'Csak zenék kivétele (Zenegép törlés)'], ['push', 'Értesítések küldése'], ['settings', 'Beállítások (logó, hang, időjárás, kiemelt közlemény, verzió)']]
 type M = { user_id: string; email: string; perms: string[] | null }
 
 /** Adminok és jogosultságaik (csak teljes jogú admin látja). Egy admin csak a megadott területeket szerkesztheti. */

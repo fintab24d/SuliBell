@@ -87,11 +87,15 @@ window.addEventListener('vite:preloadError', ev => {
 
 ;(window as any).__sbMounted = true
 
+const isAdminRoute = location.pathname.startsWith('/admin')
+
 createRoot(document.getElementById('root')!).render(
   <>
-    <ErrorBoundary fallbackNull>
-      <Cursor />
-    </ErrorBoundary>
+    {!isAdminRoute && (
+      <ErrorBoundary fallbackNull>
+        <Cursor />
+      </ErrorBoundary>
+    )}
     <ErrorBoundary>
       <Suspense fallback={<main><div className="panel"><div className="title">Betöltés…</div></div></main>}>
         {page}
