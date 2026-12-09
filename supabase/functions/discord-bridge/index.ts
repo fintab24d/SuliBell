@@ -1368,7 +1368,10 @@ async function fetchYtDetails(ytId: string): Promise<{ blocked?: string; title?:
       const pj = await pRes.json()
       const status = pj?.playabilityStatus?.status
       const reason = String(pj?.playabilityStatus?.reason || '')
-      if (status === 'LOGIN_REQUIRED' || /age|confirm your age/i.test(reason)) {
+      if (
+        status === 'AGE_CHECK_REQUIRED' ||
+        /\b(?:confirm your age|verify your age|age[\s-]*restricted|age restriction)\b/i.test(reason)
+      ) {
         return { blocked: 'Ez a YouTube-tartalom 18+ korhatáros, ezért nem küldhető be!' }
       }
       if (pj?.microformat?.playerMicroformatRenderer?.isFamilySafe === false) {
