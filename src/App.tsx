@@ -62,6 +62,7 @@ import { useMusicSync } from './lib/useMusicSync'
 import { useChampions } from './lib/useChampions'
 import { FOCUS_PROFILE_EVENT, focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
 import { isBetaAnnouncement, isBetaFeatureEnabled, parseBetaLiveIds, setActiveBetaContext } from './lib/betaFeatures'
+import { DEFAULT_TV_DISPLAY, isTvDisplayAnnouncement, parseTvDisplayFromAnnouncements, resolveTvDisplayAppearance, type TvDisplayConfig } from './lib/tvDisplay'
 import { subscribeBackgroundSecondTick } from './lib/tabTimer'
 import { useAnimatedGameFocus, useGameFocusActive } from './lib/gameFocus'
 import { OPEN_QUICK_ADMIN_EVENT } from './lib/accountSync'
@@ -206,11 +207,12 @@ function useBell(tv: boolean, getMyEntry?: (weekday: number, pos?: number) => My
     const customRadio = parseCustomRadioFromAnnouncements(effData.announcements)
     const djNow = parseDjNowFromAnnouncements(effData.announcements)
     const betaLiveIds = parseBetaLiveIds(effData.announcements)
+    const tvDisplay = parseTvDisplayFromAnnouncements(effData.announcements)
     const centralAllLessons = [...(baseSchedule?.lessons ?? [])].sort((a, b) => a.position - b.position)
     const maxPosAll = centralAllLessons.length ? Math.max(...centralAllLessons.map(l => l.position)) : 0
     const centralActiveLessons = centralAllLessons.filter(l => !isLessonCancelled(l, dayChanges, false, maxPosAll))
     const musicWindows = closed ? [] : buildMusicWindows(centralActiveLessons)
-    return { effData, ov, schedule, activeLessons, cancelledLessons, cancelledIds, closed, week, upcoming, partners, kofi, customRadio, djNow, betaLiveIds, musicWindows }
+    return { effData, ov, schedule, activeLessons, cancelledLessons, cancelledIds, closed, week, upcoming, partners, kofi, customRadio, djNow, betaLiveIds, tvDisplay, musicWindows }
   }, [data, dayDate, dayWeekday, tv, getMyEntry, sb])
 
   const wantBgTick = !tv && isBetaFeatureEnabled('live-tab-timer', {
@@ -227,7 +229,7 @@ function useBell(tv: boolean, getMyEntry?: (weekday: number, pos?: number) => My
 
   return useMemo(() => {
     const now = new Date(nowSec * 1000)
-    if (!data || !dayPrep || !rawZ) return { data, offline, cancelledIds: new Set<string>(), betaLiveIds: new Set<string>(), musicWindows: [] as MusicWindow[] }
+    if (!data || !dayPrep || !rawZ) return { data, offline, cancelledIds: new Set<string>(), betaLiveIds: new Set<string>(), tvDisplay: DEFAULT_TV_DISPLAY, musicWindows: [] as MusicWindow[] }
 
     const z = {
       ...(rawZ as NonNullable<typeof rawZ>),
@@ -251,6 +253,7 @@ function useBell(tv: boolean, getMyEntry?: (weekday: number, pos?: number) => My
       customRadio: dayPrep.customRadio,
       djNow: dayPrep.djNow,
       betaLiveIds: dayPrep.betaLiveIds,
+      tvDisplay: dayPrep.tvDisplay,
       musicWindows: dayPrep.musicWindows,
     }
   }, [nowSec, data, offline, dayPrep, rawZ, sb])
@@ -483,7 +486,6 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   }, [tv, sandbox])
   const { map: myMap, update: updateMyMap, getEntry, hasAny: hasMySchedule } = useMySchedule()
   const [potato, setPotato] = useState(() => { try { return localStorage.getItem('potato') === '1' } catch { return false } })
-  useEffect(() => { if (potato) document.documentElement.dataset.potato = '1'; else delete document.documentElement.dataset.potato }, [potato])
   const togglePotato = useCallback(() => {
     setPotato(prev => {
       const v = !prev
@@ -491,7 +493,10 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       return v
     })
   }, [])
-  const { data, offline, z, schedule, state, now, cancelledIds, ovMap, week: weekFromBell, upcoming: upcomingFromBell, partners: partnersFromBell, kofi: kofiFromBell, customRadio: customRadioFromBell, djNow: djNowFromBell, betaLiveIds: betaLiveIdsFromBell, musicWindows: musicWindowsFromBell } = useBell(tv, getEntry, sandbox ? sb : null, potato) as any
+  const { data, offline, z, schedule, state, now, cancelledIds, ovMap, week: weekFromBell, upcoming: upcomingFromBell, partners: partnersFromBell, kofi: kofiFromBell, customRadio: customRadioFromBell, djNow: djNowFromBell, betaLiveIds: betaLiveIdsFromBell, tvDisplay: tvDisplayFromBell, musicWindows: musicWindowsFromBell } = useBell(tv, getEntry, sandbox ? sb : null) as any
+  const tvDisplay: TvDisplayConfig = tvDisplayFromBell ?? DEFAULT_TV_DISPLAY
+  const effectivePotato = tv ? tvDisplay.potato : potato
+  useEffect(() => { if (effectivePotato) document.documentElement.dataset.potato = '1'; else delete document.documentElement.dataset.potato }, [effectivePotato])
   const upcoming: { day: string; reason: string }[] = upcomingFromBell ?? []
   const partners: ReturnType<typeof parsePartnersFromAnnouncements> = partnersFromBell ?? []
   const kofi: ReturnType<typeof parseKofiFromAnnouncements> = kofiFromBell ?? { url: '', donors: [] }
@@ -514,7 +519,10 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') ?? '')
   const style = 'neon'
   useEffect(() => { document.documentElement.dataset.style = 'neon'; try { localStorage.setItem('style', 'neon') } catch { /* nem baj */ } }, [])
-  useEffect(() => { document.documentElement.dataset.theme = theme || data?.settings.theme || 'dark' }, [theme, data?.settings.theme])
+  const effectiveTheme = tv
+    ? (tvDisplay.theme === 'inherit' ? (data?.settings.theme || 'dark') : tvDisplay.theme)
+    : (theme || data?.settings.theme || 'dark')
+  useEffect(() => { document.documentElement.dataset.theme = effectiveTheme }, [effectiveTheme])
   useEffect(() => { document.documentElement.dataset.phase = state?.phase ?? '' }, [state?.phase])
   useEffect(() => {
     if (!betaTabTimer || !state) {
@@ -543,7 +551,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   }, [tv])
   const [fxOn, setFxOn] = useState(() => localStorage.getItem('fx') !== '0')
   const gameFocusActive = useGameFocusActive()
-  const fx = !potato && fxOn && data?.settings.particles !== false && style === 'neon'
+  const fx = !effectivePotato && (tv ? true : fxOn) && data?.settings.particles !== false && style === 'neon'
   const isTvWeekend = tv && !!z && (z.weekday === 6 || z.weekday === 7) && state?.phase === 'closed'
   const tvActive = tv && !isTvWeekend
   const needAll = tvActive || (!tv && layoutMode === 'classic')
@@ -563,7 +571,10 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
 
   // Csengetési hang: állapotváltáskor szól, ha az admin bekapcsolta és a hang engedélyezve van.
   // Hang alapból bekapcsolva: a böngésző az első érintésnél/kattintásnál/billentyűnél automatikusan feloldja; a látogató letilthatja.
-  const [muted, setMuted] = useState(() => { try { return localStorage.getItem('sound-muted') === '1' } catch { return false } })
+  const [muted, setMuted] = useState(() => {
+    if (tv) return false
+    try { return localStorage.getItem('sound-muted') === '1' } catch { return false }
+  })
   const [ctxOn, setCtxOn] = useState(audioReady())
   useEffect(() => {
     if (muted || ctxOn) return
@@ -581,25 +592,38 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     if (!next) setCtxOn(await enableAudio())
   }
   const audioOn = !muted && ctxOn
-  const vip = useVip(data?.id)
-  const hasCustomVipTheme = vip.status.active && vip.prefs.theme !== 'neon-green'
-  const advent = useAdvent(hasCustomVipTheme)
+  const vip = useVip(data?.id, !tv)
+  const hasCustomVipTheme = !tv && vip.status.active && vip.prefs.theme !== 'neon-green'
+  const advent = useAdvent(hasCustomVipTheme, !tv)
   const devXmasPreview = import.meta.env.DEV && typeof location !== 'undefined' && /[?&]xmaspreview=1\b/.test(location.search)
   const sandboxXmasPreview = !!sandbox && sb.forceXmasAfterDec5
   const xmasPreviewActive = devXmasPreview || sandboxXmasPreview
   const devNyePreview = import.meta.env.DEV && typeof location !== 'undefined' && /[?&]nye=1\b/.test(location.search)
   const sandboxNyePreview = !!sandbox && sb.forceNewYear
   const nyePreviewActive = devNyePreview || sandboxNyePreview
-  const isXmasSkin = advent.activeTheme === 'christmas' || xmasPreviewActive
-  const showBrandHoliday = isXmasSkin || advent.santaFrameActive
-  const showXmasAfterDec5 = !potato && !gameFocusActive && isXmasSkin && (isAfterDec5(advent.serverDate) || xmasPreviewActive)
+  const tvApp = useMemo(() => resolveTvDisplayAppearance(tvDisplay, advent.serverDate), [tvDisplay, advent.serverDate])
   useEffect(() => {
-    if (!xmasPreviewActive) return
+    if (!tv) return
+    if (tvApp.vipTheme) {
+      document.documentElement.dataset.vipTheme = tvApp.vipTheme
+    } else {
+      delete document.documentElement.dataset.vipTheme
+    }
+    applyHolidayDom(xmasPreviewActive ? 'christmas' : tvApp.holidayTheme, tvApp.santaFrame)
+  }, [tv, tvApp.vipTheme, tvApp.holidayTheme, tvApp.santaFrame, xmasPreviewActive])
+  const isXmasSkin = tv ? (tvApp.isXmasSkin || xmasPreviewActive) : (advent.activeTheme === 'christmas' || xmasPreviewActive)
+  const showBrandHoliday = tv ? (tvApp.brandHoliday || xmasPreviewActive) : (isXmasSkin || advent.santaFrameActive)
+  const showXmasAfterDec5 = tv
+    ? (!effectivePotato && (tvApp.xmasDecorAfterDec5 || (xmasPreviewActive && tvDisplay.holidayDecor)))
+    : (!effectivePotato && !gameFocusActive && isXmasSkin && (isAfterDec5(advent.serverDate) || xmasPreviewActive))
+  const effectiveSnow = tv ? tvApp.snowOn : (advent.state.snowEnabled && !effectivePotato)
+  useEffect(() => {
+    if (tv || !xmasPreviewActive) return
     document.documentElement.dataset.holidayTheme = 'christmas'
     return () => {
       applyHolidayDom(advent.activeTheme, advent.santaFrameActive)
     }
-  }, [xmasPreviewActive, advent.activeTheme, advent.santaFrameActive])
+  }, [tv, xmasPreviewActive, advent.activeTheme, advent.santaFrameActive])
   const [adventModal, setAdventModal] = useState<{ open: boolean; tab: AdventModalTab }>({ open: false, tab: 'calendar' })
   const openAdventCalendar = useCallback(() => setAdventModal({ open: true, tab: 'calendar' }), [])
   const handleUpdateVipPrefs = (patch: Partial<VipPrefs>) => {
@@ -766,7 +790,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   const openSupporterWall = useCallback(() => setVipModal({ open: true, tab: 'supporters' }), [])
   const openVipCode = useCallback(() => setVipModal({ open: true, tab: 'vip' }), [])
   const bellStyleRef = useRef<BellSoundStyle>('default')
-  bellStyleRef.current = advent.effectiveBell ?? (vip.status.active ? vip.prefs.bellSound : 'default')
+  bellStyleRef.current = tv ? 'default' : (advent.effectiveBell ?? (vip.status.active ? vip.prefs.bellSound : 'default'))
   const [bellRinging, setBellRinging] = useState(() => isBellRinging())
   useEffect(() => subscribeBellRinging(setBellRinging), [])
   const key = state ? `${state.phase}-${state.current?.id ?? state.next?.id}` : ''
@@ -835,7 +859,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     }).sort((x: any, y: any) => x.t - y.t)
 
     const notes = ((data.announcements ?? []) as { id: string; text: string; active_until: string | null }[])
-      .filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text) && (!n.active_until || n.active_until >= curDate))
+      .filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text) && !isTvDisplayAnnouncement(n.text) && (!n.active_until || n.active_until >= curDate))
       .concat(discordNotes.map(dn => ({ id: dn.id, text: dn.text, active_until: null })))
 
     const startDay = curPhase === 'after' || curPhase === 'closed' ? addDays(curDate, 1) : curDate
@@ -893,7 +917,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
 
   if (!data || !dayDerived) return <main><div className="panel"><div className="title">{offline ? 'Nincs kapcsolat és nincs mentett adat.' : 'Betöltés…'}</div></div></main>
   const s: BellState = state
-  const lastMinuteGlow = vip.status.active && vip.prefs.lastMinuteEffect && s.phase === 'lesson' && s.remaining > 0 && s.remaining <= 60 && !potato
+  const lastMinuteGlow = !tv && vip.status.active && vip.prefs.lastMinuteEffect && s.phase === 'lesson' && s.remaining > 0 && s.remaining <= 60 && !effectivePotato
   const isNewYearWindow = nyePreviewActive || z.date.endsWith('-12-31') || z.date.endsWith('-01-01')
   const {
     pv,
@@ -1417,18 +1441,11 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
             </div>
 
             <div className="tv-hdr-right">
-              <div className="tools">
-                {offline && <span className="pill">Offline mód</span>}
-                {data.settings.sound_enabled && (
-                  muted ? (
-                    <button className="cta" onClick={toggleMute}>🔊 Hang bekapcsolása</button>
-                  ) : !ctxOn ? (
-                    <button className="cta" onClick={() => { void enableAudio().then(ok => { if (ok) setCtxOn(true) }) }}>🔊 Hang aktiválása</button>
-                  ) : (
-                    <button onClick={toggleMute}>🔇 Hang letiltása</button>
-                  )
-                )}
-              </div>
+              {offline && (
+                <div className="tools">
+                  <span className="pill">Offline mód</span>
+                </div>
+              )}
               {showTvInstallLink && (
                 <a href="/telepites" className="tv-install-box">
                   <small>📲 Telepítsd telefonra</small>
@@ -1506,12 +1523,12 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
         {maintPrepBanner}
       {maintOverlay}
       {maintBypassPill}
-        {!potato && <VibeOverlay floats={vibeFloats} />}
-        {fx && <Fx phase={s.phase} bellKey={key} elapsed={s.elapsed} day={z.date} tv={tv} wx={wx?.c} night={isNight} sound={!!data.settings.sound_enabled && audioOn} festiveSnow={advent.state.snowEnabled && !potato} />}
+        {!effectivePotato && <VibeOverlay floats={vibeFloats} />}
+        {fx && <Fx phase={s.phase} bellKey={key} elapsed={s.elapsed} day={z.date} tv={tv} wx={wx?.c} night={isNight} sound={!!data.settings.sound_enabled && audioOn} festiveSnow={effectiveSnow} />}
         <Celebrate enabled={fx} sound={!!data.settings.sound_enabled && audioOn} phase={s.phase} elapsed={s.elapsed} day={z.date} awayDays={awayDays} events={events} allowEasterEggs={false} />
         {isNewYearWindow && (
           <Suspense fallback={null}>
-            <NewYearEffect date={z.date} secs={z.secs} tv={tv} enabled={fx && !potato} sound={!!data.settings.sound_enabled && audioOn} preview={nyePreviewActive} />
+            <NewYearEffect date={z.date} secs={z.secs} tv={tv} enabled={fx && !effectivePotato} sound={!!data.settings.sound_enabled && audioOn} preview={nyePreviewActive} />
           </Suspense>
         )}
         {fx && <FinalCount phase={s.phase} remaining={Math.ceil(s.remaining)} />}
@@ -2256,12 +2273,12 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
         </div>,
         document.body
       )}
-      {!potato && !gameFocusActive && (layoutMode === 'classic' || activeTab === 'home') && <VibeOverlay floats={vibeFloats} />}
-      {fx && <Fx phase={s.phase} bellKey={key} elapsed={s.elapsed} day={z.date} tv={tv} wx={wx?.c} night={isNight} sound={!!data.settings.sound_enabled && audioOn} festiveSnow={advent.state.snowEnabled && !potato} />}
+      {!effectivePotato && !gameFocusActive && (layoutMode === 'classic' || activeTab === 'home') && <VibeOverlay floats={vibeFloats} />}
+      {fx && <Fx phase={s.phase} bellKey={key} elapsed={s.elapsed} day={z.date} tv={tv} wx={wx?.c} night={isNight} sound={!!data.settings.sound_enabled && audioOn} festiveSnow={effectiveSnow} />}
       <Celebrate enabled={fx} sound={!!data.settings.sound_enabled && audioOn} phase={s.phase} elapsed={s.elapsed} day={z.date} awayDays={awayDays} events={events} />
       {isNewYearWindow && (
         <Suspense fallback={null}>
-          <NewYearEffect date={z.date} secs={z.secs} tv={tv} enabled={fx && !potato && !gameFocusActive} sound={!!data.settings.sound_enabled && audioOn} preview={nyePreviewActive} />
+          <NewYearEffect date={z.date} secs={z.secs} tv={tv} enabled={fx && !effectivePotato && !gameFocusActive} sound={!!data.settings.sound_enabled && audioOn} preview={nyePreviewActive} />
         </Suspense>
       )}
       {fx && <FinalCount phase={s.phase} remaining={Math.ceil(s.remaining)} />}

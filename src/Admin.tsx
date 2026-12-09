@@ -7,6 +7,7 @@ import { loadAllLocalSongs, useJukebox, type SongWish } from './Jukebox'
 import { useArenaLeaderboard } from './Arena'
 import { DEFAULT_MAINT, isMaintAnnouncement, useMaintenance } from './lib/maintenance'
 import { BETA_FEATURES, isBetaAnnouncement, parseBetaLiveIds } from './lib/betaFeatures'
+import { DEFAULT_TV_DISPLAY, isTvDisplayAnnouncement, parseTvDisplayFromAnnouncements, saveTvDisplayToDb, type TvDisplayConfig, type TvSkinMode, type TvSnowMode, type TvThemeOverride } from './lib/tvDisplay'
 import { saveBetaLiveIds } from './lib/betaRelease'
 import { isPartnersAnnouncement, PARTNER_ICON_OPTIONS, parsePartnersFromAnnouncements, savePartnersToDb, type PartnerSite } from './lib/partners'
 import { isKofiAnnouncement, parseKofiFromAnnouncements, saveKofiToDb, formatDonationAmount, grantDiscordVipRole } from './lib/kofi'
@@ -1038,13 +1039,13 @@ function Panel() {
               <section>
                 <div className="row" style={{ justifyContent: 'space-between' }}>
                   <h2>Közlemények (főoldal és TV)</h2>
-                  {(d.announcements ?? []).filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text)).length > 0 && (
-                    <button type="button" onClick={() => confirm('Biztosan törlöd az összes közleményt?') && run(supabase.from('announcements').delete().eq('school_id', d.id).not('text', 'like', '__MAINT__:%').not('text', 'like', '__PARTNERS__:%').not('text', 'like', '__KOFI__:%').not('text', 'like', '__BANNED_WORDS__:%').not('text', 'like', '__RADIO__:%').not('text', 'like', '__DJ_NOW__:%').not('text', 'like', '__BETA__:%'))}>
+                  {(d.announcements ?? []).filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text) && !isTvDisplayAnnouncement(n.text)).length > 0 && (
+                    <button type="button" onClick={() => confirm('Biztosan törlöd az összes közleményt?') && run(supabase.from('announcements').delete().eq('school_id', d.id).not('text', 'like', '__MAINT__:%').not('text', 'like', '__PARTNERS__:%').not('text', 'like', '__KOFI__:%').not('text', 'like', '__BANNED_WORDS__:%').not('text', 'like', '__RADIO__:%').not('text', 'like', '__DJ_NOW__:%').not('text', 'like', '__BETA__:%').not('text', 'like', '__TV_DISPLAY__:%'))}>
                       Összes közlemény törlése
                     </button>
                   )}
                 </div>
-                {(d.announcements ?? []).filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text)).map(n => (
+                {(d.announcements ?? []).filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text) && !isTvDisplayAnnouncement(n.text)).map(n => (
                   <div className="row" key={n.id}>
                     <span>{n.text}{n.active_until ? ` (eddig: ${n.active_until})` : ''}</span>
                     <button onClick={() => setAn({ text: n.text, until: n.active_until ?? '' })}>Szerkesztés</button>
@@ -2462,7 +2463,7 @@ function Panel() {
                 TV-mód:
                 <label><input type="checkbox" checked={d.settings.tv_show_seconds} onChange={e => setS({ tv_show_seconds: e.target.checked })} /> másodperc az órán</label>
                 <label><input type="checkbox" checked={d.settings.tv_show_next} onChange={e => setS({ tv_show_next: e.target.checked })} /> következő óra</label>
-                <label><input type="checkbox" checked={d.settings.tv_show_qr !== false} onChange={e => setS({ tv_show_qr: e.target.checked })} /> QR-kód</label>
+                <label><input type="checkbox" checked={d.settings.tv_show_qr !== false} onChange={e => setS({ tv_show_qr: e.target.checked })} /> telepítési link (/telepites)</label>
                 <label>méret <input type="number" min={50} max={150} step={10} defaultValue={d.settings.tv_scale} key={d.settings.tv_scale} onBlur={e => setS({ tv_scale: Math.min(150, Math.max(50, +e.target.value || 100)) })} /> %</label>
                 {d.settings.tv_scale !== 100 && <button type="button" onClick={() => setS({ tv_scale: 100 })}>100%</button>}
               </div>
@@ -2489,6 +2490,78 @@ function Panel() {
                 {d.settings.version_note && <button type="button" onClick={() => setS({ version_note: '' })}>Megjegyzés törlése</button>}
               </div>
             </section>
+
+            {(() => {
+              const tvCfg = parseTvDisplayFromAnnouncements(d.announcements)
+              const patchTv = async (patch: Partial<TvDisplayConfig>) => {
+                await run(saveTvDisplayToDb(d.id, { ...tvCfg, ...patch }) as any)
+              }
+              const isDefaultTv =
+                tvCfg.skin === DEFAULT_TV_DISPLAY.skin &&
+                tvCfg.theme === DEFAULT_TV_DISPLAY.theme &&
+                tvCfg.snow === DEFAULT_TV_DISPLAY.snow &&
+                tvCfg.holidayDecor === DEFAULT_TV_DISPLAY.holidayDecor &&
+                tvCfg.santaFrame === DEFAULT_TV_DISPLAY.santaFrame &&
+                tvCfg.potato === DEFAULT_TV_DISPLAY.potato
+              return (
+                <section>
+                  <div className="row" style={{ justifyContent: 'space-between' }}>
+                    <h2>Folyosói kijelző (/display) megjelenése</h2>
+                    {!isDefaultTv && (
+                      <button type="button" onClick={() => patchTv(DEFAULT_TV_DISPLAY)}>
+                        Alapértelmezett TV-megjelenés
+                      </button>
+                    )}
+                  </div>
+                  <p className="hint">
+                    A folyosói kijelző kizárólag ezeket a központi beállításokat használja, és figyelmen kívül hagyja a helyi böngészőben beállított egyéni vagy VIP témákat.
+                  </p>
+                  <div className="row">
+                    Színpaletta (skin)
+                    <select value={tvCfg.skin} onChange={e => patchTv({ skin: e.target.value as TvSkinMode })}>
+                      <option value="auto">Automatikus (ünnepi időszakban karácsonyi, amúgy neonzöld)</option>
+                      <option value="neon">Klasszikus neonzöld</option>
+                      <option value="christmas">Karácsonyi</option>
+                      <option value="aurora">Északi fény (Aurora)</option>
+                      <option value="gingerbread">Mézeskalács</option>
+                      <option value="cyberpunk-purple">Cyberpunk lila</option>
+                      <option value="blood-red">Vérvörös</option>
+                      <option value="oled-black">Tiszta OLED fekete</option>
+                      <option value="gold-vip">Arany VIP</option>
+                    </select>
+                    Fényerő mód
+                    <select value={tvCfg.theme} onChange={e => patchTv({ theme: e.target.value as TvThemeOverride })}>
+                      <option value="inherit">Általános téma követése</option>
+                      <option value="dark">Mindig sötét</option>
+                      <option value="light">Mindig világos</option>
+                    </select>
+                    Hóesés
+                    <select value={tvCfg.snow} onChange={e => patchTv({ snow: e.target.value as TvSnowMode })}>
+                      <option value="auto">Automatikus (nov. 29. – dec. 26.)</option>
+                      <option value="on">Bekapcsolva</option>
+                      <option value="off">Kikapcsolva</option>
+                    </select>
+                  </div>
+                  <div className="row">
+                    <label>
+                      <input type="checkbox" checked={tvCfg.holidayDecor} onChange={e => patchTv({ holidayDecor: e.target.checked })} />
+                      Ünnepi díszek karácsonyi skinben (sapka, zokni, figurák, szán)
+                    </label>
+                    <label>
+                      <input type="checkbox" checked={tvCfg.santaFrame} onChange={e => patchTv({ santaFrame: e.target.checked })} />
+                      Ünnepi piros-arany keret a visszaszámláló körül
+                    </label>
+                    <label>
+                      <input type="checkbox" checked={tvCfg.potato} onChange={e => patchTv({ potato: e.target.checked })} />
+                      Gyenge TV / Mini-PC mód (nehéz animációk és effektek kikapcsolása)
+                    </label>
+                  </div>
+                  <div className="row">
+                    <a className="btn" href="/display" target="_blank" rel="noopener noreferrer">Kijelző megnyitása (/display)</a>
+                  </div>
+                </section>
+              )
+            })()}
 
             <section>
               <h2>Időjárás a kijelzőn</h2>

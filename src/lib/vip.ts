@@ -208,15 +208,15 @@ export async function verifyVipCodeRpc(inputCode: string, schoolId?: string): Pr
   }
 }
 
-export function useVip(schoolId?: string) {
+export function useVip(schoolId?: string, applyDom = true) {
   const { isAllUnlocked } = useAdminStatus(schoolId)
   const [status, setStatus] = useState<VipStatus>(loadVipStatus)
   const [prefs, setPrefs] = useState<VipPrefs>(loadVipPrefs)
   const effectiveStatus: VipStatus = isAllUnlocked ? { active: true, tier: 'top' } : status
 
   useEffect(() => {
-    applyVipThemeToDom(effectiveStatus, prefs)
-  }, [effectiveStatus, prefs])
+    if (applyDom) applyVipThemeToDom(effectiveStatus, prefs)
+  }, [applyDom, effectiveStatus, prefs])
 
   useEffect(() => {
     const sync = () => {

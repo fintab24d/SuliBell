@@ -506,4 +506,41 @@ ok('jukebox: mergeSongWish megőrzi az approvedAt időt és frissíti a ytId-t',
   assert.equal(two.length, 2)
 })
 
+const {
+  DEFAULT_TV_DISPLAY,
+  TV_DISPLAY_PREFIX,
+  isTvDisplayAnnouncement,
+  parseTvDisplayFromAnnouncements,
+  resolveTvDisplayAppearance,
+} = await import('../src/lib/tvDisplay.ts')
+ok('tvDisplay: __TV_DISPLAY__ parse és központi megjelenés-feloldás', () => {
+  assert.equal(isTvDisplayAnnouncement(`${TV_DISPLAY_PREFIX}{}`), true)
+  assert.equal(isTvDisplayAnnouncement('Sima közlemény'), false)
+  assert.deepEqual(parseTvDisplayFromAnnouncements([]), DEFAULT_TV_DISPLAY)
+
+  const decAuto = resolveTvDisplayAppearance(DEFAULT_TV_DISPLAY, '2026-12-09')
+  assert.equal(decAuto.holidayTheme, 'christmas')
+  assert.equal(decAuto.vipTheme, null)
+  assert.equal(decAuto.snowOn, true)
+  assert.equal(decAuto.xmasDecorAfterDec5, true)
+
+  const octAuto = resolveTvDisplayAppearance(DEFAULT_TV_DISPLAY, '2026-10-15')
+  assert.equal(octAuto.holidayTheme, 'off')
+  assert.equal(octAuto.snowOn, false)
+
+  const parsed = parseTvDisplayFromAnnouncements([
+    { text: `${TV_DISPLAY_PREFIX}${JSON.stringify({ skin: 'gold-vip', theme: 'dark', snow: 'on', holidayDecor: false, santaFrame: true, potato: false })}` },
+  ])
+  const goldTv = resolveTvDisplayAppearance(parsed, '2026-12-09')
+  assert.equal(goldTv.holidayTheme, 'off')
+  assert.equal(goldTv.vipTheme, 'gold-vip')
+  assert.equal(goldTv.snowOn, true)
+  assert.equal(goldTv.santaFrame, true)
+  assert.equal(goldTv.brandHoliday, true)
+
+  const potatoTv = resolveTvDisplayAppearance({ ...DEFAULT_TV_DISPLAY, potato: true }, '2026-12-09')
+  assert.equal(potatoTv.snowOn, false)
+  assert.equal(potatoTv.xmasDecorAfterDec5, false)
+})
+
 console.log(`TZ=${process.env.TZ ?? '(rendszer)'}: ${n} teszt OK`)

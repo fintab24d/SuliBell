@@ -506,7 +506,7 @@ export interface AdventOpenResult {
   error?: string
 }
 
-export function useAdvent(hasCustomVipTheme = false) {
+export function useAdvent(hasCustomVipTheme = false, applyDom = true) {
   const [state, setState] = useState<AdventState>(loadAdventState)
   const [serverSynced, setServerSynced] = useState<boolean>(isServerTimeSynced)
   const [serverDate, setServerDate] = useState<string>(() => getServerBudapestDate())
@@ -565,8 +565,8 @@ export function useAdvent(hasCustomVipTheme = false) {
   }, [serverSynced, serverDate, state.openedDays])
 
   useEffect(() => {
-    applyHolidayDom(activeTheme, santaFrameActive)
-  }, [activeTheme, santaFrameActive])
+    if (applyDom) applyHolidayDom(activeTheme, santaFrameActive)
+  }, [applyDom, activeTheme, santaFrameActive])
 
   const patchState = useCallback((updater: (prev: AdventState) => AdventState) => {
     setState(prev => {
