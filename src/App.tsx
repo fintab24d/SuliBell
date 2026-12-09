@@ -748,7 +748,14 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     return () => { window.removeEventListener('beforeinstallprompt', on); window.removeEventListener('appinstalled', done) }
   }, [])
   const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true
-  const qr = useQr(location.origin + '/telepites', tv && data?.settings.tv_show_qr !== false)
+  const showTvInstallLink = tv && data?.settings.tv_show_qr !== false
+  const tvInstallUrlLabel =
+    typeof location !== 'undefined' &&
+    location.hostname &&
+    location.hostname !== 'localhost' &&
+    location.hostname !== '127.0.0.1'
+      ? `${location.host.replace(/^www\./i, '')}/telepites`
+      : 'sulibell.com/telepites'
   const rawWx = useWeather(data?.settings.weather_lat ?? null, data?.settings.weather_lon ?? null, data?.settings.timezone, !!data?.settings.weather_enabled)
   const wx = sandbox && sb.simWeatherCode !== null
     ? { t: 14, c: sb.simWeatherCode, min: 10, max: 18, p: 90, lat: 0, lon: 0 }
@@ -775,7 +782,17 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     prev.current = key
   }, [key])
   // TV-mód méretezése az admin beállítása szerint.
-  useEffect(() => { if (tv) document.documentElement.style.fontSize = `${data?.settings.tv_scale ?? 100}%` }, [tv, data?.settings.tv_scale])
+  useEffect(() => {
+    if (!tv) return
+    const pct = data?.settings.tv_scale ?? 100
+    const scaleNum = Math.max(0.75, Math.min(1.4, pct / 100))
+    document.documentElement.style.fontSize = `${pct}%`
+    document.documentElement.style.setProperty('--tvs', String(scaleNum))
+    return () => {
+      document.documentElement.style.fontSize = ''
+      document.documentElement.style.removeProperty('--tvs')
+    }
+  }, [tv, data?.settings.tv_scale])
 
   // Napi / fázisszintű nehéz számítások gyorsítótárazása, hogy ne fussanak le másodpercenként!
   const curDate = z?.date ?? ''
@@ -1412,11 +1429,11 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                   )
                 )}
               </div>
-              {qr && (
-                <div className="qrbox">
-                  <img src="/site-qr.jpg" alt="QR-kód az oldal megnyitásához" loading="lazy" decoding="async" />
-                  <span>Telepítsd<br />telefonra</span>
-                </div>
+              {showTvInstallLink && (
+                <a href="/telepites" className="tv-install-box">
+                  <small>📲 Telepítsd telefonra</small>
+                  <b>{tvInstallUrlLabel}</b>
+                </a>
               )}
             </div>
           </header>
@@ -1543,12 +1560,6 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
             {data.settings.sound_enabled && (
               <button className={muted ? 'cta' : ''} onClick={toggleMute}>{muted ? '🔊 Hang bekapcsolása' : '🔇 Hang letiltása'}</button>
             )}
-            {!standalone && (
-              installEv
-                ? <button className="cta" onClick={async () => { installEv.prompt(); await installEv.userChoice; setInstallEv(null) }}>Telepítés</button>
-                : <button onClick={() => location.assign('/telepites')}>Telepítés</button>
-            )}
-            <a href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer" className="btn" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 5, padding: '8px 12px', borderRadius: 12, border: '1px solid var(--line)', background: 'rgba(88,101,242,.2)' }} title="Csatlakozz a SuliBell Discord szerverhez">💬 Discord</a>
             <button className={hasMySchedule ? 'on' : ''} onClick={() => setMyModalOpen(true)} title="Saját tantárgyak és termek beállítása">📚 Saját óráim</button>
             <NotifyButton schoolId={data.id} />
             {data.settings.particles !== false && (
@@ -1597,15 +1608,6 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               >
                 {effectiveChampTier === 'monthly' ? '💎 Havi Bajnok' : '🏆 Heti Bajnok'}
               </span>
-            )}
-            {!sandbox && profile.canTestLab && (
-              <a
-                className="testlab-hdr-btn"
-                href="/teszteles"
-                title="Tesztelő Labor megnyitása (/teszteles)"
-              >
-                🧪 Tesztlabor
-              </a>
             )}
             {profile.hasStaffAccess && (
               <button
@@ -2085,9 +2087,28 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
         )}
 
         <footer className="foot">
-          {data.settings.site_version && <span className="ver">Verzió {data.settings.site_version}</span>}
-          {data.settings.version_note && <span>{data.settings.version_note}</span>}
-          <span className="copy">© 2026 Finta Benjámin • SuliBell • Minden jog fenntartva (All Rights Reserved)</span>
+          <nav className="foot-links" aria-label="Oldallinkek">
+            {!standalone && (
+              <a
+                href="/telepites"
+                onClick={installEv ? async e => { e.preventDefault(); installEv.prompt(); await installEv.userChoice; setInstallEv(null) } : undefined}
+              >
+                Telepítés
+              </a>
+            )}
+            <a href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer">
+              Discord
+            </a>
+            {poll && <a href="/szavazas">Szavazás</a>}
+            {!sandbox && profile.canTestLab && <a href="/teszteles">Tesztlabor</a>}
+            {sandbox && <a href="/">Főoldal</a>}
+            {profile.isAdmin && <a href="/admin">Adminisztráció</a>}
+          </nav>
+          <div className="foot-meta">
+            {data.settings.site_version && <span className="ver">Verzió {data.settings.site_version}</span>}
+            {data.settings.version_note && <span>{data.settings.version_note}</span>}
+            <span className="copy">© 2026 Finta Benjámin • SuliBell • Minden jog fenntartva (All Rights Reserved)</span>
+          </div>
         </footer>
         {data.settings.ask_enabled && (
           <Suspense fallback={null}>
