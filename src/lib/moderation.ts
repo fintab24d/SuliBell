@@ -279,17 +279,12 @@ export async function verifyYouTubeSafe(ytId: string): Promise<{ ok: boolean; ti
       signal: ctrl.signal,
     })
     if (res.status === 401 || res.status === 403) {
-      const r = {
-        ok: false,
-        error: 'Ez a YouTube-tartalom korhatáros (18+) vagy a tulajdonosa letiltotta a beágyazását. Kérjük, válassz másik számot!'
-      }
-      ytSafeCache.set(ytId, r)
-      return r
+      return { ok: true }
     }
     if (!res.ok) {
       return {
         ok: false,
-        error: 'A megadott YouTube-link nem található, privát vagy nem elérhető.'
+        error: 'A megadott YouTube-link nem található vagy nem elérhető.'
       }
     }
 

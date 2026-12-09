@@ -1339,9 +1339,6 @@ async function fetchYtDetails(ytId: string): Promise<{ blocked?: string; title?:
 
   try {
     const oeRes = await fetch(`https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=${ytId}&format=json`)
-    if (oeRes.status === 401 || oeRes.status === 403) {
-      return { blocked: 'Ez a YouTube-tartalom korhatáros (18+) vagy beágyazása letiltott. Kérjük, válassz másik számot!' }
-    }
     if (oeRes.ok) {
       const oe = await oeRes.json()
       oembedTitle = String(oe?.title || '').trim()
