@@ -7,7 +7,9 @@ import { DISCORD_INVITE_URL, fetchDiscordSync, postToDiscord } from './lib/disco
 import { weekdayOf } from './lib/engine'
 import { fetchYouTubeTitle, validateMediaSubmission } from './lib/moderation'
 import { ACCOUNT_SYNC_EVENT, isEffectiveAllUnlocked, isEffectiveDj } from './lib/accountSync'
+import { mergeSongWish, sortSongWishes } from './lib/musicSync'
 import { callDjMusicAction, type DjNowOverride } from './lib/radio'
+import { serverNowMs } from './lib/serverTime'
 import { useAdminBroadcaster } from './lib/useSchool'
 import { RoleBadges, usePlayerDirectory } from './lib/usePlayerDirectory'
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
@@ -107,6 +109,9 @@ export function loadLocalSongs(day: string): SongWish[] {
         ytId: s.ytId ? String(s.ytId) : undefined,
         votes: Number(s.votes) || 1,
         at: Number(s.at) || Date.now(),
+        vip: Boolean(s.vip),
+        approved: typeof s.approved === 'boolean' ? s.approved : undefined,
+        approvedAt: typeof s.approvedAt === 'number' && Number.isFinite(s.approvedAt) ? s.approvedAt : undefined,
       }))
   } catch {
     return []
@@ -162,38 +167,11 @@ function countSubmittedEntries(list: string[], bk: string, byName?: string): num
 }
 
 function sortSongs(list: SongWish[]): SongWish[] {
-  return [...list]
-    .sort((a, b) => Number(Boolean(b.vip)) - Number(Boolean(a.vip)) || a.at - b.at)
-    .slice(0, 60)
+  return sortSongWishes(list)
 }
 
-function mergeSong(list: SongWish[], incoming: SongWish, deleted?: Set<string>): SongWish[] {
-  if (deleted && deleted.has(incoming.id)) return list
-  const norm = incoming.title.trim().toLowerCase()
-  const idx = list.findIndex(
-    x =>
-      x.id === incoming.id ||
-      (!!incoming.ytId && x.ytId === incoming.ytId) ||
-      (x.kind === incoming.kind && x.title.trim().toLowerCase() === norm)
-  )
-  if (idx >= 0) {
-    const cur = list[idx]
-    if (deleted && deleted.has(cur.id)) return list
-    const updated: SongWish = {
-      ...cur,
-      votes: Math.max(cur.votes, incoming.votes),
-      ytId: cur.ytId || incoming.ytId,
-      by: cur.by || incoming.by,
-      kind: 'music',
-      day: cur.day || incoming.day,
-      at: cur.at && incoming.at ? Math.min(cur.at, incoming.at) : (cur.at || incoming.at),
-      vip: Boolean(cur.vip || incoming.vip),
-    }
-    const next = [...list]
-    next[idx] = updated
-    return sortSongs(next)
-  }
-  return sortSongs([...list, incoming])
+export function mergeSong(list: SongWish[], incoming: SongWish, deleted?: Set<string>): SongWish[] {
+  return mergeSongWish(list, incoming, deleted)
 }
 
 type JukeboxRpcResult =
@@ -589,11 +567,12 @@ export function useJukebox(schoolId: string | undefined, day: string, sound?: bo
       const songId = String(payload.id)
       const targetDay = payload.day ? String(payload.day) : day
       if (targetDay === day) {
+        const approvedAt = typeof payload.approvedAt === 'number' && Number.isFinite(payload.approvedAt) ? payload.approvedAt : serverNowMs()
         const found = pendingRef.current.find(s => s.id === songId)
         if (found) {
           setPendingSongs(prev => prev.filter(s => s.id !== songId))
           setSongs(prev => {
-            const next = mergeSong(prev, { ...found, approved: true, at: Date.now() })
+            const next = mergeSong(prev, { ...found, approved: true, approvedAt, at: approvedAt })
             saveLocalSongs(day, next)
             return next
           })
@@ -841,9 +820,10 @@ export function useJukebox(schoolId: string | undefined, day: string, sound?: bo
       })
       if (rpcErr) return { error: rpcErr.message }
     }
+    const approvedAt = serverNowMs()
     const found = pendingRef.current.find(s => s.id === songId)
     if (d === day && found) {
-      const approvedItem: SongWish = { ...found, approved: true, approvedAt: Date.now(), at: Date.now() }
+      const approvedItem: SongWish = { ...found, approved: true, approvedAt, at: approvedAt }
       setPendingSongs(prev => prev.filter(s => s.id !== songId))
       setSongs(prev => {
         const next = mergeSong(prev, approvedItem)
@@ -854,7 +834,7 @@ export function useJukebox(schoolId: string | undefined, day: string, sound?: bo
     chanRef.current?.send({
       type: 'broadcast',
       event: 'approve',
-      payload: { id: songId, day: d },
+      payload: { id: songId, day: d, approvedAt },
     }).catch?.(() => {})
     try { bcRef.current?.postMessage({ type: 'approve', id: songId, day: d }) } catch { /* ignore */ }
     return {}
@@ -1526,7 +1506,11 @@ export default memo(function Jukebox({
                           fontWeight: 600,
                         }}
                       >
-                        {s.id === nowPlayingId ? '▶ Most szól' : i === 0 ? '▶ Következő a sorban' : `⏳ #${i + 1} a sorban`}
+                        {s.id === nowPlayingId
+                          ? '▶ Most szól'
+                          : i === 0
+                            ? (!nowPlayingId ? '⏭️ Következőnek indul' : '▶ Következő a sorban')
+                            : `⏳ #${i + 1} a sorban`}
                       </span>
                       <a
                         href={ytWatchUrl}

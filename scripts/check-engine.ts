@@ -327,7 +327,14 @@ if (parsedLrc.length !== 2 || parsedLrc[0].text !== 'Hello world' || parsedLrc[1
   throw new Error(`parseLrc szóköz megőrzés hibás: ${JSON.stringify(parsedLrc)}`)
 }
 
-const { mergeBestScores, mergeAdventOpenedDays } = await import('../src/lib/accountMerge.ts')
+const {
+  ADVENT_STORAGE_KEY,
+  LEGACY_ADVENT_SYNC_KEY,
+  mergeAdventData,
+  mergeBestScores,
+  mergeAdventOpenedDays,
+  sanitizeAdventData,
+} = await import('../src/lib/accountMerge.ts')
 const mergedScores = mergeBestScores({ snake: 120, weekend_dino: 80, invalid_key: 999 }, { snake: 90, catch_christmas: 210 })
 if (mergedScores.snake !== 120 || mergedScores.weekend_dino !== 80 || mergedScores.catch_christmas !== 210 || 'invalid_key' in mergedScores) {
   throw new Error(`mergeBestScores hibás: ${JSON.stringify(mergedScores)}`)
@@ -336,6 +343,39 @@ const mergedDays = mergeAdventOpenedDays([1, 5, 10, 99], [2, 5, 12])
 if (mergedDays.join(',') !== '1,2,5,10,12') {
   throw new Error(`mergeAdventOpenedDays hibás: ${JSON.stringify(mergedDays)}`)
 }
+ok('accountMerge: advent kulcsok, sanitizeAdventData és mergeAdventData', () => {
+  assert.equal(ADVENT_STORAGE_KEY, 'sulibell_advent_2026_v1')
+  assert.equal(LEGACY_ADVENT_SYNC_KEY, 'sulibell-advent-v1')
+  assert.equal(sanitizeAdventData(null), null)
+  assert.equal(sanitizeAdventData([]), null)
+  const sanitized = sanitizeAdventData({
+    openedDays: [1, 27, 0, 5, 5],
+    themeMode: 'invalid_mode',
+    bellSound: 'bad-bell',
+    snowEnabled: 1,
+    santaFrameEnabled: true,
+  })
+  assert.deepEqual(sanitized, {
+    openedDays: [1, 5],
+    themeMode: 'auto',
+    snowEnabled: false,
+    santaFrameEnabled: true,
+    snakeSkinEnabled: false,
+    bellSound: null,
+  })
+  const merged = mergeAdventData(
+    { openedDays: [1, 3], themeMode: 'aurora', snowEnabled: true, bellSound: 'sleigh-bells' },
+    { openedDays: [2, 3, 9], themeMode: 'off', snowEnabled: false, bellSound: 'hohoho' }
+  )
+  assert.deepEqual(merged, {
+    openedDays: [1, 2, 3, 9],
+    themeMode: 'aurora',
+    snowEnabled: true,
+    santaFrameEnabled: false,
+    snakeSkinEnabled: false,
+    bellSound: 'sleigh-bells',
+  })
+})
 
 const { normalizeRoles, hasAdminRole, hasAllUnlockRole, hasStaffQuickRole, hasDjRole, hasTestLabRole, has2faRole } = await import('../src/lib/ranks.ts')
 const cleanRoles = normalizeRoles(['dj', 'owner', 'invalid', 'dj', 'tester'])
@@ -393,7 +433,15 @@ if (
   throw new Error('6 jegyű PIN validáció hibás')
 }
 
-const { BETA_PREFIX, isBetaAnnouncement, parseBetaLiveIds, isBetaFeatureEnabled } = await import('../src/lib/betaFeatures.ts')
+const {
+  BETA_FEATURES,
+  BETA_PREFIX,
+  isActiveBetaFeature,
+  isBetaAnnouncement,
+  parseBetaLiveIds,
+  isBetaFeatureEnabled,
+  setActiveBetaContext,
+} = await import('../src/lib/betaFeatures.ts')
 ok('betaFeatures: __BETA__ szűrés, parse és sandbox vs éles kapu', () => {
   assert.equal(isBetaAnnouncement(`${BETA_PREFIX}{"liveIds":["zen-clock-mode"]}`), true)
   assert.equal(isBetaAnnouncement('Normál közlemény'), false)
@@ -409,6 +457,53 @@ ok('betaFeatures: __BETA__ szűrés, parse és sandbox vs éles kapu', () => {
   // /teszteles (sandbox) oldalon minden új béta funkció alapból aktív, és helyileg felülírható
   assert.equal(isBetaFeatureEnabled('live-tab-timer', { sandbox: true, liveIds: parsed }), true)
   assert.equal(isBetaFeatureEnabled('live-tab-timer', { sandbox: true, sandboxOverrides: { 'live-tab-timer': false }, liveIds: parsed }), false)
+  // Új 5.16-os béta funkciók alapból csak /teszteles-en aktívak
+  const compactDef = BETA_FEATURES.find(f => f.id === 'compact-focus-mode')
+  const diffDef = BETA_FEATURES.find(f => f.id === 'game-difficulties')
+  assert.equal(compactDef?.defaultLive, false)
+  assert.equal(diffDef?.defaultLive, false)
+  setActiveBetaContext({ sandbox: true, liveIds: parsed })
+  assert.equal(isActiveBetaFeature('compact-focus-mode'), true)
+  assert.equal(isActiveBetaFeature('game-difficulties'), true)
+  setActiveBetaContext({ sandbox: false, liveIds: parsed })
+  assert.equal(isActiveBetaFeature('compact-focus-mode'), false)
+  assert.equal(isActiveBetaFeature('game-difficulties'), false)
+})
+
+const { newCatch, stepCatch } = await import('../src/lib/catch.ts')
+ok('catch: nehézségi szintek (élet és lépés)', () => {
+  assert.equal(newCatch('easy').lives, 6)
+  assert.equal(newCatch('normal').lives, 5)
+  assert.equal(newCatch('hard').lives, 4)
+  assert.equal(newCatch('extreme').lives, 3)
+  for (const diff of ['easy', 'normal', 'hard', 'extreme'] as const) {
+    const c = newCatch(diff)
+    stepCatch(c, 0.05, () => 0.1, diff)
+    assert.equal(c.dead, false)
+  }
+})
+
+const { mergeSongWish } = await import('../src/lib/musicSync.ts')
+ok('jukebox: mergeSongWish megőrzi az approvedAt időt és frissíti a ytId-t', () => {
+  const createdMs = Date.UTC(2026, 11, 9, 7, 10, 0) // 08:10 CET
+  const approvedMs = Date.UTC(2026, 11, 9, 9, 42, 0) // 10:42 CET
+  const merged = mergeSongWish(
+    [{ id: 'jb-1', day: '2026-12-09', kind: 'music', title: 'Régi cím', by: '10.A', ytId: 'oldYtId1234', votes: 1, at: createdMs }],
+    { id: 'jb-1', day: '2026-12-09', kind: 'music', title: 'Új cím', by: '10.A', ytId: 'newYtId5678', votes: 2, at: approvedMs, approved: true, approvedAt: approvedMs, vip: true },
+  )
+  assert.equal(merged.length, 1)
+  assert.equal(merged[0].at, approvedMs)
+  assert.equal(merged[0].approvedAt, approvedMs)
+  assert.equal(merged[0].ytId, 'newYtId5678')
+  assert.equal(merged[0].title, 'Új cím')
+  assert.equal(merged[0].vip, true)
+
+  // Két különböző jb-* sor azonos címmel NEM olvadhat egybe
+  const two = mergeSongWish(
+    merged,
+    { id: 'jb-2', day: '2026-12-09', kind: 'music', title: 'Új cím', by: '11.A', ytId: 'otherYt9999', votes: 1, at: approvedMs + 5000 },
+  )
+  assert.equal(two.length, 2)
 })
 
 console.log(`TZ=${process.env.TZ ?? '(rendszer)'}: ${n} teszt OK`)

@@ -1,9 +1,9 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { currentLyricIndex, useLyrics } from './lib/lyrics'
 import { fetchYouTubeTitle } from './lib/moderation'
-import { callDjMusicAction, type DjNowOverride } from './lib/radio'
+import { callDjMusicAction, CORE_RADIO_TRACKS, type DjNowOverride } from './lib/radio'
 import { serverNowMs } from './lib/serverTime'
-import { isBellRinging, subscribeBellRinging } from './lib/sound'
+import { enableAudio, isBellRinging, subscribeBellRinging } from './lib/sound'
 import type { MusicSlot } from './lib/musicSync'
 import type { MusicSyncResult } from './lib/useMusicSync'
 import { useAdminBroadcaster } from './lib/useSchool'
@@ -31,6 +31,7 @@ export const MusicVisualizer = memo(function MusicVisualizer({
   compact = false,
   tv = false,
   waitForBell = false,
+  audioUnlocked,
   slotStartMs,
   slotEndMs,
   upcoming,
@@ -45,6 +46,7 @@ export const MusicVisualizer = memo(function MusicVisualizer({
   compact?: boolean
   tv?: boolean
   waitForBell?: boolean
+  audioUnlocked?: boolean
   slotStartMs?: number
   slotEndMs?: number
   upcoming?: MusicSlot[]
@@ -52,6 +54,8 @@ export const MusicVisualizer = memo(function MusicVisualizer({
 }) {
   const [playing, setPlaying] = useState(true)
   const [muted, setMuted] = useState(initialMuted)
+  const mutedRef = useRef(muted)
+  mutedRef.current = muted
   const [soundBellActive, setSoundBellActive] = useState(() => isBellRinging())
   useEffect(() => subscribeBellRinging(setSoundBellActive), [])
   const holdingForBell = Boolean(waitForBell || soundBellActive)
@@ -61,8 +65,32 @@ export const MusicVisualizer = memo(function MusicVisualizer({
   const [reloadNonce, setReloadNonce] = useState(0)
   const [waitingNext, setWaitingNext] = useState(false)
   const [waitRemSec, setWaitRemSec] = useState(0)
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false)
+  const [failedYtIds, setFailedYtIds] = useState<Record<string, true>>({})
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const lastSeekAtRef = useRef(0)
+  const ytPlayerStateRef = useRef<number>(-1)
+  const ytDurationRef = useRef<number>(0)
+  const slotStartMsRef = useRef(slotStartMs)
+  slotStartMsRef.current = slotStartMs
+  const slotEndMsRef = useRef(slotEndMs)
+  slotEndMsRef.current = slotEndMs
+  const audioUnlockedRef = useRef(audioUnlocked)
+  audioUnlockedRef.current = audioUnlocked
+  const watchdogTimersRef = useRef<number[]>([])
+
+  const fallbackTrack = useMemo(() => {
+    if (!ytId || !failedYtIds[ytId]) return null
+    const radioCand = upcoming?.find(s => s.kind === 'radio' && s.track.ytId && !failedYtIds[s.track.ytId])?.track
+    if (radioCand) return { id: radioCand.ytId, title: radioCand.title }
+    const backup = CORE_RADIO_TRACKS.find(t => t.ytId !== ytId && !failedYtIds[t.ytId]) ?? CORE_RADIO_TRACKS[0]
+    return backup ? { id: backup.ytId, title: backup.title } : null
+  }, [ytId, failedYtIds, upcoming])
+
+  const activeYtId = fallbackTrack ? fallbackTrack.id : ytId
+  const activeTitle = fallbackTrack ? fallbackTrack.title : title
+  const activeBy = fallbackTrack ? undefined : by
+  const activeRadioMode = fallbackTrack ? true : radioMode
 
   const sendYtCmd = useCallback((func: string, args: unknown[] = []) => {
     const win = iframeRef.current?.contentWindow
@@ -73,44 +101,77 @@ export const MusicVisualizer = memo(function MusicVisualizer({
 
   const forceUnmuteAndPlay = useCallback(() => {
     const v = volumeRef.current
-    if (ytId) {
+    if (activeYtId) {
       sendYtCmd('unMute')
       sendYtCmd('setVolume', [v])
       sendYtCmd('playVideo')
     }
-  }, [ytId, sendYtCmd])
+  }, [activeYtId, sendYtCmd])
 
   // Fejléc-némítás (különösen TV nézetben, ahol nincs saját gomb a zenelejátszón) szinkronizálása
   useEffect(() => {
     setMuted(initialMuted)
-    if (!ytId || holdingForBell) return
+    if (!activeYtId || holdingForBell) return
     if (initialMuted) {
       sendYtCmd('mute')
-    } else {
+      setAutoplayBlocked(false)
+    } else if (audioUnlocked !== false) {
       forceUnmuteAndPlay()
     }
-  }, [initialMuted, ytId, holdingForBell, sendYtCmd, forceUnmuteAndPlay])
+  }, [initialMuted, audioUnlocked, activeYtId, holdingForBell, sendYtCmd, forceUnmuteAndPlay])
 
-  // Amikor az iframe betöltődik, feliratkozunk az időadatokra, és többször is elküldjük az unMute + setVolume + playVideo parancsot
+  const clearWatchdogs = useCallback(() => {
+    watchdogTimersRef.current.forEach(id => window.clearTimeout(id))
+    watchdogTimersRef.current = []
+  }, [])
+
+  useEffect(() => clearWatchdogs, [clearWatchdogs])
+
+  // Amikor az iframe betöltődik, feliratkozunk az időadatokra, és ha a böngésző engedi, elindítjuk a hangot
   const handleIframeLoad = useCallback(() => {
     const win = iframeRef.current?.contentWindow
     win?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*')
-    if (muted) return
-    forceUnmuteAndPlay()
-    setTimeout(forceUnmuteAndPlay, 250)
-    setTimeout(forceUnmuteAndPlay, 800)
-    setTimeout(forceUnmuteAndPlay, 1600)
-  }, [muted, forceUnmuteAndPlay])
+    clearWatchdogs()
+    if (!muted && audioUnlockedRef.current !== false) {
+      forceUnmuteAndPlay()
+    }
+    const t1 = window.setTimeout(() => {
+      if (!iframeRef.current) return
+      const st = ytPlayerStateRef.current
+      if (st === -1 || st === 2 || st === 5) {
+        sendYtCmd('playVideo')
+        if (!muted && audioUnlockedRef.current !== false) {
+          forceUnmuteAndPlay()
+        }
+      }
+    }, 3500)
+    const t2 = window.setTimeout(() => {
+      if (!iframeRef.current) return
+      const st = ytPlayerStateRef.current
+      if (!muted && audioUnlockedRef.current !== false && st !== 1 && st !== 3) {
+        setAutoplayBlocked(true)
+      }
+    }, 4800)
+    watchdogTimersRef.current.push(t1, t2)
+  }, [muted, clearWatchdogs, forceUnmuteAndPlay, sendYtCmd])
 
   // Lejátszási idő követése és drift-korrekció a központi szerveridő alapján
-  const displayTitle = useMemo(() => cleanSongTitle(title), [title])
+  const displayTitle = useMemo(() => cleanSongTitle(activeTitle), [activeTitle])
   const [time, setTime] = useState(0)
   const lyrics = useLyrics(displayTitle)
 
   useEffect(() => {
     setWaitingNext(false)
+    setAutoplayBlocked(false)
     lastSeekAtRef.current = 0
-  }, [ytId, slotStartMs])
+    ytPlayerStateRef.current = -1
+    ytDurationRef.current = 0
+    clearWatchdogs()
+  }, [activeYtId, reloadNonce, clearWatchdogs])
+
+  useEffect(() => {
+    setWaitingNext(false)
+  }, [ytId])
 
   useEffect(() => {
     if (!waitingNext || slotEndMs === undefined) {
@@ -126,34 +187,59 @@ export const MusicVisualizer = memo(function MusicVisualizer({
   }, [waitingNext, slotEndMs])
 
   useEffect(() => {
-    if (!ytId) return
+    if (!activeYtId) return
     const onMsg = (ev: MessageEvent) => {
       if (ev.source !== iframeRef.current?.contentWindow) return
       if (!/^https:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(String(ev.origin))) return
       try {
         const d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data
+        if (d?.event === 'onError') {
+          setFailedYtIds(prev => (prev[activeYtId] ? prev : { ...prev, [activeYtId]: true }))
+          return
+        }
+
+        const st = d?.info?.playerState ?? (d?.event === 'onStateChange' && typeof d?.info === 'number' ? d.info : undefined)
+        if (typeof st === 'number') {
+          ytPlayerStateRef.current = st
+          if (st === 1) setAutoplayBlocked(false)
+          if (st === 0 && (slotEndMsRef.current === undefined || serverNowMs() < slotEndMsRef.current - 500)) {
+            setWaitingNext(true)
+            return
+          }
+        }
+
+        const dur = d?.info?.duration
+        if (typeof dur === 'number' && Number.isFinite(dur) && dur > 1) {
+          ytDurationRef.current = dur
+        }
+
         const t = d?.info?.currentTime
-        if (typeof t === 'number') {
+        if (typeof t === 'number' && Number.isFinite(t)) {
           setTime(t)
-          if (slotStartMs !== undefined) {
-            const expected = (serverNowMs() - slotStartMs) / 1000
+          if (!fallbackTrack && slotStartMsRef.current !== undefined) {
+            const expected = Math.max(0, (serverNowMs() - slotStartMsRef.current) / 1000)
+            if (ytDurationRef.current > 0 && expected >= ytDurationRef.current - 1.2) {
+              setWaitingNext(true)
+              return
+            }
             const nowMs = Date.now()
-            if (expected >= 0 && Math.abs(t - expected) > 2.5 && nowMs - lastSeekAtRef.current >= 4000) {
+            if (
+              ytPlayerStateRef.current === 1 &&
+              expected >= 0 &&
+              Math.abs(t - expected) > 6 &&
+              nowMs - lastSeekAtRef.current >= 12_000 &&
+              (ytDurationRef.current <= 0 || expected < ytDurationRef.current - 4)
+            ) {
               lastSeekAtRef.current = nowMs
               sendYtCmd('seekTo', [expected, true])
             }
           }
         }
-
-        const state = d?.info?.playerState ?? (d?.event === 'onStateChange' ? d?.info : undefined)
-        if (state === 0 && (slotEndMs === undefined || serverNowMs() < slotEndMs - 500)) {
-          setWaitingNext(true)
-        }
       } catch { /* nem JSON */ }
     }
     window.addEventListener('message', onMsg)
     return () => window.removeEventListener('message', onMsg)
-  }, [ytId, slotStartMs, slotEndMs, sendYtCmd])
+  }, [activeYtId, fallbackTrack, sendYtCmd])
 
   const lyricIdx = currentLyricIndex(lyrics, time)
   const lyricPrev = lyricIdx > 0 ? lyrics[lyricIdx - 1]?.text ?? '' : ''
@@ -186,12 +272,19 @@ export const MusicVisualizer = memo(function MusicVisualizer({
   const toggleMute = () => {
     const next = !muted
     setMuted(next)
-    if (ytId) {
+    if (activeYtId) {
       if (next) {
         sendYtCmd('mute')
+        setAutoplayBlocked(false)
       } else {
+        void enableAudio()
         setPlaying(true)
-        setReloadNonce(n => n + 1)
+        setAutoplayBlocked(false)
+        if (iframeRef.current) {
+          forceUnmuteAndPlay()
+        } else {
+          setReloadNonce(n => n + 1)
+        }
       }
     }
   }
@@ -201,41 +294,51 @@ export const MusicVisualizer = memo(function MusicVisualizer({
     setVolume(v)
     if (v === 0) {
       setMuted(true)
-      if (ytId) sendYtCmd('mute')
+      if (activeYtId) sendYtCmd('mute')
     } else {
       if (muted) setMuted(false)
-      if (ytId) {
+      if (activeYtId) {
         sendYtCmd('unMute')
         sendYtCmd('setVolume', [v])
       }
     }
   }
 
-  // Indítási másodperc: kizárólag váltáskor / újracsatoláskor / csengő lecsengése után számolódik újra
-  const startSec = useMemo(() => {
-    if (!playing || holdingForBell || slotStartMs === undefined) return 0
-    return Math.max(0, Math.floor((serverNowMs() - slotStartMs) / 1000))
-  }, [ytId, reloadNonce, playing, holdingForBell, slotStartMs])
+  const shouldMountPlayer = Boolean(activeYtId) && playing && !holdingForBell && !waitingNext
+
+  // Indítási másodperc és kezdeti némítás: kizárólag váltáskor / újracsatoláskor számolódik újra, hogy ne induljon újra az iframe drift miatt
+  const { startSec, embedStartMuted } = useMemo(() => {
+    if (!shouldMountPlayer) return { startSec: 0, embedStartMuted: true }
+    const start =
+      !fallbackTrack && slotStartMsRef.current !== undefined
+        ? Math.max(0, Math.floor((serverNowMs() - slotStartMsRef.current) / 1000))
+        : 0
+    return {
+      startSec: start,
+      embedStartMuted: mutedRef.current || audioUnlockedRef.current === false,
+    }
+  }, [activeYtId, reloadNonce, shouldMountPlayer, fallbackTrack])
 
   const origin = typeof window !== 'undefined' ? encodeURIComponent(window.location.origin) : ''
   const startParam = startSec > 0 ? `&start=${startSec}` : ''
-  const ytSrc = ytId
-    ? `https://www.youtube.com/embed/${ytId}?autoplay=1&mute=0&controls=1&rel=0&playsinline=1&enablejsapi=1${startParam}&origin=${origin}`
+  const ytSrc = activeYtId
+    ? `https://www.youtube.com/embed/${activeYtId}?autoplay=1&mute=${embedStartMuted ? 1 : 0}&controls=1&rel=0&playsinline=1&enablejsapi=1${startParam}&origin=${origin}`
     : undefined
 
-  const thumbUrl = ytId ? `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg` : undefined
+  const thumbUrl = activeYtId ? `https://i.ytimg.com/vi/${activeYtId}/hqdefault.jpg` : undefined
   const active = playing && !muted && !waitingNext && !holdingForBell
 
-  const vipWish = vip && !radioMode
+  const vipWish = vip && !activeRadioMode
+  const showAutoplayUnlock = !muted && shouldMountPlayer && (audioUnlocked === false || autoplayBlocked)
 
   return (
     <div className={`music-viz ${compact ? 'compact' : ''} ${tv ? 'is-tv' : ''} ${playing && !waitingNext && !holdingForBell ? 'is-playing' : 'is-paused'} ${vipWish ? 'is-vip' : ''}`}>
       {/* Háttérben futó 240x200px-es audio motor a visualizer réteg mögött (YouTube >=200x200px előírás miatt) */}
       <div className="bg-audio-engine" aria-hidden="true">
-        {ytSrc && playing && !waitingNext && !holdingForBell && (
+        {ytSrc && shouldMountPlayer && (
             <iframe
             ref={iframeRef}
-            key={`${ytId}-${slotStartMs ?? 0}-${reloadNonce}`}
+            key={`${activeYtId}-${reloadNonce}`}
             src={ytSrc}
             title={displayTitle}
             allow="autoplay; encrypted-media; picture-in-picture"
@@ -275,7 +378,7 @@ export const MusicVisualizer = memo(function MusicVisualizer({
                       ? (muted ? 'NÉMÍTVA MEGY A HÁTTÉRBEN' : 'KÖZPONTI ÉLŐ LEJÁTSZÁS')
                       : 'SZÜNETELTETVE (HELYI)'}
               </span>
-              {radioMode ? (
+              {activeRadioMode ? (
                 <span className="pill viz-radio-pill">📻 SULIRÁDIÓ • AUTO-DJ</span>
               ) : vipWish ? (
                 <span className="pill viz-vip-pill">👑 VIP KÍVÁNSÁG</span>
@@ -283,20 +386,38 @@ export const MusicVisualizer = memo(function MusicVisualizer({
                 <span className="pill">🎵 DIÁKKÍVÁNSÁG</span>
               )}
             </div>
-            <h3 key={`t-${ytId ?? displayTitle}`} className="viz-title" title={displayTitle}>{displayTitle}</h3>
-            <div key={`s-${ytId ?? displayTitle}-${by ?? ''}`} className="viz-sub">
-              {radioMode ? (
-                by ? (
-                  <span>SuliRádió • Diákajánlás: <b>{by}</b> (ha beküldesz egy számot, az szól következőnek!)</span>
+            <h3 key={`t-${activeYtId ?? displayTitle}`} className="viz-title" title={displayTitle}>{displayTitle}</h3>
+            <div key={`s-${activeYtId ?? displayTitle}-${activeBy ?? ''}`} className="viz-sub">
+              {fallbackTrack ? (
+                <span>⚠️ A kért klip beágyazását a YouTube korlátozza — tartalék szüneti zene szól</span>
+              ) : activeRadioMode ? (
+                activeBy ? (
+                  <span>SuliRádió • Diákajánlás: <b>{activeBy}</b> (ha beküldesz egy számot, az szól következőnek!)</span>
                 ) : (
                   <span>SuliRádió • Központi szüneti műsor (mindenkinél egyszerre szól)</span>
                 )
-              ) : by ? (
-                <span>Küldi: <b>{by}</b></span>
+              ) : activeBy ? (
+                <span>Küldi: <b>{activeBy}</b></span>
               ) : (
                 <span>Szüneti Zenegép</span>
               )}
             </div>
+
+            {showAutoplayUnlock && (
+              <button
+                type="button"
+                className="viz-unlock-banner"
+                onClick={() => {
+                  void enableAudio()
+                  setMuted(false)
+                  setPlaying(true)
+                  setAutoplayBlocked(false)
+                  forceUnmuteAndPlay()
+                }}
+              >
+                🔊 Hang engedélyezésre vár a böngészőben — kattints ide a hangos lejátszáshoz!
+              </button>
+            )}
 
             {!tv && (
               <div className="viz-controls">
@@ -320,14 +441,16 @@ export const MusicVisualizer = memo(function MusicVisualizer({
                   />
                   <span>{muted ? 0 : volume}%</span>
                 </label>
-                {ytId && (
+                {activeYtId && (
                   <button
                     type="button"
                     className="viz-btn"
                     onClick={() => {
+                      void enableAudio()
                       setMuted(false)
                       setPlaying(true)
                       setWaitingNext(false)
+                      setAutoplayBlocked(false)
                       setReloadNonce(n => n + 1)
                     }}
                     title="Ha a böngésző letiltotta az automatikus hangot, kattints ide a hangos újraindításhoz"
@@ -393,8 +516,8 @@ export const MusicVisualizer = memo(function MusicVisualizer({
           ))}
         </div>
 
-        {/* Következő 3 szám előnézet */}
-        {upcoming && upcoming.length > 0 && (
+        {/* Következő 3 szám előnézet (csak sima nézetben; TV-n a Zenegép kártya mutatja) */}
+        {!tv && upcoming && upcoming.length > 0 && (
           <div className="viz-upnext" aria-label="Következő számok">
             <span className="viz-upnext-head">⏭️ Következő számok</span>
             <ol className="viz-upnext-list">
@@ -434,6 +557,7 @@ export default memo(function BreakVideo({
   tv = false,
   soundOn: _soundOn,
   userMuted = false,
+  audioUnlocked,
   waitForBell = false,
   schoolId,
   day,
@@ -445,6 +569,7 @@ export default memo(function BreakVideo({
   tv?: boolean
   soundOn?: boolean
   userMuted?: boolean
+  audioUnlocked?: boolean
   waitForBell?: boolean
   schoolId?: string
   day?: string
@@ -571,6 +696,7 @@ export default memo(function BreakVideo({
         vip={Boolean(track.vip)}
         radioMode={radioMode}
         initialMuted={userMuted}
+        audioUnlocked={audioUnlocked}
         tv={tv}
         waitForBell={waitForBell}
         slotStartMs={sync.slotStartMs}

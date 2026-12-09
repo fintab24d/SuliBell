@@ -1,13 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as PE } from 'react'
 import { ACCOUNT_SYNC_EVENT, recordBestScore } from './lib/accountSync'
-import { botTarget, H, newCatch, stepCatch, W, type C } from './lib/catch'
-import { useAnimatedGameFocus } from './lib/gameFocus'
-import SnakeGame from './SnakeGame'
-import { useArenaLeaderboard } from './Arena'
-import { getChampionBadge, useChampions } from './lib/useChampions'
+import { botTarget, CATCH_DIFFS, H, newCatch, stepCatch, W, type C, type CatchDiff } from './lib/catch'
+import { useAnimatedGameFocus, useBetaFeature } from './lib/gameFocus'
 import WeekendArcade from './WeekendArcade'
 import { WEEKEND_GAMES, nextWeekendGameForDay, weekendGameForDay } from './lib/weekendGames'
-import { RoleBadges, usePlayerDirectory } from './lib/usePlayerDirectory'
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
 
 
@@ -23,14 +19,29 @@ const TH = {
   easter: { title: 'Húsvét: tojásvadászat', catcher: '🐰', good: ['🥚', '🐣', '🌷'], gold: '🍫', bad: '🐛', bg: ['#1a1030', '#12304a'], glow: '#ff9ad5', hint: 'Kapd el a tojásokat, kerüld a hernyókat' },
 } as const
 
+const CATCH_DIFF_KEY = 'catch-diff'
+function loadCatchDiff(): CatchDiff {
+  try {
+    const v = localStorage.getItem(CATCH_DIFF_KEY)
+    if (v === 'easy' || v === 'normal' || v === 'hard' || v === 'extreme') return v
+  } catch { /* ignore */ }
+  return 'normal'
+}
+
 /** Ünnepi fogó-játék (Halloween, Karácsony, Húsvét). Egér / ujj / nyilak mozgatják a szereplőt; a TV-n és amíg senki nem játszik, a gép játszik. */
 function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'christmas' | 'easter'; schoolId?: string }) {
   const T = TH[theme]
   const cv = useRef<HTMLCanvasElement>(null)
-  const c = useRef<C>(newCatch())
+  const showGameDiffs = useBetaFeature('game-difficulties')
+  const [diff, setDiff] = useState<CatchDiff>(loadCatchDiff)
+  const effDiff: CatchDiff = !tv && showGameDiffs ? diff : 'normal'
+  const effDiffRef = useRef<CatchDiff>(effDiff)
+  effDiffRef.current = effDiff
+  const diffCfg = CATCH_DIFFS.find(d => d.id === effDiff) ?? CATCH_DIFFS[1]
+  const c = useRef<C>(newCatch(effDiff))
   const [mode, setMode] = useState<'demo' | 'play' | 'over'>('demo')
   const m = useRef(mode); m.current = mode
-  const [hud, setHud] = useState({ score: 0, lives: 5 })
+  const [hud, setHud] = useState({ score: 0, lives: diffCfg.lives })
   const bk = 'catch-best-' + theme
   const [best, setBest] = useState(() => { try { return +(localStorage.getItem(bk) ?? 0) } catch { return 0 } })
   const keys = useRef({ l: false, r: false })
@@ -38,6 +49,18 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
   const profile = usePlayerProfile(schoolId)
   const playerName = profile.valid ? profile.cleanName : ''
   const [nameErr, setNameErr] = useState('')
+
+  const changeDiff = (d: CatchDiff) => {
+    setDiff(d)
+    try { localStorage.setItem(CATCH_DIFF_KEY, d) } catch { /* ignore */ }
+  }
+
+  useEffect(() => {
+    if (m.current !== 'play') {
+      c.current = newCatch(effDiff)
+      setHud({ score: 0, lives: diffCfg.lives })
+    }
+  }, [effDiff, diffCfg.lives])
 
   useEffect(() => {
     const syncBest = () => {
@@ -52,9 +75,9 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
     if (profile.valid && nameErr) setNameErr('')
   }, [profile.valid, nameErr])
 
-  const { focusOpen, focusWrapClass, openFocus, closeFocus } = useAnimatedGameFocus(!tv, () => {
+  const { focusOpen, isCompactFocus, canToggleSize, toggleFocusSize, focusWrapClass, openFocus, closeFocus } = useAnimatedGameFocus(!tv, () => {
     if (m.current === 'play') {
-      c.current = newCatch()
+      c.current = newCatch(effDiffRef.current)
       setMode('demo')
     }
   })
@@ -66,8 +89,8 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
       return
     }
     setNameErr('')
-    c.current = newCatch()
-    setHud({ score: 0, lives: 5 })
+    c.current = newCatch(effDiff)
+    setHud({ score: 0, lives: diffCfg.lives })
     if (!tv) openFocus()
     setMode('play')
   }
@@ -102,11 +125,11 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
       if (document.hidden) return
       const C = c.current
       if (m.current === 'demo') {
-        if (C.dead) { if ((wait.current += dt) > 1.2) { wait.current = 0; c.current = newCatch() } }
-        else { C.tx = botTarget(C); stepCatch(C, dt) }
+        if (C.dead) { if ((wait.current += dt) > 1.2) { wait.current = 0; c.current = newCatch(effDiffRef.current) } }
+        else { C.tx = botTarget(C); stepCatch(C, dt, Math.random, effDiffRef.current) }
       } else if (m.current === 'play') {
         if (keys.current.l || keys.current.r) C.tx = C.cx + (keys.current.r ? 1 : 0) * 120 - (keys.current.l ? 1 : 0) * 120
-        stepCatch(C, dt)
+        stepCatch(C, dt, Math.random, effDiffRef.current)
         if (C.dead) { setMode('over'); setBest(b => Math.max(b, C.score)); recordBestScore(`catch_${theme}`, C.score) }
       }
       setHud(h => h.score === C.score && h.lives === C.lives ? h : { score: C.score, lives: C.lives })
@@ -138,7 +161,7 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
       {inFocus && <div className="game-focus-placeholder" aria-hidden="true" />}
       <div
         className={focusWrapClass}
-        onClick={inFocus && mode !== 'play' ? e => { if (e.target === e.currentTarget) closeFocus() } : undefined}
+        onClick={inFocus && !isCompactFocus && mode !== 'play' ? e => { if (e.target === e.currentTarget) closeFocus() } : undefined}
       >
         <div className={inFocus ? 'game-focus-shell' : 'game-focus-inline'}>
           {inFocus && (
@@ -147,9 +170,21 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
                 <span>{T.title}</span>
                 <small className="game-focus-pill">⚡ Fókusz mód • háttér-animációk szünetelve</small>
               </div>
-              <button type="button" className="game-focus-close" onClick={closeFocus}>
-                ✕ Kilépés
-              </button>
+              <div className="game-focus-actions">
+                {canToggleSize && (
+                  <button
+                    type="button"
+                    className="game-focus-size"
+                    onClick={toggleFocusSize}
+                    title={isCompactFocus ? 'Nagy, teljes képernyős fókusz nézet' : 'Kompakt, kis ablakos fókusz nézet'}
+                  >
+                    {isCompactFocus ? '⛶ Nagy' : '🗗 Kicsi'}
+                  </button>
+                )}
+                <button type="button" className="game-focus-close" onClick={closeFocus}>
+                  ✕ Kilépés
+                </button>
+              </div>
             </div>
           )}
           <div className="snake">
@@ -160,6 +195,23 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
               <span>{'❤️'.repeat(Math.max(0, hud.lives))}</span>
               <span>Rekord: <b>{best}</b></span>
             </div>
+            {!tv && showGameDiffs && (
+              <div className="snakediff" role="group" aria-label="Nehézségi szint">
+                <span>Nehézség:</span>
+                {CATCH_DIFFS.map(d => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    className={diff === d.id ? 'on' : ''}
+                    onClick={() => changeDiff(d.id)}
+                    disabled={mode === 'play'}
+                    title={`${d.lives} élet • ${d.goodPts}p / ${d.goldPts}p`}
+                  >
+                    {d.label} ({d.tag})
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="snakescreen">
               <canvas ref={cv} onPointerMove={aim} onPointerDown={e => { if (m.current !== 'play' && !tv) start(); else aim(e) }} aria-label={T.title} />
               {tv && <div className="tvplay">📱 Játssz te is! Menj fel a <b>{location.host}</b> oldalra, vagy nyisd meg az alkalmazást.</div>}
@@ -212,17 +264,13 @@ export default function RestMode({
 }) {
   const game = gameFor(reason)
   const h = [...day].reduce((a, c) => a + c.charCodeAt(0), 0)
-  const { board, submitScore } = useArenaLeaderboard(tv ? schoolId : undefined, day)
-  const { champions, myTier, refresh: refreshChampions } = useChampions(tv ? schoolId : undefined, day)
-  const { getRolesById } = usePlayerDirectory(tv ? schoolId : undefined)
-  const snakeBoard = tv ? board.filter(b => b.mode === 'snake').slice(0, 5) : []
   const wkId = weekendGameForDay(day)
   const nextWk = nextWeekendGameForDay(day)
 
   return (
     <section className="panel full rest">
       <div className="tag">Pihenő mód{reason ? `: ${reason}` : ''}</div>
-      <div className={`restgrid ${game === 'none' ? 'solo' : ''}`}>
+      <div className={`restgrid ${tv || game === 'none' ? 'solo' : ''}`}>
         <div className="restinfo">
           <h2>{QUIPS[h % QUIPS.length]}</h2>
           {ev && (
@@ -230,31 +278,6 @@ export default function RestMode({
               <span className="ico" aria-hidden="true">{ev.icon}</span>
               <b>{ev.days}</b><span>nap<small>{ev.hours} óra {ev.mins} perc</small></span>
               <em>{ev.note}</em>
-            </div>
-          )}
-          {game === 'weekend' && tv && snakeBoard.length > 0 && (
-            <div className="snake-lb">
-              <div className="snake-lb-title">🏆 Mai Snake Toplista</div>
-              <ol className="arena-lb">
-                {snakeBoard.map((b, i) => {
-                  const tier = getChampionBadge(champions, b.playerId)
-                  return (
-                    <li key={`${b.playerId}-${i}`} className={i === 0 ? 'gold' : ''}>
-                      <span className="rk">{i === 0 ? '👑' : `${i + 1}.`}</span>
-                      <b>
-                        {b.name}
-                        <RoleBadges roles={getRolesById(b.playerId)} compact max={2} />
-                        {tier && (
-                          <span className={`champ-badge ${tier}`}>
-                            {tier === 'monthly' ? '💎 Havi' : '🏆 Heti'}
-                          </span>
-                        )}
-                      </b>
-                      <strong className="pts">{b.score} p</strong>
-                    </li>
-                  )
-                })}
-              </ol>
             </div>
           )}
           {game === 'weekend' && !tv && (
@@ -283,22 +306,10 @@ export default function RestMode({
             </div>
           )}
         </div>
-        {game === 'weekend' && tv && (
-          <SnakeGame
-            tv
-            schoolId={schoolId}
-            championTier={myTier}
-            sound={sound}
-            onGameOver={(score, _apples, _diff, playerName) => {
-              submitScore(playerName, 'snake', score)
-              window.setTimeout(() => void refreshChampions(), 350)
-            }}
-          />
-        )}
         {game === 'weekend' && !tv && (
           <WeekendArcade gameId={wkId} tv={false} schoolId={schoolId} sound={sound} />
         )}
-        {(game === 'halloween' || game === 'christmas' || game === 'easter') && <Catch tv={tv} theme={game} schoolId={schoolId} />}
+        {!tv && (game === 'halloween' || game === 'christmas' || game === 'easter') && <Catch tv={false} theme={game} schoolId={schoolId} />}
       </div>
     </section>
   )

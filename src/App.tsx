@@ -61,7 +61,8 @@ import { buildMusicWindows, type MusicWindow } from './lib/musicSync'
 import { useMusicSync } from './lib/useMusicSync'
 import { useChampions } from './lib/useChampions'
 import { FOCUS_PROFILE_EVENT, focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
-import { isBetaAnnouncement, isBetaFeatureEnabled, parseBetaLiveIds } from './lib/betaFeatures'
+import { isBetaAnnouncement, isBetaFeatureEnabled, parseBetaLiveIds, setActiveBetaContext } from './lib/betaFeatures'
+import { subscribeBackgroundSecondTick } from './lib/tabTimer'
 import { useAnimatedGameFocus, useGameFocusActive } from './lib/gameFocus'
 import { OPEN_QUICK_ADMIN_EVENT } from './lib/accountSync'
 import { PlayerProfileCard } from './PlayerProfileCard'
@@ -106,6 +107,7 @@ const Digits = memo(function Digits({ text }: { text: string }) {
 function useBell(tv: boolean, getMyEntry?: (weekday: number, pos?: number) => MyLessonEntry | undefined, sb?: SandboxConfig | null, _potato?: boolean) {
   const { data, offline } = useSchool()
   const [nowSec, setNowSec] = useState(() => Math.floor(serverNowMs() / 1000))
+  const syncNowRef = useRef<() => void>(() => {})
   useEffect(() => {
     startServerTimeSync()
     let lastSec = Math.floor(serverNowMs() / 1000)
@@ -117,6 +119,7 @@ function useBell(tv: boolean, getMyEntry?: (weekday: number, pos?: number) => My
         setNowSec(s)
       }
     }
+    syncNowRef.current = syncNow
     const arm = () => {
       window.clearTimeout(timer)
       if (document.hidden) return
@@ -209,6 +212,18 @@ function useBell(tv: boolean, getMyEntry?: (weekday: number, pos?: number) => My
     const musicWindows = closed ? [] : buildMusicWindows(centralActiveLessons)
     return { effData, ov, schedule, activeLessons, cancelledLessons, cancelledIds, closed, week, upcoming, partners, kofi, customRadio, djNow, betaLiveIds, musicWindows }
   }, [data, dayDate, dayWeekday, tv, getMyEntry, sb])
+
+  const wantBgTick = !tv && isBetaFeatureEnabled('live-tab-timer', {
+    sandbox: !!sb,
+    sandboxOverrides: sb?.betaOverrides,
+    liveIds: dayPrep?.betaLiveIds ?? new Set<string>(),
+  })
+  useEffect(() => {
+    if (!wantBgTick) return
+    return subscribeBackgroundSecondTick(() => {
+      if (document.hidden) syncNowRef.current()
+    })
+  }, [wantBgTick])
 
   return useMemo(() => {
     const now = new Date(nowSec * 1000)
@@ -487,8 +502,14 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   const betaOpts = { sandbox: !!sandbox, sandboxOverrides: sandbox ? sb.betaOverrides : undefined, liveIds: betaLiveIds }
   const betaTabTimer = isBetaFeatureEnabled('live-tab-timer', betaOpts)
   const betaZenClock = isBetaFeatureEnabled('zen-clock-mode', betaOpts)
-  const [zenClockOpen, setZenClockOpen] = useState(false)
-  const zenAnim = useAnimatedGameFocus(betaZenClock && !tv && zenClockOpen)
+  useEffect(() => {
+    setActiveBetaContext({
+      sandbox: !!sandbox,
+      sandboxOverrides: sandbox ? sb.betaOverrides : undefined,
+      liveIds: betaLiveIds,
+    })
+  }, [sandbox, sb.betaOverrides, betaLiveIds])
+  const zenAnim = useAnimatedGameFocus(betaZenClock && !tv)
   const [testerMaintBypass, setTesterMaintBypass] = useState(false)
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') ?? '')
   const style = 'neon'
@@ -606,7 +627,18 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     !!data?.settings.sound_enabled && audioOn,
     isXmasSkin
   )
-  const { songs: jbWishes, ghosts: jbGhosts } = useJukebox(needAll ? data?.id : undefined, z?.date ?? '', false)
+  const isWeekendDay = !!z && (z.weekday === 6 || z.weekday === 7)
+  const isMorningMusic = !!state && state.phase === 'before' && !!z && z.secs >= 7 * 3600 + 45 * 60
+  const isAfterSchoolMusic = !!state && state.phase === 'after' && !!z && z.secs < 15 * 3600
+  const musicEnabled =
+    !!data &&
+    !!z &&
+    !!state &&
+    !isWeekendDay &&
+    (state.phase === 'break' || isMorningMusic || isAfterSchoolMusic) &&
+    data.settings.break_videos !== false
+  const shouldSyncJukebox = tvActive || (!tv && (layoutMode === 'classic' || activeTab === 'media' || musicEnabled))
+  const { songs: jbWishes, ghosts: jbGhosts } = useJukebox(shouldSyncJukebox ? data?.id : undefined, z?.date ?? '', false)
   const sbDemoDay = z?.date ?? ''
   const effectiveWishes = useMemo<SongWish[]>(() => {
     if (sandbox && sb.forceBreakMedia && sbDemoDay) {
@@ -626,16 +658,6 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     }
     return jbWishes
   }, [sandbox, sb.forceBreakMedia, sb.simBreakTitle, sb.simBreakYtId, sbDemoDay, jbWishes])
-  const isWeekendDay = !!z && (z.weekday === 6 || z.weekday === 7)
-  const isMorningMusic = !!state && state.phase === 'before' && !!z && z.secs >= 7 * 3600 + 45 * 60
-  const isAfterSchoolMusic = !!state && state.phase === 'after' && !!z && z.secs < 15 * 3600
-  const musicEnabled =
-    !!data &&
-    !!z &&
-    !!state &&
-    !isWeekendDay &&
-    (state.phase === 'break' || isMorningMusic || isAfterSchoolMusic) &&
-    data.settings.break_videos !== false
   const musicSync = useMusicSync({
     day: z?.date ?? '',
     tz: data?.settings.timezone ?? 'Europe/Budapest',
@@ -647,7 +669,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     djNow,
     enabled: musicEnabled,
   })
-  const { myTier: champTier } = useChampions(data?.id, z?.date ?? '', !(sandbox && sb.simChampTier))
+  const { myTier: champTier } = useChampions(data?.id, z?.date ?? '', !tv && !(sandbox && sb.simChampTier))
   const effectiveChampTier = sandbox && sb.simChampTier ? sb.simChampTier : champTier
   useEffect(() => {
     if (!sandbox || !sb.simChampTier) return
@@ -1246,6 +1268,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       tv={tv}
       soundOn={!!data.settings.sound_enabled && audioOn}
       userMuted={muted}
+      audioUnlocked={ctxOn}
       waitForBell={bellRinging || bellPendingTransition}
       schoolId={data.id}
       day={z.date}
@@ -1380,7 +1403,13 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               <div className="tools">
                 {offline && <span className="pill">Offline mód</span>}
                 {data.settings.sound_enabled && (
-                  <button className={muted ? 'cta' : ''} onClick={toggleMute}>{muted ? '🔊 Hang bekapcsolása' : '🔇 Hang letiltása'}</button>
+                  muted ? (
+                    <button className="cta" onClick={toggleMute}>🔊 Hang bekapcsolása</button>
+                  ) : !ctxOn ? (
+                    <button className="cta" onClick={() => { void enableAudio().then(ok => { if (ok) setCtxOn(true) }) }}>🔊 Hang aktiválása</button>
+                  ) : (
+                    <button onClick={toggleMute}>🔇 Hang letiltása</button>
+                  )
                 )}
               </div>
               {qr && (
@@ -1415,15 +1444,16 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                       {pollCard || bells}
                     </div>
                   ) : (
-                    <>
-                      {bells}
-                      {pollCard || stats}
-                    </>
+                    (bells || pollCard || stats) && (
+                      <div className={`tv-top-row${(!bells || !(pollCard || stats)) ? ' single' : ''}`}>
+                        {bells}
+                        {pollCard || stats}
+                      </div>
+                    )
                   )}
                   <div className="tv-subgrid">
                     {!vid && lunchBox}
                     <VibePanel counts={vibeCounts} onSend={sendVibe} cooldown={vibeCooldown} tv christmas={isXmasSkin} />
-                    <Suspense fallback={null}><Arena schoolId={data.id} day={z.date} phase={s.phase} breakKey={curBreakKey} breakTotalSec={breakTotalSec} tv /></Suspense>
                     <Jukebox schoolId={data.id} day={z.date} breakKey={curJukeboxBreakKey} tv playedIds={musicSync.startedWishIds} nowPlayingId={musicSync.nowPlayingWishId} />
                     {tvInfoCard}
                   </div>
@@ -1431,12 +1461,11 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               ) : (
                 <>
                   {pollCard}
-            {partnersBox}
+                  {partnersBox}
                   {restBox || (events[0] && evCard(events[0], 0))}
                   <div className="tv-subgrid">
                     {offCard}
                     <VibePanel counts={vibeCounts} onSend={sendVibe} cooldown={vibeCooldown} tv christmas={isXmasSkin} />
-                    <Suspense fallback={null}><Arena schoolId={data.id} day={z.date} phase={s.phase} breakKey={curBreakKey} breakTotalSec={breakTotalSec} tv /></Suspense>
                     <Jukebox schoolId={data.id} day={z.date} breakKey={curJukeboxBreakKey} tv playedIds={musicSync.startedWishIds} nowPlayingId={musicSync.nowPlayingWishId} />
                     {tvInfoCard}
                   </div>
@@ -1620,7 +1649,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                     <button
                       type="button"
                       className="zen-clock-btn"
-                      onClick={() => setZenClockOpen(true)}
+                      onClick={zenAnim.openFocus}
                       title="Teljes képernyős, zavaró panelektől mentes Zen óra megnyitása"
                     >
                       🧘 Zen óra{sandbox && !betaLiveIds.has('zen-clock-mode') ? ' • BÉTA' : ''}
@@ -1832,7 +1861,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                     <button
                       type="button"
                       className="zen-clock-btn"
-                      onClick={() => setZenClockOpen(true)}
+                      onClick={zenAnim.openFocus}
                       title="Teljes képernyős, zavaró panelektől mentes Zen óra megnyitása"
                     >
                       🧘 Zen óra{sandbox && !betaLiveIds.has('zen-clock-mode') ? ' • BÉTA' : ''}
@@ -2168,9 +2197,9 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       {zenAnim.focusOpen && typeof document !== 'undefined' && createPortal(
         <div
           className={zenAnim.focusWrapClass}
-          onClick={e => { if (e.target === e.currentTarget) zenAnim.closeFocus() }}
+          onClick={!zenAnim.isCompactFocus ? e => { if (e.target === e.currentTarget) zenAnim.closeFocus() } : undefined}
           role="dialog"
-          aria-modal="true"
+          aria-modal={!zenAnim.isCompactFocus}
           aria-label="Zen Óra Fókusz"
         >
           <div className="game-focus-shell zen-clock-shell">
@@ -2179,9 +2208,21 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                 <span>🧘 Zen Óra Fókusz</span>
                 <small className="game-focus-pill">🕒 {hms(z.secs)} • zavartalan nézet</small>
               </div>
-              <button type="button" className="game-focus-close" onClick={zenAnim.closeFocus}>
-                ✕ Kilépés (Esc)
-              </button>
+              <div className="game-focus-actions">
+                {zenAnim.canToggleSize && (
+                  <button
+                    type="button"
+                    className="game-focus-size"
+                    onClick={zenAnim.toggleFocusSize}
+                    title={zenAnim.isCompactFocus ? 'Nagy, teljes képernyős fókusz nézet' : 'Kompakt, kis ablakos fókusz nézet'}
+                  >
+                    {zenAnim.isCompactFocus ? '⛶ Nagy' : '🗗 Kicsi'}
+                  </button>
+                )}
+                <button type="button" className="game-focus-close" onClick={zenAnim.closeFocus}>
+                  ✕ Kilépés
+                </button>
+              </div>
             </div>
             <div className={`zen-clock-body ${s.phase}`}>
               <Ring s={s} my={myCur} lastMin={lastMinuteGlow} christmas={isXmasSkin} />

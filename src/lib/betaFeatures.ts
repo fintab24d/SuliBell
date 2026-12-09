@@ -12,7 +12,7 @@
 
 export const BETA_PREFIX = '__BETA__:'
 
-export type BetaFeatureId = 'live-tab-timer' | 'zen-clock-mode'
+export type BetaFeatureId = 'live-tab-timer' | 'zen-clock-mode' | 'compact-focus-mode' | 'game-difficulties'
 
 export interface BetaFeatureDef {
   id: BetaFeatureId
@@ -36,8 +36,24 @@ export const BETA_FEATURES: readonly BetaFeatureDef[] = [
     id: 'zen-clock-mode',
     icon: '🧘',
     title: 'Zen Óra (Teljes képernyős fókusz számláló)',
-    desc: 'Egykattintásos, zavaró panelektől mentes óriás neon visszaszámláló ablak a „Most” kártyán — tanuláshoz, dolgozathoz vagy kivetítéshez.',
+    desc: 'Egykattintásos, zavaró panelektől mentes óriás neon visszaszámláló ablak a „Most” kártyán (nagy és kompakt nézettel) — tanuláshoz, dolgozathoz vagy kivetítéshez.',
     addedVer: '5.14',
+    defaultLive: false,
+  },
+  {
+    id: 'compact-focus-mode',
+    icon: '🗗',
+    title: 'Kompakt (kis ablakos) fókusz mód',
+    desc: 'A játékok és a Zen Óra fókusz ablaka egy kattintással lekicsinyíthető a sarokba, így közben is látszik a fő számláló és az oldal.',
+    addedVer: '5.16',
+    defaultLive: false,
+  },
+  {
+    id: 'game-difficulties',
+    icon: '🎚️',
+    title: 'Nehézségi szintek minden játékban',
+    desc: 'Könnyű, Normál, Nehéz és Extrém fokozat egyedi sebességgel és pontszorzóval a Reflex, Villámkvíz, Ünnepi fogó és mind az 5 Hétvégi Árkád játékban.',
+    addedVer: '5.16',
     defaultLive: false,
   },
 ] as const
@@ -84,4 +100,43 @@ export function isBetaFeatureEnabled(
     return true
   }
   return opts.liveIds.has(id) || Boolean(def?.defaultLive)
+}
+
+interface ActiveBetaContext {
+  sandbox: boolean
+  sandboxOverrides?: Record<string, boolean>
+  liveIds: Set<string>
+}
+
+let activeCtx: ActiveBetaContext = { sandbox: false, liveIds: new Set() }
+let activeCtxKey = ''
+const betaListeners = new Set<() => void>()
+
+export function setActiveBetaContext(opts: {
+  sandbox: boolean
+  sandboxOverrides?: Record<string, boolean>
+  liveIds: ReadonlySet<string>
+}): void {
+  const sortedLive = Array.from(opts.liveIds).sort().join(',')
+  const ovStr = opts.sandboxOverrides ? JSON.stringify(opts.sandboxOverrides) : ''
+  const nextKey = `${opts.sandbox ? '1' : '0'}|${ovStr}|${sortedLive}`
+  if (nextKey === activeCtxKey) return
+  activeCtxKey = nextKey
+  activeCtx = {
+    sandbox: opts.sandbox,
+    sandboxOverrides: opts.sandboxOverrides ? { ...opts.sandboxOverrides } : undefined,
+    liveIds: new Set(opts.liveIds),
+  }
+  for (const fn of betaListeners) fn()
+}
+
+export function isActiveBetaFeature(id: BetaFeatureId): boolean {
+  return isBetaFeatureEnabled(id, activeCtx)
+}
+
+export function subscribeActiveBeta(fn: () => void): () => void {
+  betaListeners.add(fn)
+  return () => {
+    betaListeners.delete(fn)
+  }
 }

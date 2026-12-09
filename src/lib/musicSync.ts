@@ -188,3 +188,56 @@ export function isRadioChristmasSeason(day: string): boolean {
   const d = Number(m[3])
   return (month === 11 && d >= 29) || (month === 12 && d >= 1 && d <= 26)
 }
+
+export interface MergeableSongWish {
+  id: string
+  day: string
+  kind: 'music'
+  title: string
+  by: string
+  ytId?: string
+  votes: number
+  at: number
+  approved?: boolean
+  approvedAt?: number
+  vip?: boolean
+}
+
+export function sortSongWishes<T extends MergeableSongWish>(list: T[]): T[] {
+  return [...list]
+    .sort((a, b) => Number(Boolean(b.vip)) - Number(Boolean(a.vip)) || a.at - b.at)
+    .slice(0, 60)
+}
+
+export function mergeSongWish<T extends MergeableSongWish>(list: T[], incoming: T, deleted?: Set<string>): T[] {
+  if (deleted && deleted.has(incoming.id)) return list
+  const idx = list.findIndex(
+    x =>
+      x.id === incoming.id ||
+      (!!incoming.ytId && x.ytId === incoming.ytId && (x.id.startsWith('dc-') || incoming.id.startsWith('dc-')))
+  )
+  if (idx >= 0) {
+    const cur = list[idx]
+    if (deleted && deleted.has(cur.id)) return list
+    const approved = incoming.approved ?? cur.approved
+    const approvedAt = incoming.approvedAt ?? cur.approvedAt
+    const at = approved && approvedAt ? approvedAt : (incoming.at || cur.at)
+    const updated: T = {
+      ...cur,
+      title: incoming.title || cur.title,
+      votes: Math.max(cur.votes, incoming.votes),
+      ytId: incoming.ytId || cur.ytId,
+      by: incoming.by || cur.by,
+      kind: 'music',
+      day: cur.day || incoming.day,
+      at,
+      approved,
+      approvedAt,
+      vip: Boolean(incoming.vip ?? cur.vip),
+    }
+    const next = [...list]
+    next[idx] = updated
+    return sortSongWishes(next)
+  }
+  return sortSongWishes([...list, incoming])
+}

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ADVENT_STORAGE_KEY, LEGACY_ADVENT_SYNC_KEY, mergeAdventData, sanitizeAdventData } from './accountMerge'
 import { isEffectiveAllUnlocked, isHydratingAccount, queueAccountPatch, useAdminStatus } from './accountSync'
 import { zoned } from './engine'
 import {
@@ -366,7 +367,7 @@ export interface AdventState {
   bellSound: AdventBellId | null
 }
 
-const STORAGE_KEY = 'sulibell_advent_2026_v1'
+const STORAGE_KEY = ADVENT_STORAGE_KEY
 const ADVENT_EVENT = 'sulibell:advent-change'
 
 const DEFAULT_STATE: AdventState = {
@@ -409,32 +410,35 @@ export function daysUntilDate(fromDate: string, toDate: string): number {
   return Math.round((b - a) / 86400000)
 }
 
+function parseStorageJson(raw: string | null): unknown {
+  if (!raw) return null
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return null
+  }
+}
+
 export function loadAdventState(): AdventState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return DEFAULT_STATE
-    const p = JSON.parse(raw)
-    const openedDays: number[] = Array.isArray(p?.openedDays)
-      ? Array.from(
-          new Set<number>(
-            (p.openedDays as unknown[])
-              .map(n => Number(n))
-              .filter((n): n is number => Number.isInteger(n) && n >= 1 && n <= 26)
-          )
-        ).sort((a, b) => a - b)
-      : []
-    const validModes: HolidayThemeMode[] = ['auto', 'off', 'christmas', 'aurora', 'gingerbread']
-    const themeMode: HolidayThemeMode = validModes.includes(p?.themeMode) ? p.themeMode : 'auto'
-    const validBells: AdventBellId[] = ['sleigh-bells', 'jingle-8bit', 'hohoho']
-    const bellSound: AdventBellId | null = validBells.includes(p?.bellSound) ? p.bellSound : null
-    return {
-      openedDays,
-      themeMode,
-      snowEnabled: p?.snowEnabled === true,
-      santaFrameEnabled: p?.santaFrameEnabled === true,
-      snakeSkinEnabled: p?.snakeSkinEnabled === true,
-      bellSound,
+    const curRaw = localStorage.getItem(STORAGE_KEY)
+    const legacyRaw = localStorage.getItem(LEGACY_ADVENT_SYNC_KEY)
+    const curParsed = parseStorageJson(curRaw)
+    const legacyParsed = parseStorageJson(legacyRaw)
+    const curSanitized = sanitizeAdventData(curParsed)
+    const merged = mergeAdventData(curParsed, legacyParsed)
+
+    if (legacyRaw !== null) {
+      try { localStorage.removeItem(LEGACY_ADVENT_SYNC_KEY) } catch { /* ignore */ }
+      if (merged) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)) } catch { /* ignore */ }
+        if (!isHydratingAccount() && merged.openedDays.length > (curSanitized?.openedDays.length ?? 0)) {
+          queueAccountPatch({ advent: merged as unknown as Record<string, unknown> })
+        }
+      }
     }
+
+    return merged ?? DEFAULT_STATE
   } catch {
     return DEFAULT_STATE
   }

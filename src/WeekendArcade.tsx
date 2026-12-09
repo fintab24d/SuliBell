@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as PE } from 'react'
 import { ACCOUNT_SYNC_EVENT, recordBestScore } from './lib/accountSync'
-import { useAnimatedGameFocus } from './lib/gameFocus'
+import { useAnimatedGameFocus, useBetaFeature } from './lib/gameFocus'
 import { fxSound, type FxSoundKind } from './lib/sound'
 import { getWeekendGameMeta, type WeekendGameId } from './lib/weekendGames'
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
@@ -41,18 +41,51 @@ function drawRoundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w:
   ctx.closePath()
 }
 
+export type ArcadeDiff = 'easy' | 'normal' | 'hard' | 'extreme'
+
+export interface ArcadeDiffCfg {
+  id: ArcadeDiff
+  label: string
+  speedMult: number
+  scoreMult: number
+  gapMult: number
+  extraLife: number
+  tag: string
+}
+
+export const ARCADE_DIFFS: ReadonlyArray<ArcadeDiffCfg> = [
+  { id: 'easy', label: 'Könnyű', speedMult: 0.82, scoreMult: 0.8, gapMult: 1.16, extraLife: 1, tag: '0.8×' },
+  { id: 'normal', label: 'Normál', speedMult: 1, scoreMult: 1, gapMult: 1, extraLife: 0, tag: '1×' },
+  { id: 'hard', label: 'Nehéz', speedMult: 1.22, scoreMult: 1.4, gapMult: 0.87, extraLife: -1, tag: '1.4×' },
+  { id: 'extreme', label: 'Extrém', speedMult: 1.45, scoreMult: 1.8, gapMult: 0.76, extraLife: -1, tag: '1.8×' },
+]
+
+const ARCADE_DIFF_KEY = 'weekend-arcade-diff'
+function loadArcadeDiff(): ArcadeDiff {
+  try {
+    const v = localStorage.getItem(ARCADE_DIFF_KEY)
+    if (v === 'easy' || v === 'normal' || v === 'hard' || v === 'extreme') return v
+  } catch { /* ignore */ }
+  return 'normal'
+}
+function getArcadeDiffCfg(diff: ArcadeDiff): ArcadeDiffCfg {
+  return ARCADE_DIFFS.find(d => d.id === diff) ?? ARCADE_DIFFS[1]
+}
+
 /* ==================== 1. SULIDÍNÓ (Chrome Dínó stílus) ==================== */
-function createDinoDriver(): GameDriver {
+function createDinoDriver(cfg: ArcadeDiffCfg): GameDriver {
   const GROUND = 236
   const DINO_X = 62
   interface Obs { x: number; y: number; w: number; h: number; kind: 'cactus' | 'books' | 'plane' | 'ptero'; wing: number }
   interface Bell { x: number; y: number; taken: boolean; bob: number }
   interface Star { x: number; y: number; r: number }
+  const baseSpeed = Math.round(215 * cfg.speedMult)
+  const maxSpeed = Math.round(440 * cfg.speedMult)
   let y = GROUND
   let vy = 0
   let onGround = true
   let ducking = false
-  let speed = 215
+  let speed = baseSpeed
   let dist = 0
   let bonus = 0
   let legPhase = 0
@@ -77,7 +110,7 @@ function createDinoDriver(): GameDriver {
     vy = 0
     onGround = true
     ducking = false
-    speed = 215
+    speed = baseSpeed
     dist = 0
     bonus = 0
     legPhase = 0
@@ -91,9 +124,11 @@ function createDinoDriver(): GameDriver {
   }
   reset()
 
+  const calcScore = () => Math.round((Math.floor(dist) + bonus) * cfg.scoreMult)
+
   const step = (dt: number, input: ArcadeInput, isDemo: boolean): ArcadeState => {
     const soundEvents: FxSoundKind[] = []
-    if (dead) return { score: Math.floor(dist) + bonus, lives: 0, dead: true, soundEvents }
+    if (dead) return { score: calcScore(), lives: 0, dead: true, soundEvents }
 
     let wantJump = input.up || input.flapQueued
     let wantDuck = input.down
@@ -135,12 +170,12 @@ function createDinoDriver(): GameDriver {
       onGround = true
     }
 
-    speed = Math.min(440, speed + dt * 5.2)
+    speed = Math.min(maxSpeed, speed + dt * 5.2 * cfg.speedMult)
     dist += (speed * dt) / 14
     legPhase += dt * (speed / 28)
 
-    const score = Math.floor(dist) + bonus
-    const isNight = Math.floor(score / 250) % 2 === 1
+    const rawScore = Math.floor(dist) + bonus
+    const isNight = Math.floor(rawScore / 250) % 2 === 1
     nightAlpha += ((isNight ? 1 : 0) - nightAlpha) * Math.min(1, dt * 3)
 
     spawnTimer -= dt
@@ -169,8 +204,8 @@ function createDinoDriver(): GameDriver {
           wing: 0,
         })
       }
-      const minGap = Math.max(0.68, 1.48 - (speed - 215) / 360)
-      spawnTimer = minGap + Math.random() * 0.55
+      const minGap = Math.max(0.55, (1.48 - (speed - baseSpeed) / 360) / cfg.speedMult)
+      spawnTimer = minGap + Math.random() * (0.55 / cfg.speedMult)
     }
 
     bellTimer -= dt
@@ -206,7 +241,7 @@ function createDinoDriver(): GameDriver {
     }
     bells = bells.filter(b => !b.taken && b.x > -20)
 
-    return { score: Math.floor(dist) + bonus, lives: dead ? 0 : 1, dead, soundEvents }
+    return { score: calcScore(), lives: dead ? 0 : 1, dead, soundEvents }
   }
 
   const draw = (ctx: CanvasRenderingContext2D) => {
@@ -364,7 +399,7 @@ function createDinoDriver(): GameDriver {
 }
 
 /* ==================== 2. FLAPPY BELL ==================== */
-function createFlappyDriver(): GameDriver {
+function createFlappyDriver(cfg: ArcadeDiffCfg): GameDriver {
   interface Pipe { x: number; gapY: number; gapH: number; passed: boolean; starTaken: boolean; hasStar: boolean }
   const BX = 104
   let by = H * 0.45
@@ -404,32 +439,33 @@ function createFlappyDriver(): GameDriver {
       soundEvents.push('pop')
     }
 
+    const scrollSpd = 128 * cfg.speedMult
     bvy += 760 * dt
     by += bvy * dt
-    scroll += 128 * dt
+    scroll += scrollSpd * dt
 
     trail.push({ x: BX - 10, y: by, a: 0.75 })
-    for (const t of trail) { t.x -= 128 * dt; t.a -= dt * 2.2 }
+    for (const t of trail) { t.x -= scrollSpd * dt; t.a -= dt * 2.2 }
     trail = trail.filter(t => t.a > 0)
 
     spawnTimer -= dt
     if (spawnTimer <= 0) {
-      const gapH = Math.max(76, 98 - Math.min(20, score * 0.4))
+      const gapH = Math.max(66, Math.round((98 - Math.min(20, score * 0.4)) * cfg.gapMult))
       const gapY = 62 + Math.random() * (H - 134)
       pipes.push({ x: W + 24, gapY, gapH, passed: false, starTaken: false, hasStar: Math.random() < 0.35 })
-      spawnTimer = 1.48
+      spawnTimer = 1.48 / cfg.speedMult
     }
 
     for (const p of pipes) {
-      p.x -= 128 * dt
+      p.x -= scrollSpd * dt
       if (!p.passed && p.x + 20 < BX) {
         p.passed = true
-        score += 10
+        score += Math.round(10 * cfg.scoreMult)
         soundEvents.push('pop')
       }
       if (p.hasStar && !p.starTaken && Math.hypot(BX - (p.x + 20), by - p.gapY) < 18) {
         p.starTaken = true
-        score += 20
+        score += Math.round(20 * cfg.scoreMult)
         soundEvents.push('fanfare')
       }
       const inX = BX + 10 > p.x && BX - 10 < p.x + 40
@@ -535,20 +571,23 @@ function createFlappyDriver(): GameDriver {
 }
 
 /* ==================== 3. NEON FALBONTÓ (Breakout) ==================== */
-function createBreakoutDriver(): GameDriver {
+function createBreakoutDriver(cfg: ArcadeDiffCfg): GameDriver {
   interface Brick { x: number; y: number; w: number; h: number; hp: number; color: string }
   interface Ball { x: number; y: number; vx: number; vy: number }
   interface Drop { x: number; y: number; kind: 'wide' | 'multi' | 'star' }
 
   const COLORS = ['#ff5c8a', '#ffb347', '#ffd166', '#39ff7a', '#5cf0ff']
+  const basePw = Math.round(76 * cfg.gapMult)
+  const widePw = Math.round(108 * cfg.gapMult)
+  const startLives = Math.max(2, 3 + cfg.extraLife)
   let px = W / 2
-  let pw = 76
+  let pw = basePw
   let wideTimer = 0
   let balls: Ball[] = []
   let bricks: Brick[] = []
   let drops: Drop[] = []
   let score = 0
-  let lives = 3
+  let lives = startLives
   let wave = 1
   let dead = false
 
@@ -559,12 +598,18 @@ function createBreakoutDriver(): GameDriver {
     const bw = (W - 36 - gap * (cols - 1)) / cols
     for (let r = 0; r < 5; r++) {
       for (let c = 0; c < cols; c++) {
+        const tough =
+          cfg.id === 'extreme'
+            ? r <= 1 || (r === 2 && wave > 1)
+            : cfg.id === 'hard'
+              ? r === 0 || (r === 1 && wave > 1)
+              : r === 0 && wave > 1
         bricks.push({
           x: 18 + c * (bw + gap),
           y: 26 + r * 18,
           w: bw,
           h: 13,
-          hp: r === 0 && wave > 1 ? 2 : 1,
+          hp: tough ? 2 : 1,
           color: COLORS[r % COLORS.length],
         })
       }
@@ -573,16 +618,16 @@ function createBreakoutDriver(): GameDriver {
 
   const spawnBall = () => {
     const angle = (Math.random() - 0.5) * 0.9
-    const spd = 220 + Math.min(80, wave * 15)
+    const spd = (220 + Math.min(80, wave * 15)) * cfg.speedMult
     balls = [{ x: px, y: H - 36, vx: Math.sin(angle) * spd, vy: -Math.cos(angle) * spd }]
   }
 
   const reset = () => {
     px = W / 2
-    pw = 76
+    pw = basePw
     wideTimer = 0
     score = 0
-    lives = 3
+    lives = startLives
     wave = 1
     dead = false
     drops = []
@@ -597,7 +642,7 @@ function createBreakoutDriver(): GameDriver {
 
     if (wideTimer > 0) {
       wideTimer -= dt
-      if (wideTimer <= 0) pw = 76
+      if (wideTimer <= 0) pw = basePw
     }
 
     if (isDemo) {
@@ -640,7 +685,7 @@ function createBreakoutDriver(): GameDriver {
           const overlapY = Math.min(b.y + 6 - br.y, br.y + br.h - (b.y - 6))
           if (overlapX < overlapY) b.vx = -b.vx
           else b.vy = -b.vy
-          score += 10
+          score += Math.round(10 * cfg.scoreMult)
           soundEvents.push('pop')
           if (br.hp <= 0 && Math.random() < 0.18) {
             const roll = Math.random()
@@ -654,7 +699,7 @@ function createBreakoutDriver(): GameDriver {
     bricks = bricks.filter(br => br.hp > 0)
     if (bricks.length === 0) {
       wave += 1
-      score += 50
+      score += Math.round(50 * cfg.scoreMult)
       soundEvents.push('fanfare')
       buildBricks()
       spawnBall()
@@ -675,12 +720,12 @@ function createBreakoutDriver(): GameDriver {
     for (const d of drops) {
       d.y += 125 * dt
       if (d.y >= py - 6 && d.y <= py + 10 && Math.abs(d.x - px) <= pw / 2 + 8) {
-        if (d.kind === 'wide') { pw = 108; wideTimer = 8 }
+        if (d.kind === 'wide') { pw = widePw; wideTimer = 8 }
         else if (d.kind === 'multi' && balls.length < 4) {
           const b0 = balls[0]
           if (b0) balls.push({ x: b0.x, y: b0.y, vx: -b0.vx, vy: b0.vy })
         } else {
-          score += 40
+          score += Math.round(40 * cfg.scoreMult)
         }
         d.y = H + 50
         soundEvents.push('fanfare')
@@ -747,8 +792,9 @@ function createBreakoutDriver(): GameDriver {
 }
 
 /* ==================== 4. FELHŐ-UGRÓ (Doodle Jump stílus) ==================== */
-function createJumperDriver(): GameDriver {
+function createJumperDriver(cfg: ArcadeDiffCfg): GameDriver {
   interface Plat { x: number; y: number; w: number; kind: 'normal' | 'move' | 'fragile' | 'spring'; dir: number; broken: boolean }
+  const platW = Math.round(58 * cfg.gapMult)
   let px = W / 2
   let py = H - 50
   let pvy = -340
@@ -758,11 +804,14 @@ function createJumperDriver(): GameDriver {
 
   const makePlat = (y: number, forceNormal = false): Plat => {
     const roll = forceNormal ? 0 : Math.random()
-    const kind: Plat['kind'] = roll < 0.58 ? 'normal' : roll < 0.78 ? 'move' : roll < 0.91 ? 'fragile' : 'spring'
+    const normalCut = cfg.id === 'easy' ? 0.68 : cfg.id === 'hard' ? 0.44 : cfg.id === 'extreme' ? 0.32 : 0.58
+    const moveCut = cfg.id === 'easy' ? 0.84 : cfg.id === 'hard' ? 0.72 : cfg.id === 'extreme' ? 0.64 : 0.78
+    const fragCut = cfg.id === 'easy' ? 0.9 : cfg.id === 'hard' ? 0.91 : cfg.id === 'extreme' ? 0.92 : 0.91
+    const kind: Plat['kind'] = roll < normalCut ? 'normal' : roll < moveCut ? 'move' : roll < fragCut ? 'fragile' : 'spring'
     return {
-      x: 24 + Math.random() * (W - 104),
+      x: 24 + Math.random() * Math.max(40, W - 46 - platW),
       y,
-      w: 58,
+      w: platW,
       kind,
       dir: Math.random() < 0.5 ? -1 : 1,
       broken: false,
@@ -784,7 +833,7 @@ function createJumperDriver(): GameDriver {
 
   const step = (dt: number, input: ArcadeInput, isDemo: boolean): ArcadeState => {
     const soundEvents: FxSoundKind[] = []
-    if (dead) return { score: Math.floor(maxClimb), lives: 0, dead: true, soundEvents }
+    if (dead) return { score: Math.floor(maxClimb * cfg.scoreMult), lives: 0, dead: true, soundEvents }
 
     if (isDemo) {
       const below = plats
@@ -808,7 +857,7 @@ function createJumperDriver(): GameDriver {
 
     for (const p of plats) {
       if (p.kind === 'move') {
-        p.x += p.dir * 68 * dt
+        p.x += p.dir * 68 * cfg.speedMult * dt
         if (p.x < 10) { p.x = 10; p.dir = 1 }
         if (p.x + p.w > W - 10) { p.x = W - 10 - p.w; p.dir = -1 }
       }
@@ -855,7 +904,7 @@ function createJumperDriver(): GameDriver {
       soundEvents.push('boom')
     }
 
-    return { score: Math.floor(maxClimb), lives: dead ? 0 : 1, dead, soundEvents }
+    return { score: Math.floor(maxClimb * cfg.scoreMult), lives: dead ? 0 : 1, dead, soundEvents }
   }
 
   const draw = (ctx: CanvasRenderingContext2D) => {
@@ -902,20 +951,21 @@ function createJumperDriver(): GameDriver {
 }
 
 /* ==================== 5. NEON ŰRVÉDŐ (Invaders) ==================== */
-function createInvadersDriver(): GameDriver {
+function createInvadersDriver(cfg: ArcadeDiffCfg): GameDriver {
   interface Alien { x: number; y: number; row: number; alive: boolean }
   interface Shot { x: number; y: number; vy: number; enemy: boolean }
+  const startLives = Math.max(2, 3 + cfg.extraLife)
   let sx = W / 2
   let aliens: Alien[] = []
   let dir = 1
-  let stepSpeed = 28
+  let stepSpeed = 28 * cfg.speedMult
   let shots: Shot[] = []
   let fireCd = 0.25
-  let enemyCd = 0.9
+  let enemyCd = 0.9 / cfg.speedMult
   let ufo: { x: number; vx: number; active: boolean } = { x: -30, vx: 95, active: false }
   let ufoCd = 7
   let score = 0
-  let lives = 3
+  let lives = startLives
   let wave = 1
   let dead = false
 
@@ -927,18 +977,18 @@ function createInvadersDriver(): GameDriver {
       }
     }
     dir = 1
-    stepSpeed = 28 + (wave - 1) * 8
+    stepSpeed = (28 + (wave - 1) * 8) * cfg.speedMult
   }
 
   const reset = () => {
     sx = W / 2
     shots = []
     fireCd = 0.25
-    enemyCd = 0.9
+    enemyCd = 0.9 / cfg.speedMult
     ufo = { x: -30, vx: 95, active: false }
     ufoCd = 6
     score = 0
-    lives = 3
+    lives = startLives
     wave = 1
     dead = false
     buildWave()
@@ -996,8 +1046,8 @@ function createInvadersDriver(): GameDriver {
     enemyCd -= dt
     if (enemyCd <= 0 && aliveAliens.length > 0) {
       const shooter = aliveAliens[Math.floor(Math.random() * aliveAliens.length)]
-      shots.push({ x: shooter.x, y: shooter.y + 10, vy: 185 + wave * 12, enemy: true })
-      enemyCd = Math.max(0.42, 1.05 - wave * 0.08)
+      shots.push({ x: shooter.x, y: shooter.y + 10, vy: (185 + wave * 12) * cfg.speedMult, enemy: true })
+      enemyCd = Math.max(0.32, (1.05 - wave * 0.08) / cfg.speedMult)
     }
 
     if (!ufo.active) {
@@ -1018,7 +1068,7 @@ function createInvadersDriver(): GameDriver {
         if (ufo.active && Math.abs(b.x - ufo.x) < 16 && b.y < 28) {
           ufo.active = false
           b.y = -50
-          score += 60
+          score += Math.round(60 * cfg.scoreMult)
           soundEvents.push('fanfare')
           continue
         }
@@ -1026,8 +1076,8 @@ function createInvadersDriver(): GameDriver {
           if (a.alive && Math.abs(b.x - a.x) < 13 && Math.abs(b.y - a.y) < 10) {
             a.alive = false
             b.y = -50
-            score += (3 - a.row) * 10
-            stepSpeed += 1.6
+            score += Math.round((3 - a.row) * 10 * cfg.scoreMult)
+            stepSpeed += 1.6 * cfg.speedMult
             soundEvents.push('pop')
             break
           }
@@ -1043,7 +1093,7 @@ function createInvadersDriver(): GameDriver {
 
     if (aliens.every(a => !a.alive)) {
       wave += 1
-      score += 50
+      score += Math.round(50 * cfg.scoreMult)
       soundEvents.push('fanfare')
       buildWave()
     }
@@ -1104,13 +1154,14 @@ function createInvadersDriver(): GameDriver {
   return { reset, step, draw }
 }
 
-function createDriver(id: WeekendGameId): GameDriver {
+function createDriver(id: WeekendGameId, diff: ArcadeDiff = 'normal'): GameDriver {
+  const cfg = getArcadeDiffCfg(diff)
   switch (id) {
-    case 'dino': return createDinoDriver()
-    case 'flappy': return createFlappyDriver()
-    case 'breakout': return createBreakoutDriver()
-    case 'jumper': return createJumperDriver()
-    case 'invaders': return createInvadersDriver()
+    case 'dino': return createDinoDriver(cfg)
+    case 'flappy': return createFlappyDriver(cfg)
+    case 'breakout': return createBreakoutDriver(cfg)
+    case 'jumper': return createJumperDriver(cfg)
+    case 'invaders': return createInvadersDriver(cfg)
   }
 }
 
@@ -1128,11 +1179,21 @@ export default function WeekendArcade({
 }) {
   const meta = getWeekendGameMeta(gameId)
   const cv = useRef<HTMLCanvasElement>(null)
-  const driverRef = useRef<GameDriver>(createDriver(gameId))
+  const showGameDiffs = useBetaFeature('game-difficulties')
+  const [diff, setDiff] = useState<ArcadeDiff>(loadArcadeDiff)
+  const effDiff: ArcadeDiff = !tv && showGameDiffs ? diff : 'normal'
+  const diffCfg = getArcadeDiffCfg(effDiff)
+  const startLivesForMode = gameId === 'breakout' || gameId === 'invaders' ? Math.max(2, 3 + diffCfg.extraLife) : 1
+  const driverRef = useRef<GameDriver>(createDriver(gameId, effDiff))
   const [mode, setMode] = useState<'demo' | 'play' | 'over'>('demo')
   const modeRef = useRef(mode)
   modeRef.current = mode
-  const [hud, setHud] = useState({ score: 0, lives: 1 })
+  const [hud, setHud] = useState({ score: 0, lives: startLivesForMode })
+
+  const changeDiff = (d: ArcadeDiff) => {
+    setDiff(d)
+    try { localStorage.setItem(ARCADE_DIFF_KEY, d) } catch { /* ignore */ }
+  }
 
   const bestKey = `weekend-best-${gameId}`
   const [best, setBest] = useState(() => {
@@ -1168,7 +1229,7 @@ export default function WeekendArcade({
     if (profile.valid && nameErr) setNameErr('')
   }, [profile.valid, nameErr])
 
-  const { focusOpen, focusWrapClass, openFocus, closeFocus } = useAnimatedGameFocus(!tv, () => {
+  const { focusOpen, isCompactFocus, canToggleSize, toggleFocusSize, focusWrapClass, openFocus, closeFocus } = useAnimatedGameFocus(!tv, () => {
     if (modeRef.current === 'play') {
       driverRef.current.reset()
       setMode('demo')
@@ -1185,17 +1246,17 @@ export default function WeekendArcade({
     driverRef.current.reset()
     inputRef.current.flapQueued = false
     inputRef.current.pointerX = null
-    setHud({ score: 0, lives: gameId === 'breakout' || gameId === 'invaders' ? 3 : 1 })
+    setHud({ score: 0, lives: startLivesForMode })
     if (!tv) openFocus()
     setMode('play')
   }
 
   useEffect(() => {
-    driverRef.current = createDriver(gameId)
+    driverRef.current = createDriver(gameId, effDiff)
     driverRef.current.reset()
     inputRef.current = { left: false, right: false, up: false, down: false, flapQueued: false, pointerX: null }
     setMode('demo')
-    setHud({ score: 0, lives: gameId === 'breakout' || gameId === 'invaders' ? 3 : 1 })
+    setHud({ score: 0, lives: startLivesForMode })
 
     let raf = 0
     let last = performance.now()
@@ -1259,7 +1320,7 @@ export default function WeekendArcade({
 
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
-  }, [gameId])
+  }, [gameId, effDiff, startLivesForMode])
 
   useEffect(() => {
     if (tv) return
@@ -1323,7 +1384,7 @@ export default function WeekendArcade({
       {inFocus && <div className="game-focus-placeholder" aria-hidden="true" />}
       <div
         className={focusWrapClass}
-        onClick={inFocus && mode !== 'play' ? e => { if (e.target === e.currentTarget) closeFocus() } : undefined}
+        onClick={inFocus && !isCompactFocus && mode !== 'play' ? e => { if (e.target === e.currentTarget) closeFocus() } : undefined}
       >
         <div className={inFocus ? 'game-focus-shell' : 'game-focus-inline'}>
           {inFocus && (
@@ -1332,9 +1393,21 @@ export default function WeekendArcade({
                 <span>{meta.icon} {meta.title}</span>
                 <small className="game-focus-pill">⚡ Fókusz mód • háttér-animációk szünetelve</small>
               </div>
-              <button type="button" className="game-focus-close" onClick={closeFocus}>
-                ✕ Kilépés
-              </button>
+              <div className="game-focus-actions">
+                {canToggleSize && (
+                  <button
+                    type="button"
+                    className="game-focus-size"
+                    onClick={toggleFocusSize}
+                    title={isCompactFocus ? 'Nagy, teljes képernyős fókusz nézet' : 'Kompakt, kis ablakos fókusz nézet'}
+                  >
+                    {isCompactFocus ? '⛶ Nagy' : '🗗 Kicsi'}
+                  </button>
+                )}
+                <button type="button" className="game-focus-close" onClick={closeFocus}>
+                  ✕ Kilépés
+                </button>
+              </div>
             </div>
           )}
           <div
@@ -1348,6 +1421,23 @@ export default function WeekendArcade({
         {showLives && <span>{'❤️'.repeat(Math.max(0, hud.lives))}</span>}
         <span>Rekord: <b>{best}</b></span>
       </div>
+      {!tv && showGameDiffs && (
+        <div className="snakediff" role="group" aria-label="Nehézségi szint">
+          <span>Nehézség:</span>
+          {ARCADE_DIFFS.map(d => (
+            <button
+              key={d.id}
+              type="button"
+              className={diff === d.id ? 'on' : ''}
+              onClick={() => changeDiff(d.id)}
+              disabled={mode === 'play'}
+              title={`Sebesség: ${d.speedMult}× • Pontszorzó: ${d.tag}`}
+            >
+              {d.label} ({d.tag})
+            </button>
+          ))}
+        </div>
+      )}
       <div className="snakescreen">
         <canvas
           ref={cv}

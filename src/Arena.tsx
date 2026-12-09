@@ -6,11 +6,60 @@ import { checkProfanity, isAnonymousName, validatePlayerName } from './lib/moder
 import SnakeGame from './SnakeGame'
 import { getChampionBadge, useChampions } from './lib/useChampions'
 import { normalizePlayerNameKey } from './lib/playerProfile'
-import { useAnimatedGameFocus } from './lib/gameFocus'
+import { useAnimatedGameFocus, useBetaFeature } from './lib/gameFocus'
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
 import { RoleBadges, usePlayerDirectory } from './lib/usePlayerDirectory'
 
 export type ArenaMode = 'reflex' | 'quiz' | 'snake'
+export type ReflexDiff = 'easy' | 'normal' | 'hard' | 'extreme'
+export type QuizDiff = 'easy' | 'normal' | 'hard' | 'extreme'
+
+export const REFLEX_DIFFS: ReadonlyArray<{
+  id: ReflexDiff
+  label: string
+  spawnMs: number
+  lifeMs: number
+  goldLifeMs: number
+  maxTargets: number
+  bombCut: number
+  basePts: number
+  goldPts: number
+  bombPen: number
+  tag: string
+}> = [
+  { id: 'easy', label: 'Könnyű', spawnMs: 520, lifeMs: 2100, goldLifeMs: 1500, maxTargets: 3, bombCut: 0.25, basePts: 8, goldPts: 20, bombPen: 10, tag: '0.8×' },
+  { id: 'normal', label: 'Normál', spawnMs: 420, lifeMs: 1650, goldLifeMs: 1150, maxTargets: 3, bombCut: 0.28, basePts: 10, goldPts: 25, bombPen: 15, tag: '1×' },
+  { id: 'hard', label: 'Nehéz', spawnMs: 320, lifeMs: 1250, goldLifeMs: 900, maxTargets: 4, bombCut: 0.35, basePts: 14, goldPts: 35, bombPen: 22, tag: '1.4×' },
+  { id: 'extreme', label: 'Extrém', spawnMs: 245, lifeMs: 920, goldLifeMs: 680, maxTargets: 5, bombCut: 0.42, basePts: 18, goldPts: 45, bombPen: 30, tag: '1.8×' },
+]
+
+export const QUIZ_DIFFS: ReadonlyArray<{
+  id: QuizDiff
+  label: string
+  startSec: number
+  bonusSec: number
+  penSec: number
+  basePts: number
+  streakPts: number
+  penPts: number
+  tag: string
+}> = [
+  { id: 'easy', label: 'Könnyű', startSec: 35, bonusSec: 6, penSec: 7, basePts: 12, streakPts: 4, penPts: 3, tag: '35mp • 0.8×' },
+  { id: 'normal', label: 'Normál', startSec: 30, bonusSec: 5, penSec: 10, basePts: 15, streakPts: 5, penPts: 5, tag: '30mp • 1×' },
+  { id: 'hard', label: 'Nehéz', startSec: 25, bonusSec: 4, penSec: 12, basePts: 22, streakPts: 7, penPts: 8, tag: '25mp • 1.4×' },
+  { id: 'extreme', label: 'Extrém', startSec: 20, bonusSec: 3, penSec: 14, basePts: 30, streakPts: 10, penPts: 12, tag: '20mp • 1.8×' },
+]
+
+const REFLEX_DIFF_KEY = 'arena-reflex-diff'
+const QUIZ_DIFF_KEY = 'arena-quiz-diff'
+
+function loadArenaDiff<T extends 'easy' | 'normal' | 'hard' | 'extreme'>(key: string): T {
+  try {
+    const v = localStorage.getItem(key)
+    if (v === 'easy' || v === 'normal' || v === 'hard' || v === 'extreme') return v as T
+  } catch { /* ignore */ }
+  return 'normal' as T
+}
 
 export interface LeaderEntry {
   playerId: string
@@ -124,11 +173,12 @@ function getDailyTriviaOrder(day: string): number[] {
   return order.map((_, i) => order[(i + shift) % n])
 }
 
-function makeDailyQuestion(day: string, index: number): QuizQ {
+function makeDailyQuestion(day: string, index: number, diff: QuizDiff = 'normal'): QuizQ {
   const rng = seededRng(`${day}-q-${index}`)
-  // A kérdések 2/3-a napi egyedi tudáspróba (ismétlődés nélkül), minden 3. kérdés változatos fejszámolás/logika
-  if (index % 3 !== 2) {
-    const triviaSlot = index - Math.floor(index / 3)
+  const isMath = diff === 'extreme' ? index % 2 === 1 : index % 3 === 2
+  // A kérdések zöme napi egyedi tudáspróba (ismétlődés nélkül), mellette változatos fejszámolás/logika
+  if (!isMath) {
+    const triviaSlot = diff === 'extreme' ? Math.floor(index / 2) : index - Math.floor(index / 3)
     const deck = getDailyTriviaOrder(day)
     const base = TRIVIA_BANK[deck[triviaSlot % deck.length]]
     // A válaszlehetőségek sorrendjét is megkeverjük naponta
@@ -145,7 +195,54 @@ function makeDailyQuestion(day: string, index: number): QuizQ {
   }
   const kind = (Math.floor(rng() * 5) + dayOffset(day) + index) % 5
   let q = '', right = 0
-  if (kind === 0) {
+  if (diff === 'easy') {
+    if (kind === 0 || kind === 3) {
+      const a = 6 + Math.floor(rng() * 22)
+      const b = 4 + Math.floor(rng() * 19)
+      right = a + b
+      q = `${a} + ${b} = ?`
+    } else if (kind === 1 || kind === 4) {
+      const a = 18 + Math.floor(rng() * 32)
+      const b = 4 + Math.floor(rng() * 14)
+      right = a - b
+      q = `${a} − ${b} = ?`
+    } else {
+      const a = 2 + Math.floor(rng() * 8)
+      const b = 2 + Math.floor(rng() * 7)
+      right = a * b
+      q = `${a} × ${b} = ?`
+    }
+  } else if (diff === 'hard' || diff === 'extreme') {
+    const mult = diff === 'extreme' ? 2 : 1
+    if (kind === 0) {
+      const a = 38 + Math.floor(rng() * 85 * mult)
+      const b = 27 + Math.floor(rng() * 75 * mult)
+      right = a + b
+      q = `${a} + ${b} = ?`
+    } else if (kind === 1) {
+      const a = 90 + Math.floor(rng() * 110 * mult)
+      const b = 28 + Math.floor(rng() * 62 * mult)
+      right = a - b
+      q = `${a} − ${b} = ?`
+    } else if (kind === 2) {
+      const a = 8 + Math.floor(rng() * (12 + 4 * mult))
+      const b = 6 + Math.floor(rng() * (11 + 3 * mult))
+      right = a * b
+      q = `${a} × ${b} = ?`
+    } else if (kind === 3) {
+      const a = 6 + Math.floor(rng() * (8 + 4 * mult))
+      const b = 4 + Math.floor(rng() * 8)
+      const c = 7 + Math.floor(rng() * 24)
+      right = a * b + c
+      q = `${a} × ${b} + ${c} = ?`
+    } else {
+      const a = 7 + Math.floor(rng() * (9 + 4 * mult))
+      const b = 4 + Math.floor(rng() * 8)
+      const c = 3 + Math.floor(rng() * 16)
+      right = a * b - c
+      q = `${a} × ${b} − ${c} = ?`
+    }
+  } else if (kind === 0) {
     const a = 14 + Math.floor(rng() * 45)
     const b = 12 + Math.floor(rng() * 42)
     right = a + b
@@ -172,7 +269,11 @@ function makeDailyQuestion(day: string, index: number): QuizQ {
     right = a * b + c
     q = `${a} × ${b} + ${c} = ?`
   }
-  const deltas = [-10, -4, -3, -2, -1, 1, 2, 3, 4, 10]
+  const deltas = diff === 'easy'
+    ? [-12, -8, -5, 5, 8, 12]
+    : diff === 'hard' || diff === 'extreme'
+      ? [-4, -3, -2, -1, 1, 2, 3, 4]
+      : [-10, -4, -3, -2, -1, 1, 2, 3, 4, 10]
   const wrongs = new Set<number>()
   while (wrongs.size < 3) {
     const d = deltas[Math.floor(rng() * deltas.length)]
@@ -592,6 +693,10 @@ export default memo(function Arena({
   }, [day, currentBreakId])
 
   // --- Reflex játék állapot ---
+  const showGameDiffs = useBetaFeature('game-difficulties')
+  const [rDiff, setRDiff] = useState<ReflexDiff>(() => loadArenaDiff<ReflexDiff>(REFLEX_DIFF_KEY))
+  const effRDiff: ReflexDiff = !tv && showGameDiffs ? rDiff : 'normal'
+  const rCfg = REFLEX_DIFFS.find(d => d.id === effRDiff) ?? REFLEX_DIFFS[1]
   const [rState, setRState] = useState<'idle' | 'play' | 'over'>('idle')
   const [rScore, setRScore] = useState(0)
   const [rCombo, setRCombo] = useState(1)
@@ -599,12 +704,28 @@ export default memo(function Arena({
   const [targets, setTargets] = useState<CellTarget[]>([])
 
   // --- Kvíz játék állapot ---
+  const [qDiff, setQDiff] = useState<QuizDiff>(() => loadArenaDiff<QuizDiff>(QUIZ_DIFF_KEY))
+  const effQDiff: QuizDiff = !tv && showGameDiffs ? qDiff : 'normal'
+  const qCfg = QUIZ_DIFFS.find(d => d.id === effQDiff) ?? QUIZ_DIFFS[1]
   const [qState, setQState] = useState<'idle' | 'play' | 'over'>('idle')
   const [qScore, setQScore] = useState(0)
   const [qStreak, setQStreak] = useState(0)
-  const [qTime, setQTime] = useState(30)
+  const [qTime, setQTime] = useState(qCfg.startSec)
   const [qIdx, setQIdx] = useState(0)
   const [qFlash, setQFlash] = useState<'ok' | 'bad' | null>(null)
+
+  const changeRDiff = (d: ReflexDiff) => {
+    setRDiff(d)
+    try { localStorage.setItem(REFLEX_DIFF_KEY, d) } catch { /* ignore */ }
+  }
+  const changeQDiff = (d: QuizDiff) => {
+    setQDiff(d)
+    try { localStorage.setItem(QUIZ_DIFF_KEY, d) } catch { /* ignore */ }
+    if (qState !== 'play') {
+      const nextCfg = QUIZ_DIFFS.find(x => x.id === d) ?? QUIZ_DIFFS[1]
+      setQTime(nextCfg.startSec)
+    }
+  }
 
   const reflexFocusCtrl = useAnimatedGameFocus(!tv, () => setRState(prev => (prev === 'play' ? 'idle' : prev)))
   const quizFocusCtrl = useAnimatedGameFocus(!tv, () => setQState(prev => (prev === 'play' ? 'idle' : prev)))
@@ -647,23 +768,23 @@ export default memo(function Arena({
     const spawner = setInterval(() => {
       const now = Date.now()
       setTargets(prev => {
-        const fresh = prev.filter(x => now - x.born < (x.kind === 'gold' ? 1150 : 1650))
-        if (fresh.length >= 3) return fresh
+        const fresh = prev.filter(x => now - x.born < (x.kind === 'gold' ? rCfg.goldLifeMs : rCfg.lifeMs))
+        if (fresh.length >= rCfg.maxTargets) return fresh
         const used = new Set(fresh.map(x => x.cell))
         const free = Array.from({ length: 12 }, (_, i) => i).filter(i => !used.has(i))
         if (!free.length) return fresh
         const cell = free[Math.floor(Math.random() * free.length)]
         const r = Math.random()
-        const kind: CellTarget['kind'] = r < 0.16 ? 'gold' : r < 0.28 ? 'bomb' : 'normal'
+        const kind: CellTarget['kind'] = r < 0.16 ? 'gold' : r < rCfg.bombCut ? 'bomb' : 'normal'
         return [...fresh, { cell, kind, born: now }]
       })
-    }, 420)
+    }, rCfg.spawnMs)
 
     return () => {
       clearInterval(timer)
       clearInterval(spawner)
     }
-  }, [rState])
+  }, [rState, rCfg])
 
   // Ha véget ér a Reflex játék, beküldjük a pontszámot
   const rSubmitted = useRef(false)
@@ -713,10 +834,10 @@ export default memo(function Arena({
     if (hit.kind === 'bomb') {
       if (sound) fxSound('boom', 0)
       setRCombo(1)
-      setRScore(s => Math.max(0, s - 15))
+      setRScore(s => Math.max(0, s - rCfg.bombPen))
     } else {
       if (sound) fxSound('pop', ((idx % 4) - 1.5) / 2)
-      const base = hit.kind === 'gold' ? 25 : 10
+      const base = hit.kind === 'gold' ? rCfg.goldPts : rCfg.basePts
       setRScore(s => s + base * rCombo)
       setRCombo(c => Math.min(5, c + 1))
     }
@@ -765,7 +886,7 @@ export default memo(function Arena({
     qSubmitted.current = false
     setQScore(0)
     setQStreak(0)
-    setQTime(30)
+    setQTime(qCfg.startSec)
     setQBaseIdx(loadQuizOffset(day))
     setQIdx(0)
     if (!tv) quizFocusCtrl.openFocus()
@@ -775,20 +896,20 @@ export default memo(function Arena({
   const answerQuiz = (optIndex: number) => {
     if (qState !== 'play') return
     const absIdx = qBaseIdx + qIdx
-    const cur = makeDailyQuestion(day, absIdx)
+    const cur = makeDailyQuestion(day, absIdx, effQDiff)
     if (optIndex === cur.ans) {
       if (sound) fxSound('pop', 0)
-      const bonus = 15 + qStreak * 5
+      const bonus = qCfg.basePts + qStreak * qCfg.streakPts
       setQScore(s => s + bonus)
       setQStreak(s => s + 1)
-      setQTime(t => t + 5)
+      setQTime(t => t + qCfg.bonusSec)
       setQFlash('ok')
     } else {
       if (sound) fxSound('boom', 0)
       setQStreak(0)
-      setQScore(s => Math.max(0, s - 5))
+      setQScore(s => Math.max(0, s - qCfg.penPts))
       setQTime(t => {
-        const next = Math.max(0, t - 10)
+        const next = Math.max(0, t - qCfg.penSec)
         if (next <= 0) setQState('over')
         return next
       })
@@ -811,7 +932,7 @@ export default memo(function Arena({
   }
 
   const modeBoard = board.filter(b => b.mode === tab).slice(0, 5)
-  const curQ = makeDailyQuestion(day, qBaseIdx + qIdx)
+  const curQ = makeDailyQuestion(day, qBaseIdx + qIdx, effQDiff)
 
   // TV nézet: kompakt Napi Toplista kártya + Nagy Győztes sáv
   if (tv) {
@@ -890,7 +1011,7 @@ export default memo(function Arena({
                   className={tab === 'quiz' ? 'on' : ''}
                   onClick={() => setTab('quiz')}
                 >
-                  🧠 Napi Villámkvíz (30 mp)
+                  🧠 Napi Villámkvíz ({qCfg.startSec} mp)
                 </button>
                 <button
                   type="button"
@@ -934,7 +1055,7 @@ export default memo(function Arena({
                 {reflexFocus && <div className="game-focus-placeholder" aria-hidden="true" />}
                 <div
                   className={reflexFocusCtrl.focusWrapClass}
-                  onClick={reflexFocus && rState !== 'play' ? e => { if (e.target === e.currentTarget) closeReflexFocus() } : undefined}
+                  onClick={reflexFocus && !reflexFocusCtrl.isCompactFocus && rState !== 'play' ? e => { if (e.target === e.currentTarget) closeReflexFocus() } : undefined}
                 >
                   <div className={!tv && reflexFocus ? 'game-focus-shell' : 'game-focus-inline'}>
                     {!tv && reflexFocus && (
@@ -943,9 +1064,21 @@ export default memo(function Arena({
                           <span>⚡ Csengő-Reflex (20 mp)</span>
                           <small className="game-focus-pill">⚡ Fókusz mód • háttér-animációk szünetelve</small>
                         </div>
-                        <button type="button" className="game-focus-close" onClick={closeReflexFocus}>
-                          ✕ Kilépés
-                        </button>
+                        <div className="game-focus-actions">
+                          {reflexFocusCtrl.canToggleSize && (
+                            <button
+                              type="button"
+                              className="game-focus-size"
+                              onClick={reflexFocusCtrl.toggleFocusSize}
+                              title={reflexFocusCtrl.isCompactFocus ? 'Nagy, teljes képernyős fókusz nézet' : 'Kompakt, kis ablakos fókusz nézet'}
+                            >
+                              {reflexFocusCtrl.isCompactFocus ? '⛶ Nagy' : '🗗 Kicsi'}
+                            </button>
+                          )}
+                          <button type="button" className="game-focus-close" onClick={closeReflexFocus}>
+                            ✕ Kilépés
+                          </button>
+                        </div>
                       </div>
                     )}
                     <div className="reflex-box">
@@ -954,6 +1087,23 @@ export default memo(function Arena({
                         <span>Kombo: <b className="combo">{rCombo}×</b></span>
                         <span>Idő: <b>{rTime} mp</b></span>
                       </div>
+                      {!tv && showGameDiffs && (
+                        <div className="snakediff" role="group" aria-label="Reflex nehézségi szint">
+                          <span>Nehézség:</span>
+                          {REFLEX_DIFFS.map(d => (
+                            <button
+                              key={d.id}
+                              type="button"
+                              className={rDiff === d.id ? 'on' : ''}
+                              onClick={() => changeRDiff(d.id)}
+                              disabled={rState === 'play'}
+                              title={`+${d.basePts}p / ⭐+${d.goldPts}p`}
+                            >
+                              {d.label} ({d.tag})
+                            </button>
+                          ))}
+                        </div>
+                      )}
 
                       <div className="reflex-grid">
                         {Array.from({ length: 12 }, (_, idx) => {
@@ -974,7 +1124,7 @@ export default memo(function Arena({
                         {rState !== 'play' && (
                           <div className="arena-over">
                             {rState === 'over' && <h3>🎉 Vége! Pontszámod: {rScore}</h3>}
-                            <p>Kapd el a felvillanó ⚡ (+10) és ⭐ (+25) csempéket, de kerüld a 💣 bombát!</p>
+                            <p>Kapd el a felvillanó ⚡ (+{rCfg.basePts}) és ⭐ (+{rCfg.goldPts}) csempéket, de kerüld a 💣 bombát!</p>
                             {!profile.valid && (
                               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, margin: '4px 0' }}>
                                 <p style={{ color: '#ffb02e', fontSize: '0.85rem', margin: 0 }}>
@@ -1030,18 +1180,30 @@ export default memo(function Arena({
                 {quizFocus && <div className="game-focus-placeholder" aria-hidden="true" />}
                 <div
                   className={quizFocusCtrl.focusWrapClass}
-                  onClick={quizFocus && qState !== 'play' ? e => { if (e.target === e.currentTarget) closeQuizFocus() } : undefined}
+                  onClick={quizFocus && !quizFocusCtrl.isCompactFocus && qState !== 'play' ? e => { if (e.target === e.currentTarget) closeQuizFocus() } : undefined}
                 >
                   <div className={!tv && quizFocus ? 'game-focus-shell' : 'game-focus-inline'}>
                     {!tv && quizFocus && (
                       <div className="game-focus-head">
                         <div className="game-focus-title">
-                          <span>🧠 Napi Villámkvíz (30 mp)</span>
+                          <span>🧠 Napi Villámkvíz ({qCfg.startSec} mp)</span>
                           <small className="game-focus-pill">⚡ Fókusz mód • háttér-animációk szünetelve</small>
                         </div>
-                        <button type="button" className="game-focus-close" onClick={closeQuizFocus}>
-                          ✕ Kilépés
-                        </button>
+                        <div className="game-focus-actions">
+                          {quizFocusCtrl.canToggleSize && (
+                            <button
+                              type="button"
+                              className="game-focus-size"
+                              onClick={quizFocusCtrl.toggleFocusSize}
+                              title={quizFocusCtrl.isCompactFocus ? 'Nagy, teljes képernyős fókusz nézet' : 'Kompakt, kis ablakos fókusz nézet'}
+                            >
+                              {quizFocusCtrl.isCompactFocus ? '⛶ Nagy' : '🗗 Kicsi'}
+                            </button>
+                          )}
+                          <button type="button" className="game-focus-close" onClick={closeQuizFocus}>
+                            ✕ Kilépés
+                          </button>
+                        </div>
                       </div>
                     )}
                     <div className={`quiz-box ${qFlash ? `flash-${qFlash}` : ''}`}>
@@ -1050,10 +1212,27 @@ export default memo(function Arena({
                         <span>Széria: <b className="combo">🔥 {qStreak}</b></span>
                         <span>
                           Idő: <b>{qTime} mp</b>
-                          {qFlash === 'ok' && <b style={{ color: '#4ade80', marginLeft: 6 }}>+5 mp</b>}
-                          {qFlash === 'bad' && <b style={{ color: '#ff4f6a', marginLeft: 6 }}>−10 mp</b>}
+                          {qFlash === 'ok' && <b style={{ color: '#4ade80', marginLeft: 6 }}>+{qCfg.bonusSec} mp</b>}
+                          {qFlash === 'bad' && <b style={{ color: '#ff4f6a', marginLeft: 6 }}>−{qCfg.penSec} mp</b>}
                         </span>
                       </div>
+                      {!tv && showGameDiffs && (
+                        <div className="snakediff" role="group" aria-label="Kvíz nehézségi szint">
+                          <span>Nehézség:</span>
+                          {QUIZ_DIFFS.map(d => (
+                            <button
+                              key={d.id}
+                              type="button"
+                              className={qDiff === d.id ? 'on' : ''}
+                              onClick={() => changeQDiff(d.id)}
+                              disabled={qState === 'play'}
+                              title={`Kezdő idő: ${d.startSec} mp • +${d.basePts}p/jó válasz`}
+                            >
+                              {d.label} ({d.tag})
+                            </button>
+                          ))}
+                        </div>
+                      )}
 
                       <div className="quiz-stage">
                         {qState === 'play' ? (
@@ -1073,7 +1252,7 @@ export default memo(function Arena({
                         ) : (
                           <div className="arena-over static">
                             {qState === 'over' && <h3>🎉 Szép munka! Pontszámod: {qScore}</h3>}
-                            <p>Mindenki ugyanazt a napi feladatsort kapja! Helyes válasz: <b>+5 mp</b>, hibás válasz: <b>−10 mp</b>.</p>
+                            <p>Mindenki ugyanazt a napi feladatsort kapja! Helyes válasz: <b>+{qCfg.bonusSec} mp</b>, hibás válasz: <b>−{qCfg.penSec} mp</b>.</p>
                             {!profile.valid && (
                               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, margin: '4px 0' }}>
                                 <p style={{ color: '#ffb02e', fontSize: '0.85rem', margin: 0 }}>
@@ -1108,8 +1287,8 @@ export default memo(function Arena({
                                       ? `🔄 Újra próbálom (még ${quizLeft}/${maxPlaysPerBreak})`
                                       : '🔄 Újra próbálom'
                                     : isLongBreak && quizLeft !== null
-                                      ? `🧠 Kvíz indítása (30 mp • ${quizLeft}/${maxPlaysPerBreak})`
-                                      : '🧠 Kvíz indítása (30 mp)'}
+                                      ? `🧠 Kvíz indítása (${qCfg.startSec} mp • ${quizLeft}/${maxPlaysPerBreak})`
+                                      : `🧠 Kvíz indítása (${qCfg.startSec} mp)`}
                               </button>
                               {!tv && quizFocus && (
                                 <button type="button" className="game-exit-btn" onClick={closeQuizFocus}>

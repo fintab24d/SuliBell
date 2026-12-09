@@ -252,9 +252,12 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
     fallbackName: string,
     isAccountSwitch: boolean,
   ): SaveProfileResult => {
+    const prevId = voterId()
+    const hadPrevAccount = Boolean(readSessionToken() || (readStoredName() && readStoredHasPin()))
     const targetId = String(payload.player_id || '').trim()
     const targetName = String(payload.name || fallbackName).trim()
     const sessionToken = String(payload.session_token || '').trim()
+    const effectiveSwitch = Boolean(isAccountSwitch && hadPrevAccount && targetId && targetId !== prevId)
     if (sessionToken) {
       writeSessionToken(sessionToken)
       setHasSession(true)
@@ -268,7 +271,7 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
     setName(targetName)
     setHasPin(true)
     applyRemoteAccountState(payload, {
-      isAccountSwitch,
+      isAccountSwitch: effectiveSwitch,
       schoolId,
       playerId: targetId || voterId(),
       token: sessionToken || readSessionToken(),
@@ -373,6 +376,7 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
             return { ok: false, error: msg }
           }
 
+          const hadPrevAccount = Boolean(readSessionToken() || (readStoredName() && readStoredHasPin()))
           const finalId = (payload.player_id || curId).trim()
           const finalName = (payload.name || nextName).trim()
           const newToken = String(payload.session_token || '').trim()
@@ -390,7 +394,12 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
           setName(finalName)
           setHasPin(true)
           if (payload.adopted && activeToken) {
-            applyRemoteAccountState(payload, { isAccountSwitch: true, schoolId, playerId: finalId, token: activeToken })
+            applyRemoteAccountState(payload, {
+              isAccountSwitch: Boolean(hadPrevAccount && finalId !== curId),
+              schoolId,
+              playerId: finalId,
+              token: activeToken,
+            })
           } else if (payload.created && activeToken) {
             writeProfileFlags(null)
             syncVipStatusFromServer(null)

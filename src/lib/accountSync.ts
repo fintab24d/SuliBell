@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react'
-import { mergeAdventOpenedDays, mergeBestScores, type BestScoresMap, type SyncedAccountData } from './accountMerge'
+import {
+  ADVENT_STORAGE_KEY,
+  LEGACY_ADVENT_SYNC_KEY,
+  mergeAdventData,
+  mergeBestScores,
+  sanitizeAdventData,
+  type BestScoresMap,
+  type SyncedAccountData,
+  type SyncedAdventState,
+} from './accountMerge'
 import { has2faRole, hasAdminRole, hasAllUnlockRole, hasDjRole, hasStaffQuickRole, hasTestLabRole, normalizeRoles, type ProfileRoleId } from './ranks'
 import { supabase } from './supabase'
 import { voterId } from './voter'
@@ -15,7 +24,6 @@ const VIP_PREFS_KEY = 'sulibell_vip_prefs_v1'
 const VIP_EVENT = 'sulibell:vip-change'
 const SCHEDULE_KEY = 'csengeto-my-schedule-v1'
 const SCHEDULE_EVENT = 'sulibell:myschedule'
-const ADVENT_KEY = 'sulibell-advent-v1'
 const ADVENT_EVENT = 'sulibell:advent-change'
 const ROLES_CHANGE_EVENT = 'sulibell:roles-change'
 
@@ -55,6 +63,8 @@ let pendingPatch: SyncedAccountData = {}
 let pushTimer: number | null = null
 let supaAdminState: { schoolId: string; isMember: boolean; isFull: boolean; perms: string[] | null } | null = null
 let authListenerStarted = false
+let lastPullAt = 0
+let pullInFlight: Promise<boolean> | null = null
 
 function notifyEntitlementRefresh() {
   if (typeof window === 'undefined') return
@@ -106,6 +116,12 @@ function ensureAuthListener() {
       void refreshSupaAdminState()
     }
   })
+  const onResume = () => {
+    if (typeof document !== 'undefined' && document.hidden) return
+    void refreshAccountStateOnResume()
+  }
+  window.addEventListener('focus', onResume)
+  document.addEventListener('visibilitychange', onResume)
 }
 
 export async function refreshAdminStatusNow(schoolId?: string) {
@@ -300,6 +316,19 @@ function readJson<T>(key: string): T | null {
   }
 }
 
+function readLocalAdventMerged(): SyncedAdventState | null {
+  const cur = readJson<unknown>(ADVENT_STORAGE_KEY)
+  const legacy = readJson<unknown>(LEGACY_ADVENT_SYNC_KEY)
+  const merged = mergeAdventData(cur, legacy)
+  try {
+    localStorage.removeItem(LEGACY_ADVENT_SYNC_KEY)
+    if (merged && legacy !== null) {
+      localStorage.setItem(ADVENT_STORAGE_KEY, JSON.stringify(merged))
+    }
+  } catch { /* ignore */ }
+  return merged
+}
+
 function hasScheduleContent(map: unknown): boolean {
   if (!map || typeof map !== 'object') return false
   return Object.values(map as Record<string, unknown>).some(day =>
@@ -442,23 +471,25 @@ export function applyRemoteAccountState(
     }
 
     // 3. Adventi naptár & skinek
-    const localAdvent = readJson<Record<string, unknown>>(ADVENT_KEY)
-    if (remote.advent && typeof remote.advent === 'object') {
+    const localAdvent = readLocalAdventMerged()
+    const remoteAdvent = sanitizeAdventData(remote.advent)
+    if (remoteAdvent) {
       if (isSwitch || !localAdvent) {
-        try { localStorage.setItem(ADVENT_KEY, JSON.stringify(remote.advent)) } catch { /* ignore */ }
+        try { localStorage.setItem(ADVENT_STORAGE_KEY, JSON.stringify(remoteAdvent)) } catch { /* ignore */ }
       } else {
-        const mergedDays = mergeAdventOpenedDays((remote.advent as any).openedDays, (localAdvent as any).openedDays)
-        const mergedAdvent = { ...remote.advent, openedDays: mergedDays }
-        try { localStorage.setItem(ADVENT_KEY, JSON.stringify(mergedAdvent)) } catch { /* ignore */ }
-        if (mergedDays.length > ((remote.advent as any).openedDays?.length ?? 0)) {
-          patchBack.advent = mergedAdvent
+        const mergedAdvent = mergeAdventData(remoteAdvent, localAdvent)!
+        try { localStorage.setItem(ADVENT_STORAGE_KEY, JSON.stringify(mergedAdvent)) } catch { /* ignore */ }
+        if (mergedAdvent.openedDays.length > remoteAdvent.openedDays.length) {
+          patchBack.advent = mergedAdvent as unknown as Record<string, unknown>
         }
       }
     } else if (isSwitch) {
-      try { localStorage.removeItem(ADVENT_KEY) } catch { /* ignore */ }
+      try { localStorage.removeItem(ADVENT_STORAGE_KEY) } catch { /* ignore */ }
     } else if (localAdvent) {
-      patchBack.advent = localAdvent
+      try { localStorage.setItem(ADVENT_STORAGE_KEY, JSON.stringify(localAdvent)) } catch { /* ignore */ }
+      patchBack.advent = localAdvent as unknown as Record<string, unknown>
     }
+    try { localStorage.removeItem(LEGACY_ADVENT_SYNC_KEY) } catch { /* ignore */ }
 
     // 4. Játék rekordok
     const localScores = collectLocalBestScores()
@@ -528,8 +559,8 @@ export async function pushAllLocalAccountData(schoolId: string, playerId: string
   if (vipPrefs) patch.vipPrefs = vipPrefs
   const sched = readJson<Record<string, unknown>>(SCHEDULE_KEY)
   if (hasScheduleContent(sched)) patch.mySchedule = sched!
-  const advent = readJson<Record<string, unknown>>(ADVENT_KEY)
-  if (advent) patch.advent = advent
+  const advent = readLocalAdventMerged()
+  if (advent) patch.advent = advent as unknown as Record<string, unknown>
   const scores = collectLocalBestScores()
   if (Object.keys(scores).length > 0) patch.bestScores = scores
   if (Object.keys(patch).length > 0) {
@@ -539,6 +570,7 @@ export async function pushAllLocalAccountData(schoolId: string, playerId: string
 
 export async function pullAccountState(schoolId: string, playerId: string, token: string): Promise<boolean> {
   if (!supabase || !schoolId || !playerId || !token) return false
+  lastPullAt = Date.now()
   try {
     const { data, error } = await supabase.rpc('get_player_account_state', {
       p_school: schoolId,
@@ -560,6 +592,38 @@ export async function pullAccountState(schoolId: string, playerId: string, token
     return true
   } catch {
     return false
+  }
+}
+
+export async function refreshAccountStateOnResume(): Promise<boolean> {
+  if (!supabase || !activeSchoolId) return false
+  const token = readSessionToken()
+  const playerId = voterId()
+  if (!token || !playerId) return false
+  if (pullInFlight) return pullInFlight
+  if (Date.now() - lastPullAt < 25_000) return false
+
+  const job = (async (): Promise<boolean> => {
+    if (pushTimer !== null) {
+      window.clearTimeout(pushTimer)
+      pushTimer = null
+      const toSend = pendingPatch
+      pendingPatch = {}
+      if (Object.keys(toSend).length > 0) {
+        await saveAccountPatchNow(activeSchoolId, playerId, token, toSend)
+      }
+    }
+    const liveToken = readSessionToken()
+    const livePlayer = voterId()
+    if (!liveToken || !livePlayer || !activeSchoolId) return false
+    return pullAccountState(activeSchoolId, livePlayer, liveToken)
+  })()
+
+  pullInFlight = job
+  try {
+    return await job
+  } finally {
+    if (pullInFlight === job) pullInFlight = null
   }
 }
 
@@ -588,7 +652,8 @@ export async function logoutAccountSession(schoolId?: string, playerId?: string)
     try { localStorage.removeItem(VIP_STATUS_KEY) } catch { /* ignore */ }
     try { localStorage.removeItem(VIP_PREFS_KEY) } catch { /* ignore */ }
     try { localStorage.removeItem(SCHEDULE_KEY) } catch { /* ignore */ }
-    try { localStorage.removeItem(ADVENT_KEY) } catch { /* ignore */ }
+    try { localStorage.removeItem(ADVENT_STORAGE_KEY) } catch { /* ignore */ }
+    try { localStorage.removeItem(LEGACY_ADVENT_SYNC_KEY) } catch { /* ignore */ }
     writeBestScoresToStorage({})
   } finally {
     hydrating = false

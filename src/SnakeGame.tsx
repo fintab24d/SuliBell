@@ -170,7 +170,7 @@ export default function SnakeGame({
   const onOverRef = useRef(onGameOver)
   onOverRef.current = onGameOver
   const deadSentRef = useRef(false)
-  const { focusOpen, focusWrapClass, openFocus, closeFocus } = useAnimatedGameFocus(!tv, () => {
+  const { focusOpen, isCompactFocus, canToggleSize, toggleFocusSize, focusWrapClass, openFocus, closeFocus } = useAnimatedGameFocus(!tv, () => {
     if (m.current === 'play') {
       g.current = newGame(COLS, ROWS)
       q.current = []
@@ -298,7 +298,7 @@ export default function SnakeGame({
       {inFocus && <div className="game-focus-placeholder" aria-hidden="true" />}
       <div
         className={focusWrapClass}
-        onClick={inFocus && mode !== 'play' ? e => { if (e.target === e.currentTarget) closeFocus() } : undefined}
+        onClick={inFocus && !isCompactFocus && mode !== 'play' ? e => { if (e.target === e.currentTarget) closeFocus() } : undefined}
       >
         <div className={inFocus ? 'game-focus-shell' : 'game-focus-inline'}>
           {inFocus && (
@@ -307,9 +307,21 @@ export default function SnakeGame({
                 <span>🐍 Neon Snake</span>
                 <small className="game-focus-pill">⚡ Fókusz mód • háttér-animációk szünetelve</small>
               </div>
-              <button type="button" className="game-focus-close" onClick={closeFocus}>
-                ✕ Kilépés
-              </button>
+              <div className="game-focus-actions">
+                {canToggleSize && (
+                  <button
+                    type="button"
+                    className="game-focus-size"
+                    onClick={toggleFocusSize}
+                    title={isCompactFocus ? 'Nagy, teljes képernyős fókusz nézet' : 'Kompakt, kis ablakos fókusz nézet'}
+                  >
+                    {isCompactFocus ? '⛶ Nagy' : '🗗 Kicsi'}
+                  </button>
+                )}
+                <button type="button" className="game-focus-close" onClick={closeFocus}>
+                  ✕ Kilépés
+                </button>
+              </div>
             </div>
           )}
           <div className="snake">
