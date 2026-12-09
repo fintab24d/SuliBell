@@ -1,7 +1,7 @@
 // Futtatás: npm run check  (Node 22.6+). Az időlogikát ellenőrzi, hálózat nélkül.
 import assert from 'node:assert/strict'
 import { computeState, instantOf, isLessonCancelled, nextSchoolDay, pickSchedule, schoolDaysBetween, zoned, type Lesson, type Schedule } from '../src/lib/engine.ts'
-import { buildMusicWindows, computeMusicTimeline, isRadioChristmasSeason, type SyncTrack, type SyncWish } from '../src/lib/musicSync.ts'
+import { buildMusicWindows, computeMusicTimeline, isRadioChristmasSeason, MUSIC_AFTER_END, MUSIC_MORNING_START, type SyncTrack, type SyncWish } from '../src/lib/musicSync.ts'
 import { computeChampions, getChampionBounds, type ChampionScoreRow } from '../src/lib/champions.ts'
 
 const A = [['08:00','08:45'],['08:55','09:40'],['09:50','10:35'],['10:45','11:30'],['11:40','12:25'],['12:35','13:20'],['13:30','14:15'],['14:25','15:10']]
@@ -61,15 +61,18 @@ ok('elmaradó 2. óra: 1. óra után (08:45) egyből a 3. óráig (09:50) számo
 
 ok('musicSync: ablakok generálása 8 és 6 órás rendből', () => {
   const fullWin = buildMusicWindows(lessons)
-  assert.equal(fullWin.length, 8) // m + b1..b7, nincs a (15:10 > 15:00)
+  assert.equal(fullWin.length, 9) // m + b1..b7 + a (15:10 < 15:30)
   assert.equal(fullWin[0].key, 'm')
-  assert.equal(fullWin[0].start, 7 * 3600 + 45 * 60)
+  assert.equal(fullWin[0].start, MUSIC_MORNING_START)
   assert.equal(fullWin[0].end, 8 * 3600)
   assert.equal(fullWin[7].key, 'b7')
+  assert.equal(fullWin[8].key, 'a')
+  assert.equal(fullWin[8].start, 15 * 3600 + 10 * 60)
+  assert.equal(fullWin[8].end, MUSIC_AFTER_END)
   const shortWin = buildMusicWindows(lessons.slice(0, 6)) // vége: 13:20
   assert.equal(shortWin[shortWin.length - 1].key, 'a')
   assert.equal(shortWin[shortWin.length - 1].start, 13 * 3600 + 20 * 60)
-  assert.equal(shortWin[shortWin.length - 1].end, 15 * 3600)
+  assert.equal(shortWin[shortWin.length - 1].end, MUSIC_AFTER_END)
 })
 
 const testRadio: SyncTrack[] = [
@@ -80,7 +83,7 @@ const testRadio: SyncTrack[] = [
 
 ok('musicSync: rádió kitölti az ablakot és pontos az offset', () => {
   const win = buildMusicWindows(lessons)
-  const tl = computeMusicTimeline({ windows: win, wishes: [], radio: testRadio, nowSec: 7 * 3600 + 45 * 60 + 250 })
+  const tl = computeMusicTimeline({ windows: win, wishes: [], radio: testRadio, nowSec: MUSIC_MORNING_START + 250 })
   assert.equal(tl.current?.kind, 'radio')
   assert.equal(tl.current?.track.id, 'r2')
   assert.equal(tl.current?.offset, 50)
@@ -88,7 +91,7 @@ ok('musicSync: rádió kitölti az ablakot és pontos az offset', () => {
 
 ok('musicSync: szünet közben érkező kívánság a futó rádiószám után indul', () => {
   const win = buildMusicWindows(lessons)
-  // Szünet 1 (b1): 08:45:00 - 08:55:00 (600 mp). Reggeli 15 perc (900 mp) = 4.5 rádiószám (4*200 + 100), így b1-ben r3 (k=5 -> k%3 = 2) indul 08:45-kor 200 mp-re -> 08:48:20.
+  // Szünet 1 (b1): 08:45:00 - 08:55:00 (600 mp). Reggeli 20 perc (1200 mp) = 6*200 mp, így b1-ben r1 (k=6 -> k%3 = 0) indul 08:45-kor 200 mp-re -> 08:48:20.
   const wish: SyncWish = { id: 'w1', title: 'Wish 1', ytId: 'bbbbbbbbbb1', atSec: 8 * 3600 + 46 * 60, dur: 180 }
   const atRadio = computeMusicTimeline({ windows: win, wishes: [wish], radio: testRadio, nowSec: 8 * 3600 + 46 * 60 + 30 })
   assert.equal(atRadio.current?.kind, 'radio') // nem szakítja félbe

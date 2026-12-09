@@ -57,7 +57,7 @@ import { isKofiAnnouncement, parseKofiFromAnnouncements, formatDonationAmount } 
 import { trackPageVisit, useOnlinePresence } from './lib/visits'
 import { isBannedWordsAnnouncement, parseBannedWordsFromAnnouncements } from './lib/moderation'
 import { isDjNowAnnouncement, isRadioAnnouncement, parseCustomRadioFromAnnouncements, parseDjNowFromAnnouncements, type DjNowOverride, type RadioTrack } from './lib/radio'
-import { buildMusicWindows, type MusicWindow } from './lib/musicSync'
+import { buildMusicWindows, MUSIC_AFTER_END, MUSIC_MORNING_START, type MusicWindow } from './lib/musicSync'
 import { useMusicSync } from './lib/useMusicSync'
 import { useChampions } from './lib/useChampions'
 import { FOCUS_PROFILE_EVENT, focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
@@ -652,8 +652,8 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     isXmasSkin
   )
   const isWeekendDay = !!z && (z.weekday === 6 || z.weekday === 7)
-  const isMorningMusic = !!state && state.phase === 'before' && !!z && z.secs >= 7 * 3600 + 45 * 60
-  const isAfterSchoolMusic = !!state && state.phase === 'after' && !!z && z.secs < 15 * 3600
+  const isMorningMusic = !!state && state.phase === 'before' && !!z && z.secs >= MUSIC_MORNING_START
+  const isAfterSchoolMusic = !!state && state.phase === 'after' && !!z && z.secs < MUSIC_AFTER_END
   const musicEnabled =
     !!data &&
     !!z &&

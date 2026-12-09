@@ -3,7 +3,7 @@ import BreakVideo from '../BreakVideo'
 import Jukebox, { isJukeboxWeekend, useJukebox, type SongWish } from '../Jukebox'
 import { PlayerProfileCard } from '../PlayerProfileCard'
 import type { Phase } from '../lib/engine'
-import type { MusicWindow } from '../lib/musicSync'
+import { MUSIC_AFTER_END, MUSIC_MORNING_START, type MusicWindow } from '../lib/musicSync'
 import type { DjNowOverride, RadioTrack } from '../lib/radio'
 import { useMusicSync } from '../lib/useMusicSync'
 
@@ -65,7 +65,7 @@ const MediaPage = memo(function MediaPage({
   const weekend = isJukeboxWeekend(day)
   const showPlayer =
     !weekend &&
-    (phase === 'break' || (phase === 'before' && secs >= 7 * 3600 + 45 * 60) || (phase === 'after' && secs < 15 * 3600)) &&
+    (phase === 'break' || (phase === 'before' && secs >= MUSIC_MORNING_START) || (phase === 'after' && secs < MUSIC_AFTER_END)) &&
     breakMusicEnabled
 
   const musicSync = useMusicSync({
@@ -102,7 +102,7 @@ const MediaPage = memo(function MediaPage({
             <p className="meta" style={{ margin: 0 }}>
               {weekend
                 ? 'Hétvégén a szüneti zenebeküldés és zenelejátszás szünetel. Hétfőn újra indul!'
-                : 'A zenelejátszó reggel 07:45-től, a szünetekben és tanítás után 15:00-ig központi idővonalon működik! Ha beküldesz egy YouTube-linket, az szól elsőként érkezési sorrendben — ha pedig nincs beküldött szám, automatikusan a SuliRádió gondoskodik a zenéről.'}
+                : 'A zenelejátszó reggel 07:40-től, a szünetekben és tanítás után 15:30-ig központi idővonalon működik! Ha beküldesz egy YouTube-linket, az szól elsőként érkezési sorrendben — ha pedig nincs beküldött szám, automatikusan a SuliRádió gondoskodik a zenéről.'}
             </p>
           </section>
         )}

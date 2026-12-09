@@ -1596,7 +1596,7 @@ function Panel() {
                     )}
                   </div>
                   <p className="hint">
-                    Ha épp nincs diák-kívánság, reggel 07:45-től, a szünetekben és 15:00-ig innen szól a zene ({todayRadio.length - customRadioTracks.length} beépített + {customRadioTracks.length} saját).
+                    Ha épp nincs diák-kívánság, reggel 07:40-től, a szünetekben és 15:30-ig innen szól a zene ({todayRadio.length - customRadioTracks.length} beépített + {customRadioTracks.length} saját).
                   </p>
 
                   {customRadioTracks.length === 0 ? (

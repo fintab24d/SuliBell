@@ -1292,7 +1292,7 @@ export default memo(function Jukebox({
             🎵 Szüneti Zenegép &amp; SuliRádió
           </div>
           <p className="meta" style={{ margin: 0 }}>
-            {`A beküldött zenék érkezési sorrendben szólnak reggel 07:45-től, a szünetekben és tanítás után 15:00-ig! Ha épp nincs kívánság, automatikusan a 📻 SuliRádió szól — küldj be itt egy YouTube-linket vagy írj a Discord ${musicRoom} szobába!`}
+            {`A beküldött zenék érkezési sorrendben szólnak reggel 07:40-től, a szünetekben és tanítás után 15:30-ig! Ha épp nincs kívánság, automatikusan a 📻 SuliRádió szól — küldj be itt egy YouTube-linket vagy írj a Discord ${musicRoom} szobába!`}
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -1464,7 +1464,7 @@ export default memo(function Jukebox({
       {queue.length === 0 ? (
         <div className="jb-empty">
           <span>
-            📻 Még nincs mai jóváhagyott diák-kívánság — reggel 07:45-től, a szünetekben és tanítás után 15:00-ig a <b>SuliRádió</b> gondoskodik a zenéről! Küldj be egy YouTube-linket, és admin elfogadás után megszólal!
+            📻 Még nincs mai jóváhagyott diák-kívánság — reggel 07:40-től, a szünetekben és tanítás után 15:30-ig a <b>SuliRádió</b> gondoskodik a zenéről! Küldj be egy YouTube-linket, és admin elfogadás után megszólal!
           </span>
         </div>
       ) : (

@@ -7,8 +7,8 @@
  * Szándékosan nincs importja, hogy Node-tesztből is futtatható legyen.
  */
 
-export const MUSIC_MORNING_START = 7 * 3600 + 45 * 60
-export const MUSIC_AFTER_END = 15 * 3600
+export const MUSIC_MORNING_START = 7 * 3600 + 40 * 60
+export const MUSIC_AFTER_END = 15 * 3600 + 30 * 60
 export const DEFAULT_TRACK_SEC = 240
 export const MIN_WISH_START_SEC = 90
 export const MIN_SLOT_SEC = 30
@@ -50,7 +50,7 @@ const toSec = (t: string): number => {
 
 const slotLen = (t: SyncTrack): number => Math.max(MIN_SLOT_SEC, Math.round(t.dur ?? DEFAULT_TRACK_SEC))
 
-/** Zenei ablakok az aktív (nem elmaradó) órákból: reggel 07:45-től, szünetekben és tanítás után 15:00-ig. */
+/** Zenei ablakok az aktív (nem elmaradó) órákból: reggel 07:40-től, szünetekben és tanítás után 15:30-ig. */
 export function buildMusicWindows(lessons: { start_time: string; end_time: string }[]): MusicWindow[] {
   const L = [...lessons]
     .map(l => ({ s: toSec(l.start_time), e: toSec(l.end_time) }))
@@ -133,7 +133,7 @@ export function computeMusicTimeline(params: {
   return { current, upcoming, startedWishIds }
 }
 
-/** Tartalék: abszolút óra 07:45-től, a rádiólistát a hosszak alapján körbeforgatva. */
+/** Tartalék: abszolút óra 07:40-től, a rádiólistát a hosszak alapján körbeforgatva. */
 export function fallbackRadioAt(radio: SyncTrack[], nowSec: number): MusicSlot | undefined {
   if (!radio.length) return undefined
   const total = radio.reduce((s, t) => s + slotLen(t), 0)

@@ -485,12 +485,12 @@ function SandboxWorkspace({
                     >
                       🟢 Valós élő idő
                     </button>
-                    <button type="button" onClick={() => setSimTime('07:45:00')}>🌅 Reggel (07:45)</button>
+                    <button type="button" onClick={() => setSimTime('07:40:00')}>🌅 Reggel (07:40)</button>
                     <button type="button" onClick={() => setSimTime('08:20:00')}>📚 1. óra (08:20)</button>
                     <button type="button" onClick={() => setSimTime('08:44:05')}>💎 VIP utolsó 1p (08:44:05)</button>
                     <button type="button" onClick={() => setSimTime('08:44:50')}>🔥 Utolsó 10 mp (08:44:50)</button>
                     <button type="button" onClick={() => setSimTime('08:50:00', { forceBreakMedia: true })}>🎵 Szünet + Zene (08:50)</button>
-                    <button type="button" onClick={() => setSimTime('15:15:00')}>🏁 Tanítás után (15:15)</button>
+                    <button type="button" onClick={() => setSimTime('15:25:00')}>🏁 Tanítás után (15:25)</button>
                     <button
                       type="button"
                       className={!!sb.simClosedReason ? 'active' : ''}
