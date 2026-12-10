@@ -63,12 +63,15 @@ import { useChampions } from './lib/useChampions'
 import { FOCUS_PROFILE_EVENT, focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
 import { isBetaAnnouncement, isBetaFeatureEnabled, parseBetaLiveIds, setActiveBetaContext } from './lib/betaFeatures'
 import { DEFAULT_TV_DISPLAY, isTvDisplayAnnouncement, parseTvDisplayFromAnnouncements, resolveTvDisplayAppearance, type TvDisplayConfig } from './lib/tvDisplay'
+import { isExtrasAnnouncement } from './lib/extras'
 import { subscribeBackgroundSecondTick } from './lib/tabTimer'
 import { useAnimatedGameFocus, useGameFocusActive } from './lib/gameFocus'
 import { OPEN_QUICK_ADMIN_EVENT } from './lib/accountSync'
 import { PlayerProfileCard } from './PlayerProfileCard'
 import { DISCORD_INVITE_URL, fetchDiscordSync, type DiscordAnnouncementItem } from './lib/discord'
 import { isFestiveVibeSeason } from './lib/vibeSeason'
+import { TvMarquee, TvVerticalMarquee } from './TvMarquee'
+import { flattenTickerText, pickActiveTvNote } from './lib/tvTicker'
 import { normalizeAnnouncementNote, type AnnouncementNote } from './lib/announcements'
 import { updateSandbox, useSandbox, type SandboxConfig } from './lib/sandbox'
 import { useSchool } from './lib/useSchool'
@@ -872,7 +875,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     }).sort((x: any, y: any) => x.t - y.t)
 
     const notes: AnnouncementNote[] = ((data.announcements ?? []) as { id: string; text: string; active_until: string | null }[])
-      .filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text) && !isTvDisplayAnnouncement(n.text) && (!n.active_until || n.active_until >= curDate))
+      .filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text) && !isTvDisplayAnnouncement(n.text) && !isExtrasAnnouncement(n.text) && (!n.active_until || n.active_until >= curDate))
       .map(n => normalizeAnnouncementNote({ id: n.id, text: n.text, active_until: n.active_until }))
       .concat(
         discordNotes.map(dn =>
@@ -1091,7 +1094,9 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       </div>
     </section>
   ), [tv, kofi, kofiHref, sup.supporters, sup.topClass, vip.status.active, openSupporterWall, openVipCode])
-  const note = notes.length ? notes[Math.floor(nowMs / 10000) % notes.length] : null
+  const note = tv
+    ? pickActiveTvNote(notes, nowMs)
+    : (notes.length ? notes[Math.floor(nowMs / 10000) % notes.length] : null)
 
   // ---- Visszaszámláló kártyák ----
   // Téli szünet visszaszámláló (december 18-ig, a napi órarend mellett)
@@ -1150,8 +1155,8 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   const sett = data.settings
   const KCH: Record<string, string> = { cancel: 'Elmarad', substitute: 'Helyettesítés', room: 'Teremváltás', info: 'Info' }
   const changesBox = chgs.length > 0 && <section className="panel chg"><div className="tag">Mai változások</div>
-    <ul>{chgs.map(c => <li key={c.id}><b>{c.lesson_label}</b><span className={`chip k-${c.kind}`}>{KCH[c.kind]}</span><em>{c.text}</em></li>)}</ul></section>
-  const lunchBox = menu && s.phase !== 'closed' && <section className="panel lunch"><div className="tag">Mai ebéd{lunchTime ? ` (${lunchTime})` : ''}</div><p>{menu.text}</p></section>
+    <ul>{chgs.map(c => <li key={c.id}><b>{c.lesson_label}</b><span className={`chip k-${c.kind}`}>{KCH[c.kind]}</span>{tv && c.text ? <TvMarquee className="chg-mq" measureKey={c.text} speedPxPerSec={64} gapPx={48}><em>{flattenTickerText(c.text)}</em></TvMarquee> : <em>{c.text}</em>}</li>)}</ul></section>
+  const lunchBox = menu && s.phase !== 'closed' && <section className="panel lunch"><div className="tag">Mai ebéd{lunchTime ? ` (${lunchTime})` : ''}</div>{tv ? <TvVerticalMarquee measureKey={menu.text}><p>{menu.text}</p></TvVerticalMarquee> : <p>{menu.text}</p>}</section>
   const yearBox = sett.year_start && sett.year_end && <div className="year-inline"><div className="tag">Tanév haladása</div>
     <div className="yearbar"><i style={{ width: `${yp}%` }} /></div>
     <p className="meta" style={{ marginBottom: 0 }}>{yp}%, még {yearDaysLeft} tanítási nap a tanév végéig</p></div>
@@ -1171,7 +1176,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                 style={st.isHoliday ? ({ '--k': st.color, '--k2': st.color2 } as CSSProperties) : undefined}
               >
                 <span aria-hidden="true">{st.icon}</span>
-                <b>{e.title}</b>
+                <b><TvMarquee measureKey={e.title} speedPxPerSec={60} gapPx={44}>{e.title}</TvMarquee></b>
                 <small>{d > 0 ? `${d} nap` : `${Math.max(1, h)} óra`}</small>
               </li>
             )
@@ -1188,7 +1193,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                 style={st.isHoliday ? ({ '--k': st.color, '--k2': st.color2 } as CSSProperties) : undefined}
               >
                 <span aria-hidden="true">{st.isHoliday ? st.icon : '🗓️'}</span>
-                <b>{c.reason}</b>
+                <b><TvMarquee measureKey={c.reason} speedPxPerSec={60} gapPx={44}>{c.reason}</TvMarquee></b>
                 <small>{dayName(c.day, { month: 'short', day: 'numeric' })}</small>
               </li>
             )
@@ -1548,9 +1553,16 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                     onError={() => setBrokenNoticeImgs(prev => ({ ...prev, [note.images[0]]: true }))}
                   />
                 )}
-                <p key={note.id} className="flash">
-                  {note.text || (note.author ? `💬 ${note.author} képes közleménye` : '💬 Képes közlemény')}
-                </p>
+                <div key={note.id} className="ticker-body flash">
+                  <TvMarquee
+                    measureKey={`${note.id}:${note.text}`}
+                    speedPxPerSec={84}
+                    gapPx={76}
+                    separator="•"
+                  >
+                    {flattenTickerText(note.text || (note.author ? `💬 ${note.author} képes közleménye` : '💬 Képes közlemény'))}
+                  </TvMarquee>
+                </div>
               </section>
             )}
           </div>
@@ -2213,6 +2225,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                 Telepítés
               </a>
             )}
+            <a href="/extrak">Extrák</a>
             <a href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer">
               Discord
             </a>

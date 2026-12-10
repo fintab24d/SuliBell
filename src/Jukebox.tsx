@@ -4,6 +4,7 @@ import { fxSound } from './lib/sound'
 import { parseYouTubeId, cleanSongTitle } from './lib/video'
 import { voterId } from './lib/voter'
 import { DISCORD_INVITE_URL, fetchDiscordSync, postToDiscord } from './lib/discord'
+import { TvMarquee } from './TvMarquee'
 import { weekdayOf } from './lib/engine'
 import { fetchYouTubeTitle, validateMediaSubmission } from './lib/moderation'
 import { ACCOUNT_SYNC_EVENT, isEffectiveAllUnlocked, isEffectiveDj } from './lib/accountSync'
@@ -1247,8 +1248,8 @@ export default memo(function Jukebox({
             <li key={s.id} className={`${i === 0 ? 'lead' : ''}${s.vip ? ' vip' : ''}`}>
               <span className="jb-rk">{i === 0 ? '▶' : `${i + 1}.`}</span>
               <div className="jb-info">
-                <b>{cleanSongTitle(s.title)}</b>
-                {s.by && <small>küldi: {s.by} <RoleBadges roles={getRolesByName(s.by)} compact max={1} /></small>}
+                <b><TvMarquee measureKey={s.title} speedPxPerSec={60} gapPx={44}>{cleanSongTitle(s.title)}</TvMarquee></b>
+                {s.by && <small><TvMarquee measureKey={s.by} speedPxPerSec={56} gapPx={40}>küldi: {s.by} <RoleBadges roles={getRolesByName(s.by)} compact max={1} /></TvMarquee></small>}
               </div>
               <span className="jb-votes">
                 {s.vip ? '👑 VIP • ' : ''}

@@ -8,6 +8,7 @@ import { useArenaLeaderboard } from './Arena'
 import { DEFAULT_MAINT, isMaintAnnouncement, useMaintenance } from './lib/maintenance'
 import { BETA_FEATURES, isBetaAnnouncement, parseBetaLiveIds } from './lib/betaFeatures'
 import { DEFAULT_TV_DISPLAY, isTvDisplayAnnouncement, parseTvDisplayFromAnnouncements, saveTvDisplayToDb, type TvDisplayConfig, type TvSkinMode, type TvSnowMode, type TvThemeOverride } from './lib/tvDisplay'
+import { DEFAULT_EXTRAS_CONFIG, DEFAULT_EXTRAS_IMAGE, isExtrasAnnouncement, parseExtrasFromAnnouncements, saveExtrasToDb, type ExtrasConfig } from './lib/extras'
 import { saveBetaLiveIds } from './lib/betaRelease'
 import { isPartnersAnnouncement, PARTNER_ICON_OPTIONS, parsePartnersFromAnnouncements, savePartnersToDb, type PartnerSite } from './lib/partners'
 import { isKofiAnnouncement, parseKofiFromAnnouncements, saveKofiToDb, formatDonationAmount, grantDiscordVipRole } from './lib/kofi'
@@ -466,6 +467,8 @@ function Panel() {
   const [pinResetRequests, setPinResetRequests] = useState<{ id: string; player_id: string; player_name: string; note: string; created_at: string }[]>([])
   const [profileFilter, setProfileFilter] = useState('')
   const [profileBusy, setProfileBusy] = useState(false)
+  const [extrasDraft, setExtrasDraft] = useState<ExtrasConfig | null>(null)
+  const [extrasBusy, setExtrasBusy] = useState(false)
   const loadProfiles = useCallback(async () => {
     if (!d?.id) return
     const [profRes, reqRes, linkRes] = await Promise.all([
@@ -1039,13 +1042,13 @@ function Panel() {
               <section>
                 <div className="row" style={{ justifyContent: 'space-between' }}>
                   <h2>Közlemények (főoldal és TV)</h2>
-                  {(d.announcements ?? []).filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text) && !isTvDisplayAnnouncement(n.text)).length > 0 && (
-                    <button type="button" onClick={() => confirm('Biztosan törlöd az összes közleményt?') && run(supabase.from('announcements').delete().eq('school_id', d.id).not('text', 'like', '__MAINT__:%').not('text', 'like', '__PARTNERS__:%').not('text', 'like', '__KOFI__:%').not('text', 'like', '__BANNED_WORDS__:%').not('text', 'like', '__RADIO__:%').not('text', 'like', '__DJ_NOW__:%').not('text', 'like', '__BETA__:%').not('text', 'like', '__TV_DISPLAY__:%'))}>
+                  {(d.announcements ?? []).filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text) && !isTvDisplayAnnouncement(n.text) && !isExtrasAnnouncement(n.text)).length > 0 && (
+                    <button type="button" onClick={() => confirm('Biztosan törlöd az összes közleményt?') && run(supabase.from('announcements').delete().eq('school_id', d.id).not('text', 'like', '__MAINT__:%').not('text', 'like', '__PARTNERS__:%').not('text', 'like', '__KOFI__:%').not('text', 'like', '__BANNED_WORDS__:%').not('text', 'like', '__RADIO__:%').not('text', 'like', '__DJ_NOW__:%').not('text', 'like', '__BETA__:%').not('text', 'like', '__TV_DISPLAY__:%').not('text', 'like', '__EXTRAS__:%'))}>
                       Összes közlemény törlése
                     </button>
                   )}
                 </div>
-                {(d.announcements ?? []).filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text) && !isTvDisplayAnnouncement(n.text)).map(n => (
+                {(d.announcements ?? []).filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text) && !isTvDisplayAnnouncement(n.text) && !isExtrasAnnouncement(n.text)).map(n => (
                   <div className="row" key={n.id}>
                     <span>{n.text}{n.active_until ? ` (eddig: ${n.active_until})` : ''}</span>
                     <button onClick={() => setAn({ text: n.text, until: n.active_until ?? '' })}>Szerkesztés</button>
@@ -2558,6 +2561,154 @@ function Panel() {
                   </div>
                   <div className="row">
                     <a className="btn" href="/display" target="_blank" rel="noopener noreferrer">Kijelző megnyitása (/display)</a>
+                  </div>
+                </section>
+              )
+            })()}
+
+            {(() => {
+              const savedExtras = parseExtrasFromAnnouncements(d.announcements)
+              const curExtras = extrasDraft ?? savedExtras
+              const saveExtras = async (next: ExtrasConfig, okText = 'Extrák oldal mentve.') => {
+                setExtrasBusy(true)
+                try {
+                  const res = await saveExtrasToDb(d.id, next)
+                  if (res?.error) {
+                    setMsg('Hiba: ' + res.error.message)
+                    return
+                  }
+                  setExtrasDraft(null)
+                  setMsg(okText)
+                  await load()
+                } finally {
+                  setExtrasBusy(false)
+                }
+              }
+              const uploadExtrasImage = async (file: File) => {
+                setExtrasBusy(true)
+                try {
+                  const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg'
+                  const path = `${d.id}/extras-${Date.now()}.${ext}`
+                  const { error } = await supabase.storage.from('extras').upload(path, file, { contentType: file.type })
+                  if (error) {
+                    setMsg('Hiba a képfeltöltésnél: ' + error.message)
+                    return
+                  }
+                  const publicUrl = supabase.storage.from('extras').getPublicUrl(path).data.publicUrl
+                  const next = { ...curExtras, imageUrl: publicUrl }
+                  setExtrasDraft(next)
+                  await saveExtras(next, 'Extrák kép feltöltve és mentve.')
+                } finally {
+                  setExtrasBusy(false)
+                }
+              }
+              return (
+                <section>
+                  <div className="row" style={{ justifyContent: 'space-between' }}>
+                    <h2>Extrák oldal (/extrak) tartalma</h2>
+                    <button
+                      type="button"
+                      disabled={extrasBusy}
+                      onClick={() => void saveExtras(DEFAULT_EXTRAS_CONFIG, 'Extrák oldal visszaállítva az alapértelmezettre.')}
+                    >
+                      Alaphelyzet visszaállítása
+                    </button>
+                  </div>
+                  <p className="hint">
+                    Itt tudod commit és újratelepítés nélkül azonnal módosítani a /extrak oldal feliratait és képét.
+                  </p>
+                  <div className="row">
+                    Felső jelvény
+                    <input
+                      placeholder="Üresen hagyva rejtve marad"
+                      value={curExtras.badge}
+                      onChange={e => setExtrasDraft({ ...curExtras, badge: e.target.value })}
+                    />
+                    Főcím
+                    <input
+                      value={curExtras.title}
+                      onChange={e => setExtrasDraft({ ...curExtras, title: e.target.value })}
+                    />
+                  </div>
+                  <div className="row">
+                    <textarea
+                      rows={3}
+                      style={{ width: '100%', minWidth: '18rem' }}
+                      placeholder="Leírás / felirat"
+                      value={curExtras.subtitle}
+                      onChange={e => setExtrasDraft({ ...curExtras, subtitle: e.target.value })}
+                    />
+                  </div>
+                  <div className="row">
+                    Kép URL
+                    <input
+                      style={{ minWidth: '18rem', flex: 1 }}
+                      placeholder="https://... vagy /extrak-sneak-peek.jpg (üres = nincs kép)"
+                      value={curExtras.imageUrl}
+                      onChange={e => setExtrasDraft({ ...curExtras, imageUrl: e.target.value })}
+                    />
+                    <label>
+                      Kép feltöltése
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        disabled={extrasBusy}
+                        onChange={e => {
+                          const f = e.target.files?.[0]
+                          if (f) void uploadExtrasImage(f)
+                          e.target.value = ''
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <div className="row">
+                    Kép alatti segédszöveg
+                    <input
+                      style={{ minWidth: '16rem', flex: 1 }}
+                      placeholder="Üresen hagyva rejtve marad"
+                      value={curExtras.imageCaption}
+                      onChange={e => setExtrasDraft({ ...curExtras, imageCaption: e.target.value })}
+                    />
+                  </div>
+                  {curExtras.imageUrl && (
+                    <div className="row">
+                      <img
+                        src={curExtras.imageUrl}
+                        alt="Extrák előnézet"
+                        style={{ maxHeight: 110, borderRadius: 8, border: '1px solid var(--adm-border)' }}
+                      />
+                    </div>
+                  )}
+                  <div className="row">
+                    <button
+                      type="button"
+                      className="adm-btn-primary"
+                      disabled={extrasBusy}
+                      onClick={() => void saveExtras(curExtras)}
+                    >
+                      Mentés
+                    </button>
+                    {curExtras.imageUrl !== DEFAULT_EXTRAS_IMAGE && (
+                      <button
+                        type="button"
+                        disabled={extrasBusy}
+                        onClick={() => setExtrasDraft({ ...curExtras, imageUrl: DEFAULT_EXTRAS_IMAGE })}
+                      >
+                        Alapértelmezett kép
+                      </button>
+                    )}
+                    {curExtras.imageUrl !== '' && (
+                      <button
+                        type="button"
+                        disabled={extrasBusy}
+                        onClick={() => setExtrasDraft({ ...curExtras, imageUrl: '' })}
+                      >
+                        Kép elrejtése
+                      </button>
+                    )}
+                    <a className="btn" href="/extrak" target="_blank" rel="noopener noreferrer">
+                      Oldal megnyitása (/extrak)
+                    </a>
                   </div>
                 </section>
               )

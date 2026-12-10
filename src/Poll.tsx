@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useState } from 'react'
 import { supabase } from './lib/supabase'
 import { voterId, setVoterId, resetVoterId } from './lib/voter'
+import { TvMarquee } from './TvMarquee'
 
 export { voterId, setVoterId, resetVoterId }
 
@@ -71,11 +72,11 @@ export const PollCard = memo(function PollCard({ poll, counts, tv, qr, onVoted }
   const showBars = tv || mine != null
   return <section className="panel poll full">
     <div className="tag">Szavazás</div>
-    <h2>{poll.question}</h2>
+    <h2>{tv ? <TvMarquee measureKey={poll.question} speedPxPerSec={62} gapPx={48}>{poll.question}</TvMarquee> : poll.question}</h2>
     <div className="pollopts">
       {poll.options.map((o, i) => showBars
         ? <div key={i} className={`pbar ${counts[i] === top && top > 0 ? 'lead' : ''}`} style={{ '--c': COL[i], '--w': `${total ? Math.round((counts[i] ?? 0) / total * 100) : 0}%` } as any}>
-            <i /><span>{mine === i ? `✓ ${o}` : o}</span><b>{total ? Math.round((counts[i] ?? 0) / total * 100) : 0}%</b></div>
+            <i /><span>{tv ? <TvMarquee measureKey={o} speedPxPerSec={58} gapPx={40}>{mine === i ? `✓ ${o}` : o}</TvMarquee> : (mine === i ? `✓ ${o}` : o)}</span><b>{total ? Math.round((counts[i] ?? 0) / total * 100) : 0}%</b></div>
         : <button key={i} className="popt" style={{ '--c': COL[i] } as any} onClick={() => vote(i)}>{o}</button>)}
     </div>
     {err && <p className="meta">{err}</p>}

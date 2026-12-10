@@ -7607,3 +7607,221 @@ html[data-admin-simple="1"][data-theme="light"] .adm-badge.err { color: #b91c1c;
 .notice-lightbox-actions button:hover {
   border-color: var(--next);
 }
+
+/* ==================== /display HÍRADÓS SZÖVEGPÖRGETÉS (MARQUEE) ==================== */
+.tv-mq {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.tv-mq.is-scrolling {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 18px, #000 calc(100% - 18px), transparent 100%);
+}
+.tv-mq-track {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+  will-change: transform;
+}
+.tv-mq.is-scrolling .tv-mq-track {
+  animation: tvMarqueeScroll var(--mq-dur, 12s) linear 1s infinite;
+}
+.tv-mq-item {
+  display: inline-block;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.tv-mq-sep {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.45;
+  font-size: 0.78em;
+  user-select: none;
+}
+@keyframes tvMarqueeScroll {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(calc(-1 * var(--mq-shift, 0px)), 0, 0); }
+}
+
+.tv-vmq {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+.tv-vmq.is-scrolling {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 10px), transparent 100%);
+}
+.tv-vmq-track {
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+}
+.tv-vmq.is-scrolling .tv-vmq-track {
+  animation: tvVertMarqueeScroll var(--vmq-dur, 12s) linear 1.2s infinite;
+}
+.tv-vmq-item {
+  flex-shrink: 0;
+}
+@keyframes tvVertMarqueeScroll {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(0, calc(-1 * var(--vmq-shift, 0px)), 0); }
+}
+
+.ticker-body {
+  flex: 1 1 0;
+  min-width: 0;
+  font: 700 clamp(1.3rem, calc(var(--tvs, 1) * min(3vh, 2.1vw)), 2.45rem)/1.2 var(--f);
+}
+.tv .chg li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.tv .chg li b,
+.tv .chg li .chip {
+  flex-shrink: 0;
+}
+.chg-mq {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.chg-mq em {
+  font-style: normal;
+  opacity: 0.92;
+}
+.tv .lunch .tv-vmq {
+  flex: 1 1 0;
+  min-height: 0;
+}
+.tv .lunch .tv-vmq p {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+  overflow: visible;
+}
+.tv-info-list li b,
+.tv-jb .jb-info b,
+.tv-jb .jb-info small,
+.tv .poll h2,
+.tv .pbar span {
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-mq.is-scrolling .tv-mq-track,
+  .tv-vmq.is-scrolling .tv-vmq-track {
+    animation: none;
+  }
+}
+
+/* ==================== /extrak OLDAL (HAMAROSAN + SNEAK PEEK) ==================== */
+.extras-page {
+  max-width: 820px;
+  margin: 0 auto;
+  padding: 20px 16px 48px;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.extras-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.extras-hdr .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+  font-size: 1.25rem;
+}
+.extras-hdr .brand-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+.extras-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: clamp(20px, 4vw, 36px);
+}
+.extras-card h1 {
+  margin: 0;
+  font-size: clamp(1.6rem, 3.6vw, 2.35rem);
+}
+.extras-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-weight: 800;
+  font-size: 0.88rem;
+  letter-spacing: 0.04em;
+  color: var(--next);
+  border: 1px solid color-mix(in srgb, var(--next) 50%, transparent);
+  background: color-mix(in srgb, var(--next) 14%, transparent);
+}
+.extras-lead {
+  margin: 0;
+  max-width: 560px;
+  color: var(--mut);
+  font-size: 1.04rem;
+  line-height: 1.55;
+}
+.extras-sneak-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 640px);
+  padding: 8px;
+  border-radius: 16px;
+  border: 1.5px solid color-mix(in srgb, var(--next) 45%, var(--line));
+  background: color-mix(in srgb, var(--panel) 80%, #050814);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+  cursor: zoom-in;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+.extras-sneak-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--next);
+}
+.extras-sneak-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 440px;
+  object-fit: cover;
+  border-radius: 11px;
+}
+.extras-sneak-cap {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--mut);
+}
+.extras-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 4px;
+}
+.extras-actions a {
+  text-decoration: none;
+}

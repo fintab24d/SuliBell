@@ -596,4 +596,54 @@ ok('vibeSeason: ünnepi reakciók naptól napig nov. 29. és dec. 26. között',
   assert.equal(isFestiveVibeSeason(''), false)
 })
 
+const { flattenTickerText, calcTvNoteHoldMs, pickActiveTvNote } = await import('../src/lib/tvTicker.ts')
+ok('tvTicker: hírsáv szövegsimítás és dinamikus közlemény-időzítés', () => {
+  assert.equal(flattenTickerText('Első sor\nMásodik   sor'), 'Első sor • Második sor')
+  assert.equal(calcTvNoteHoldMs('Rövid közlemény'), 10_000)
+  const longText = 'A'.repeat(160)
+  assert.equal(calcTvNoteHoldMs(longText), 24_000)
+  assert.equal(calcTvNoteHoldMs('B'.repeat(500)), 45_000)
+
+  const list = [{ id: 'a', text: 'Rövid' }, { id: 'b', text: longText }]
+  assert.equal(pickActiveTvNote([], 0), null)
+  assert.equal(pickActiveTvNote(list, 5_000)?.id, 'a')
+  assert.equal(pickActiveTvNote(list, 15_000)?.id, 'b')
+  assert.equal(pickActiveTvNote(list, 34_000)?.id, 'a')
+})
+
+const {
+  DEFAULT_EXTRAS_CONFIG,
+  EXTRAS_PREFIX,
+  isExtrasAnnouncement,
+  normalizeExtrasConfig,
+  parseExtrasFromAnnouncements,
+} = await import('../src/lib/extras.ts')
+ok('extras: __EXTRAS__ parse, üres mezők és URL-validáció', () => {
+  assert.equal(isExtrasAnnouncement(`${EXTRAS_PREFIX}{}`), true)
+  assert.equal(isExtrasAnnouncement('Normál közlemény'), false)
+  assert.deepEqual(parseExtrasFromAnnouncements([]), DEFAULT_EXTRAS_CONFIG)
+
+  const custom = parseExtrasFromAnnouncements([
+    {
+      text: `${EXTRAS_PREFIX}${JSON.stringify({
+        badge: '',
+        title: 'Új Extrák',
+        subtitle: 'Hamarosan érkeznek a csomagok!',
+        imageUrl: 'https://example.com/kep.png',
+        imageCaption: '',
+      })}`,
+    },
+  ])
+  assert.equal(custom.badge, '')
+  assert.equal(custom.title, 'Új Extrák')
+  assert.equal(custom.subtitle, 'Hamarosan érkeznek a csomagok!')
+  assert.equal(custom.imageUrl, 'https://example.com/kep.png')
+  assert.equal(custom.imageCaption, '')
+
+  const badUrl = normalizeExtrasConfig({ imageUrl: 'javascript:alert(1)' })
+  assert.equal(badUrl.imageUrl, DEFAULT_EXTRAS_CONFIG.imageUrl)
+  const hiddenImg = normalizeExtrasConfig({ imageUrl: '' })
+  assert.equal(hiddenImg.imageUrl, '')
+})
+
 console.log(`TZ=${process.env.TZ ?? '(rendszer)'}: ${n} teszt OK`)
