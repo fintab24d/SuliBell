@@ -16,6 +16,8 @@ export interface DiscordSongItem {
 export interface DiscordAnnouncementItem {
   id: string
   text: string
+  caption?: string
+  images?: string[]
   author: string
   at: number
 }

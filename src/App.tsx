@@ -68,6 +68,8 @@ import { useAnimatedGameFocus, useGameFocusActive } from './lib/gameFocus'
 import { OPEN_QUICK_ADMIN_EVENT } from './lib/accountSync'
 import { PlayerProfileCard } from './PlayerProfileCard'
 import { DISCORD_INVITE_URL, fetchDiscordSync, type DiscordAnnouncementItem } from './lib/discord'
+import { isFestiveVibeSeason } from './lib/vibeSeason'
+import { normalizeAnnouncementNote, type AnnouncementNote } from './lib/announcements'
 import { updateSandbox, useSandbox, type SandboxConfig } from './lib/sandbox'
 import { useSchool } from './lib/useSchool'
 import { serverNowMs, startServerTimeSync, subscribeServerTime } from './lib/serverTime'
@@ -612,6 +614,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     applyHolidayDom(xmasPreviewActive ? 'christmas' : tvApp.holidayTheme, tvApp.santaFrame)
   }, [tv, tvApp.vipTheme, tvApp.holidayTheme, tvApp.santaFrame, xmasPreviewActive])
   const isXmasSkin = tv ? (tvApp.isXmasSkin || xmasPreviewActive) : (advent.activeTheme === 'christmas' || xmasPreviewActive)
+  const isFestiveVibes = isFestiveVibeSeason(sandbox && z?.date ? z.date : advent.serverDate) || xmasPreviewActive
   const showBrandHoliday = tv ? (tvApp.brandHoliday || xmasPreviewActive) : (isXmasSkin || advent.santaFrameActive)
   const showXmasAfterDec5 = tv
     ? (!effectivePotato && (tvApp.xmasDecorAfterDec5 || (xmasPreviewActive && tvDisplay.holidayDecor)))
@@ -649,7 +652,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     needAll || (!tv && activeTab === 'home') ? data?.id : undefined,
     z?.date ?? '',
     !!data?.settings.sound_enabled && audioOn,
-    isXmasSkin
+    isFestiveVibes
   )
   const isWeekendDay = !!z && (z.weekday === 6 || z.weekday === 7)
   const isMorningMusic = !!state && state.phase === 'before' && !!z && z.secs >= MUSIC_MORNING_START
@@ -729,6 +732,16 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     : liveMaint
   const maintSeenRef = useRef<{ on: boolean; startsAt: number; deadline: number }>({ on: false, startsAt: 0, deadline: 0 })
   const [discordNotes, setDiscordNotes] = useState<DiscordAnnouncementItem[]>([])
+  const [previewNoticeImg, setPreviewNoticeImg] = useState<string | null>(null)
+  const [brokenNoticeImgs, setBrokenNoticeImgs] = useState<Record<string, boolean>>({})
+  useEffect(() => {
+    if (!previewNoticeImg) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPreviewNoticeImg(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [previewNoticeImg])
   useEffect(() => {
     let alive = true
     let lastWakeAt = 0
@@ -858,9 +871,22 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       ]
     }).sort((x: any, y: any) => x.t - y.t)
 
-    const notes = ((data.announcements ?? []) as { id: string; text: string; active_until: string | null }[])
+    const notes: AnnouncementNote[] = ((data.announcements ?? []) as { id: string; text: string; active_until: string | null }[])
       .filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text) && !isTvDisplayAnnouncement(n.text) && (!n.active_until || n.active_until >= curDate))
-      .concat(discordNotes.map(dn => ({ id: dn.id, text: dn.text, active_until: null })))
+      .map(n => normalizeAnnouncementNote({ id: n.id, text: n.text, active_until: n.active_until }))
+      .concat(
+        discordNotes.map(dn =>
+          normalizeAnnouncementNote({
+            id: dn.id,
+            text: dn.text,
+            caption: dn.caption,
+            images: dn.images,
+            author: dn.author,
+            active_until: null,
+          }),
+        ),
+      )
+      .filter((x): x is AnnouncementNote => x !== null)
 
     const startDay = curPhase === 'after' || curPhase === 'closed' ? addDays(curDate, 1) : curDate
     const isClosedOnWinterTarget = (data.closed as { day: string }[]).some(c => c.day === WINTER_BREAK_DATE)
@@ -1487,7 +1513,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                   )}
                   <div className="tv-subgrid">
                     {!vid && lunchBox}
-                    <VibePanel counts={vibeCounts} onSend={sendVibe} cooldown={vibeCooldown} tv christmas={isXmasSkin} />
+                    <VibePanel counts={vibeCounts} onSend={sendVibe} cooldown={vibeCooldown} tv christmas={isFestiveVibes} />
                     <Jukebox schoolId={data.id} day={z.date} breakKey={curJukeboxBreakKey} tv playedIds={musicSync.startedWishIds} nowPlayingId={musicSync.nowPlayingWishId} />
                     {tvInfoCard}
                   </div>
@@ -1499,7 +1525,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                   {restBox || (events[0] && evCard(events[0], 0))}
                   <div className="tv-subgrid">
                     {offCard}
-                    <VibePanel counts={vibeCounts} onSend={sendVibe} cooldown={vibeCooldown} tv christmas={isXmasSkin} />
+                    <VibePanel counts={vibeCounts} onSend={sendVibe} cooldown={vibeCooldown} tv christmas={isFestiveVibes} />
                     <Jukebox schoolId={data.id} day={z.date} breakKey={curJukeboxBreakKey} tv playedIds={musicSync.startedWishIds} nowPlayingId={musicSync.nowPlayingWishId} />
                     {tvInfoCard}
                   </div>
@@ -1510,7 +1536,23 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
 
           <div className="tv-bottom">
             {strip && <div className="stripbox">{strip}</div>}
-            {note && <section className="ticker"><span>Közlemény</span><p key={note.id} className="flash">{note.text}</p></section>}
+            {note && (
+              <section className="ticker">
+                <span>Közlemény</span>
+                {note.images[0] && !brokenNoticeImgs[note.images[0]] && (
+                  <img
+                    className="ticker-thumb"
+                    src={note.images[0]}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    onError={() => setBrokenNoticeImgs(prev => ({ ...prev, [note.images[0]]: true }))}
+                  />
+                )}
+                <p key={note.id} className="flash">
+                  {note.text || (note.author ? `💬 ${note.author} képes közleménye` : '💬 Képes közlemény')}
+                </p>
+              </section>
+            )}
           </div>
 
           {overlay}
@@ -1765,7 +1807,36 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               {notes.length > 0 && (
                 <section className="panel">
                   <div className="tag">Közlemények</div>
-                  {notes.slice(0, 4).map(n => <p className="notice" key={n.id}>{n.text}</p>)}
+                  {notes.slice(0, 4).map(n => {
+                    const imgs = n.images.filter(u => !brokenNoticeImgs[u])
+                    return (
+                      <div className="notice" key={n.id}>
+                        {n.text && <p className="notice-text">{n.text}</p>}
+                        {!n.text && n.author && <div className="notice-meta">💬 {n.author}</div>}
+                        {imgs.length > 0 && (
+                          <div className={`notice-media${imgs.length > 1 ? ' multi' : ''}`}>
+                            {imgs.map(url => (
+                              <button
+                                key={url}
+                                type="button"
+                                className="notice-img-btn"
+                                onClick={() => setPreviewNoticeImg(url)}
+                                title="Kattints a nagyításhoz"
+                              >
+                                <img
+                                  src={url}
+                                  alt={n.text || 'Közlemény képe'}
+                                  loading="lazy"
+                                  referrerPolicy="no-referrer"
+                                  onError={() => setBrokenNoticeImgs(prev => ({ ...prev, [url]: true }))}
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
                 </section>
               )}
 
@@ -1785,7 +1856,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
             {/* 3. OSZLOP (JOBB): Ko-fi Támogatás, Élő Hangulatfal, Zenegép, Mini-Aréna, Szavazás */}
             <div className="dash-col col-side">
               {kofiBox}
-              <VibePanel counts={vibeCounts} onSend={sendVibe} cooldown={vibeCooldown} christmas={isXmasSkin} />
+              <VibePanel counts={vibeCounts} onSend={sendVibe} cooldown={vibeCooldown} christmas={isFestiveVibes} />
               <PlayerProfileCard schoolId={data.id} compact />
 
               <Jukebox schoolId={data.id} day={z.date} breakKey={curJukeboxBreakKey} sound={!!data.settings.sound_enabled && audioOn} christmas={isXmasSkin} playedIds={musicSync.startedWishIds} nowPlayingId={musicSync.nowPlayingWishId} djNow={djNow} />
@@ -1917,7 +1988,36 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               {notes.length > 0 && (
                 <section className="panel">
                   <div className="tag">Közlemények</div>
-                  {notes.slice(0, 4).map(n => <p className="notice" key={n.id}>{n.text}</p>)}
+                  {notes.slice(0, 4).map(n => {
+                    const imgs = n.images.filter(u => !brokenNoticeImgs[u])
+                    return (
+                      <div className="notice" key={n.id}>
+                        {n.text && <p className="notice-text">{n.text}</p>}
+                        {!n.text && n.author && <div className="notice-meta">💬 {n.author}</div>}
+                        {imgs.length > 0 && (
+                          <div className={`notice-media${imgs.length > 1 ? ' multi' : ''}`}>
+                            {imgs.map(url => (
+                              <button
+                                key={url}
+                                type="button"
+                                className="notice-img-btn"
+                                onClick={() => setPreviewNoticeImg(url)}
+                                title="Kattints a nagyításhoz"
+                              >
+                                <img
+                                  src={url}
+                                  alt={n.text || 'Közlemény képe'}
+                                  loading="lazy"
+                                  referrerPolicy="no-referrer"
+                                  onError={() => setBrokenNoticeImgs(prev => ({ ...prev, [url]: true }))}
+                                />
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
                 </section>
               )}
 
@@ -1925,7 +2025,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               {kofiBox}
 
               {/* Élő Hangulat- és Reakciófal a főoldalon */}
-              <VibePanel counts={vibeCounts} onSend={sendVibe} cooldown={vibeCooldown} christmas={isXmasSkin} />
+              <VibePanel counts={vibeCounts} onSend={sendVibe} cooldown={vibeCooldown} christmas={isFestiveVibes} />
 
               {/* A nap gondolata / érdekesség a főoldalon */}
               <Daily day={z.date} />
@@ -2283,6 +2383,27 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       )}
       {fx && <FinalCount phase={s.phase} remaining={Math.ceil(s.remaining)} />}
       {fx && <BellFlash bellKey={key} elapsed={s.elapsed} day={z.date} phase={s.phase} label={s.current?.label} />}
+      {!tv && previewNoticeImg && (
+        <div
+          className="notice-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Közlemény kép előnézet"
+          onClick={() => setPreviewNoticeImg(null)}
+        >
+          <div className="notice-lightbox-inner" onClick={e => e.stopPropagation()}>
+            <img src={previewNoticeImg} alt="Közlemény nagyított képe" referrerPolicy="no-referrer" />
+            <div className="notice-lightbox-actions">
+              <a href={previewNoticeImg} target="_blank" rel="noopener noreferrer">
+                ↗ Eredeti kép
+              </a>
+              <button type="button" onClick={() => setPreviewNoticeImg(null)}>
+                ✕ Bezárás
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {!isUpdating && !overlay && !gameFocusActive && !adventModal.open && !vipModal.open && !myModalOpen && !profileModalOpen && (
         <ScrollCue layoutKey={`${layoutMode}:${activeTab}`} />
       )}

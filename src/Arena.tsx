@@ -9,6 +9,7 @@ import { normalizePlayerNameKey } from './lib/playerProfile'
 import { useAnimatedGameFocus, useBetaFeature } from './lib/gameFocus'
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
 import { RoleBadges, usePlayerDirectory } from './lib/usePlayerDirectory'
+import { sanitizeArenaScore } from './lib/arenaScore'
 
 export type ArenaMode = 'reflex' | 'quiz' | 'snake'
 export type ReflexDiff = 'easy' | 'normal' | 'hard' | 'extreme'
@@ -329,9 +330,15 @@ function mergeLeaderboard(existing: LeaderEntry[], incoming: LeaderEntry): Leade
       byName.set(nKey, item)
     }
   }
-  return Array.from(byName.values())
-    .sort((a, b) => b.score - a.score || a.at - b.at)
-    .slice(0, 24)
+  const sorted = Array.from(byName.values()).sort((a, b) => b.score - a.score || a.at - b.at)
+  const counts: Record<ArenaMode, number> = { reflex: 0, quiz: 0, snake: 0 }
+  const out: LeaderEntry[] = []
+  for (const item of sorted) {
+    if (counts[item.mode] >= 15) continue
+    counts[item.mode]++
+    out.push(item)
+  }
+  return out
 }
 
 export function useArenaLeaderboard(schoolId: string | undefined, day: string) {
@@ -484,7 +491,8 @@ export function useArenaLeaderboard(schoolId: string | undefined, day: string) {
   }, [schoolId, day])
 
   const submitScore = useCallback((name: string, mode: ArenaMode, score: number) => {
-    if (score <= 0) return
+    const cleanScore = sanitizeArenaScore(score)
+    if (cleanScore <= 0) return
     const validation = validatePlayerName(name, true)
     if (!validation.valid || !validation.cleanName) return
     const cleanName = validation.cleanName
@@ -492,7 +500,7 @@ export function useArenaLeaderboard(schoolId: string | undefined, day: string) {
       playerId: voterId(),
       name: cleanName,
       mode,
-      score,
+      score: cleanScore,
       at: Date.now(),
     }
 
@@ -521,7 +529,9 @@ export function useArenaLeaderboard(schoolId: string | undefined, day: string) {
         p_name: entry.name,
         p_mode: entry.mode,
         p_score: entry.score,
-      }).then(() => {})
+      }).then(({ error }) => {
+        if (error) console.warn('[Arena] submit_arena_score hiba:', error.message)
+      })
     }
   }, [schoolId, day])
 

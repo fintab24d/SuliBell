@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as PE } from 'react'
 import { ACCOUNT_SYNC_EVENT, isEffectiveAllUnlocked, recordBestScore } from './lib/accountSync'
+import { calcSnakePoints, SNAKE_PTS_PER_APPLE } from './lib/arenaScore'
 import { botDir, drawSnakeBoard, newGame, step, type G, type P, type SnakeSkin } from './lib/snake'
 import { getAdventUnlocked, loadAdventState, saveAdventState } from './lib/advent'
 import type { ChampionTier } from './lib/champions'
@@ -158,11 +159,8 @@ export default function SnakeGame({
     try { localStorage.setItem('snake-diff', d) } catch { /* ignore */ }
   }
 
-  const ptsPerApple = SNAKE_DIFFS.find(d => d.id === diff)?.ptsPerApple ?? 15
-  const calcPoints = (appleCount: number, d: SnakeDiff) => {
-    const mult = SNAKE_DIFFS.find(x => x.id === d)?.ptsPerApple ?? 15
-    return Math.min(5000, appleCount * mult)
-  }
+  const ptsPerApple = SNAKE_PTS_PER_APPLE[diff] ?? 15
+  const calcPoints = (appleCount: number, d: SnakeDiff) => calcSnakePoints(appleCount, d)
   const score = calcPoints(apples, diff)
 
   const onStartRef = useRef(onStartPlay)

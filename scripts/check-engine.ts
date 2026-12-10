@@ -546,4 +546,54 @@ ok('tvDisplay: __TV_DISPLAY__ parse és központi megjelenés-feloldás', () => 
   assert.equal(potatoTv.xmasDecorAfterDec5, false)
 })
 
+const { ARENA_MAX_SCORE, calcSnakePoints, sanitizeArenaScore } = await import('../src/lib/arenaScore.ts')
+ok('arenaScore: extrém Snake 6000+ pont és Aréna pontszám-szanitizálás', () => {
+  assert.equal(calcSnakePoints(160, 'extreme'), 6400)
+  assert.equal(calcSnakePoints(305, 'extreme'), 12200)
+  assert.equal(calcSnakePoints(-5, 'extreme'), 0)
+  assert.equal(sanitizeArenaScore(6500), 6500)
+  assert.equal(sanitizeArenaScore(25000), 25000)
+  assert.equal(sanitizeArenaScore(0), 0)
+  assert.equal(sanitizeArenaScore(-10), 0)
+  assert.equal(sanitizeArenaScore(Number.NaN), 0)
+  assert.equal(sanitizeArenaScore(ARENA_MAX_SCORE + 5000), ARENA_MAX_SCORE)
+})
+
+const { isDirectImageUrl, normalizeAnnouncementNote } = await import('../src/lib/announcements.ts')
+ok('announcements: Discord képes közlemények és inline kép-URL-ek feloldása', () => {
+  const signed = 'https://cdn.discordapp.com/attachments/111/222/plakat.png?ex=1234&is=5678&hm=abcd'
+  assert.equal(isDirectImageUrl(signed), true)
+  assert.equal(isDirectImageUrl('http://cdn.discordapp.com/attachments/1/2/a.png'), false)
+
+  const imgOnly = normalizeAnnouncementNote({
+    id: 'dc-1',
+    text: '💬 Péter képet osztott meg',
+    caption: '',
+    images: [signed],
+    author: 'Péter',
+  })
+  assert.ok(imgOnly)
+  assert.equal(imgOnly.text, '')
+  assert.deepEqual(imgOnly.images, [signed])
+  assert.equal(imgOnly.author, 'Péter')
+
+  const inline = normalizeAnnouncementNote({
+    id: 'db-1',
+    text: `Holnap nincs első óra! https://sulibell.com/plakat.webp`,
+  })
+  assert.ok(inline)
+  assert.equal(inline.text, 'Holnap nincs első óra!')
+  assert.deepEqual(inline.images, ['https://sulibell.com/plakat.webp'])
+})
+
+const { isFestiveVibeSeason } = await import('../src/lib/vibeSeason.ts')
+ok('vibeSeason: ünnepi reakciók naptól napig nov. 29. és dec. 26. között', () => {
+  assert.equal(isFestiveVibeSeason('2026-11-28'), false)
+  assert.equal(isFestiveVibeSeason('2026-11-29'), true)
+  assert.equal(isFestiveVibeSeason('2026-12-10'), true)
+  assert.equal(isFestiveVibeSeason('2026-12-26'), true)
+  assert.equal(isFestiveVibeSeason('2026-12-27'), false)
+  assert.equal(isFestiveVibeSeason(''), false)
+})
+
 console.log(`TZ=${process.env.TZ ?? '(rendszer)'}: ${n} teszt OK`)

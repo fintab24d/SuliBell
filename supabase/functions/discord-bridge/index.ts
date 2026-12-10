@@ -2441,18 +2441,116 @@ Deno.serve(async (req: Request) => {
         }
       }
 
+const ANN_IMG_EXT_RE = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i
+
+function isAnnHttpsUrl(raw: unknown): raw is string {
+  if (typeof raw !== 'string') return false
+  const s = raw.trim()
+  if (!s.startsWith('https://')) return false
+  try {
+    return new URL(s).protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+function isAnnDirectImageUrl(raw: string): boolean {
+  if (!isAnnHttpsUrl(raw)) return false
+  try {
+    return ANN_IMG_EXT_RE.test(new URL(raw.trim()).pathname)
+  } catch {
+    return false
+  }
+}
+
+function extractDiscordMessageImages(m: any): string[] {
+  const out: string[] = []
+  const seen = new Set<string>()
+  const push = (raw: unknown) => {
+    if (out.length >= 6 || !isAnnHttpsUrl(raw)) return
+    const url = raw.trim()
+    if (seen.has(url)) return
+    seen.add(url)
+    out.push(url)
+  }
+
+  const collectFromObj = (obj: any) => {
+    if (!obj || typeof obj !== 'object') return
+    if (Array.isArray(obj.attachments)) {
+      for (const att of obj.attachments) {
+        if (!att || typeof att !== 'object') continue
+        const url = isAnnHttpsUrl(att.url) ? att.url.trim() : isAnnHttpsUrl(att.proxy_url) ? att.proxy_url.trim() : ''
+        if (!url) continue
+        const ct = typeof att.content_type === 'string' ? att.content_type.toLowerCase() : ''
+        let isImg = ct.startsWith('image/')
+        if (!isImg && typeof att.filename === 'string' && ANN_IMG_EXT_RE.test(att.filename)) isImg = true
+        if (!isImg && isAnnDirectImageUrl(url)) isImg = true
+        if (!isImg && Number(att.width) > 0 && Number(att.height) > 0 && !ct.startsWith('video/')) isImg = true
+        if (isImg) push(url)
+      }
+    }
+    if (Array.isArray(obj.embeds)) {
+      for (const emb of obj.embeds) {
+        if (!emb || typeof emb !== 'object') continue
+        if (isAnnHttpsUrl(emb?.image?.url)) push(emb.image.url)
+        else if (isAnnHttpsUrl(emb?.image?.proxy_url)) push(emb.image.proxy_url)
+        if (emb?.type === 'image' || emb?.type === 'gifv') {
+          if (isAnnHttpsUrl(emb?.thumbnail?.url)) push(emb.thumbnail.url)
+          else if (isAnnHttpsUrl(emb?.thumbnail?.proxy_url)) push(emb.thumbnail.proxy_url)
+        }
+      }
+    }
+    const stickers = Array.isArray(obj.sticker_items) ? obj.sticker_items : Array.isArray(obj.stickers) ? obj.stickers : []
+    for (const st of stickers) {
+      const id = st?.id ? String(st.id) : ''
+      const fmt = Number(st?.format_type)
+      if (id && (fmt === 1 || fmt === 2 || fmt === 4)) {
+        push(`https://media.discordapp.net/stickers/${id}.${fmt === 4 ? 'gif' : 'png'}?size=320`)
+      }
+    }
+    const txt = String(obj.content || '')
+    for (const rawTok of txt.match(/https:\/\/\S+/gi) ?? []) {
+      const cleaned = rawTok.replace(/[),.;!?]+$/, '')
+      if (isAnnDirectImageUrl(cleaned)) push(cleaned)
+    }
+  }
+
+  collectFromObj(m)
+  if (Array.isArray(m?.message_snapshots)) {
+    for (const snap of m.message_snapshots) {
+      collectFromObj(snap?.message)
+    }
+  }
+  return out
+}
+
       if (chMap.announcements) {
         const msgs: any[] = await discordApi(`/channels/${chMap.announcements}/messages?limit=10`).catch(() => [])
         for (const m of msgs) {
           if (m.author?.bot) continue
-          const txt = String(m.content || '').trim()
-          if (!txt) continue
+          const rawTxt = String(m.content || m.message_snapshots?.[0]?.message?.content || '').trim()
+          const images = extractDiscordMessageImages(m)
+          if (!rawTxt && images.length === 0) continue
           const createdMs = Date.parse(m.timestamp) || Date.now()
           if (Date.now() - createdMs > 7 * 86400_000) continue
           const author = m.member?.nick || m.author?.global_name || m.author?.username || 'Discord'
+          const imgSet = new Set(images)
+          const caption = rawTxt
+            .split(/(\s+)/)
+            .filter(tok => {
+              if (!tok || /^\s+$/.test(tok)) return true
+              const cleaned = tok.replace(/[),.;!?]+$/, '')
+              return !imgSet.has(cleaned)
+            })
+            .join('')
+            .replace(/[ \t]{2,}/g, ' ')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim()
           announcements.push({
             id: `dc-ann-${m.id}`,
-            text: `💬 ${txt}`,
+            text: caption ? `💬 ${caption}` : `💬 ${author} képet osztott meg`,
+            caption,
+            images,
             author,
             at: createdMs,
           })
@@ -2500,12 +2598,16 @@ Deno.serve(async (req: Request) => {
       if (kind === 'announcement' && chMap.announcements) {
         const text = String(body.text || '').trim()
         const until = body.until ? String(body.until).trim() : ''
+        const firstImgUrl = (text.match(/https:\/\/\S+/gi) ?? [])
+          .map(u => u.replace(/[),.;!?]+$/, ''))
+          .find(u => isAnnDirectImageUrl(u))
         await discordApi(`/channels/${chMap.announcements}/messages`, 'POST', {
           embeds: [
             {
               title: '📢 Új SuliBell közlemény',
               description: text,
               color: 0x2de2ff,
+              ...(firstImgUrl ? { image: { url: firstImgUrl } } : {}),
               footer: { text: until ? `Érvényes eddig: ${until} • SuliBell` : 'SuliBell Közlemény' },
               timestamp: new Date().toISOString(),
             },
