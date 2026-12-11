@@ -2526,8 +2526,12 @@ function extractDiscordMessageImages(m: any): string[] {
 
       if (chMap.announcements) {
         const msgs: any[] = await discordApi(`/channels/${chMap.announcements}/messages?limit=10`).catch(() => [])
-        for (const m of msgs) {
-          if (m.author?.bot) continue
+        const sortedMsgs = [...msgs].sort((a, b) => (Date.parse(b?.timestamp) || 0) - (Date.parse(a?.timestamp) || 0))
+        for (const m of sortedMsgs) {
+          if (m.author?.bot) {
+            if (String(m.embeds?.[0]?.title || '').includes('Új SuliBell közlemény')) break
+            continue
+          }
           const rawTxt = String(m.content || m.message_snapshots?.[0]?.message?.content || '').trim()
           const images = extractDiscordMessageImages(m)
           if (!rawTxt && images.length === 0) continue
@@ -2554,6 +2558,7 @@ function extractDiscordMessageImages(m: any): string[] {
             author,
             at: createdMs,
           })
+          break
         }
       }
 

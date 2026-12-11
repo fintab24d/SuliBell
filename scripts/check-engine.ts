@@ -646,4 +646,21 @@ ok('extras: __EXTRAS__ parse, üres mezők és URL-validáció', () => {
   assert.equal(hiddenImg.imageUrl, '')
 })
 
+const { mergeSiteAndDiscordAnnouncements } = await import('../src/lib/announcements.ts')
+ok('announcements: újabb Discord vagy webes közlemény felülírja a régebbi Discord közleményt', () => {
+  const dcOld = { id: 'dc-1', text: '💬 Régi Discord', caption: 'Régi Discord', author: 'A', at: 1000 }
+  const dcNew = { id: 'dc-2', text: '💬 Új Discord', caption: 'Új Discord', author: 'B', at: 2000 }
+  const onlyDc = mergeSiteAndDiscordAnnouncements([], [dcOld, dcNew])
+  assert.equal(onlyDc.length, 1)
+  assert.equal(onlyDc[0].id, 'dc-2')
+
+  const siteOlder = { id: 's-1', text: 'Régi webes', created_at: new Date(1500).toISOString() }
+  const dcWins = mergeSiteAndDiscordAnnouncements([siteOlder], [dcOld, dcNew])
+  assert.deepEqual(dcWins.map(x => x.id), ['dc-2', 's-1'])
+
+  const siteNewer = { id: 's-2', text: 'Új webes', created_at: new Date(3000).toISOString() }
+  const siteOverridesDc = mergeSiteAndDiscordAnnouncements([siteOlder, siteNewer], [dcOld, dcNew])
+  assert.deepEqual(siteOverridesDc.map(x => x.id), ['s-2', 's-1'])
+})
+
 console.log(`TZ=${process.env.TZ ?? '(rendszer)'}: ${n} teszt OK`)

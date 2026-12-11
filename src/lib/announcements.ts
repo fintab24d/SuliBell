@@ -9,6 +9,7 @@ export interface AnnouncementNote {
   images: string[]
   author?: string
   active_until: string | null
+  at?: number
 }
 
 const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i
@@ -53,6 +54,8 @@ export function normalizeAnnouncementNote(input: {
   images?: unknown
   author?: string
   active_until?: string | null
+  created_at?: string | null
+  at?: number
 }): AnnouncementNote | null {
   const images: string[] = []
   const seen = new Set<string>()
@@ -106,11 +109,56 @@ export function normalizeAnnouncementNote(input: {
 
   if (!text && images.length === 0) return null
 
+  const at =
+    typeof input.at === 'number' && Number.isFinite(input.at)
+      ? input.at
+      : input.created_at
+        ? Date.parse(input.created_at) || 0
+        : 0
+
   return {
     id: String(input.id),
     text,
     images,
     author: typeof input.author === 'string' && input.author.trim() ? input.author.trim() : undefined,
     active_until: input.active_until ?? null,
+    at,
   }
+}
+
+/**
+ * Összefésüli a webes és Discord-közleményeket úgy, hogy minden Discord-közleményt
+ * felülír bármely újabb közlemény (akár újabb Discord, akár újabb webes közlemény).
+ */
+export function mergeSiteAndDiscordAnnouncements(
+  siteRows: ReadonlyArray<{ id: string; text: string; active_until?: string | null; created_at?: string | null; at?: number }>,
+  discordRows: ReadonlyArray<{ id: string; text: string; caption?: string; images?: unknown; author?: string; at?: number }>,
+): AnnouncementNote[] {
+  const siteList = siteRows
+    .map(r => normalizeAnnouncementNote({ id: r.id, text: r.text, active_until: r.active_until, created_at: r.created_at, at: r.at }))
+    .filter((x): x is AnnouncementNote => x !== null)
+    .sort((a, b) => (b.at ?? 0) - (a.at ?? 0))
+
+  const dcList = discordRows
+    .map(dn =>
+      normalizeAnnouncementNote({
+        id: dn.id,
+        text: dn.text,
+        caption: dn.caption,
+        images: dn.images,
+        author: dn.author,
+        active_until: null,
+        at: dn.at,
+      }),
+    )
+    .filter((x): x is AnnouncementNote => x !== null)
+    .sort((a, b) => (b.at ?? 0) - (a.at ?? 0))
+
+  const latestDc = dcList[0] ?? null
+  const newestSiteAt = siteList.reduce((max, n) => Math.max(max, n.at ?? 0), 0)
+
+  if (latestDc && (siteList.length === 0 || (latestDc.at ?? 0) >= newestSiteAt)) {
+    return [latestDc, ...siteList]
+  }
+  return siteList
 }

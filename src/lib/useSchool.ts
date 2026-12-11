@@ -36,7 +36,7 @@ export interface SchoolData {
   schedules: Schedule[]
   closed: { day: string; reason: string }[]
   countdowns: Countdown[]
-  announcements: { id: string; text: string; active_until: string | null }[]
+  announcements: { id: string; text: string; active_until: string | null; created_at?: string }[]
   schedule_dates: { id: string; day: string; schedule_id: string }[]
   changes: { id: string; day: string; kind: string; lesson_label: string; text: string }[]
   menus: { id: string; day: string; text: string }[]

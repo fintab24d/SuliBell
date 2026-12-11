@@ -72,7 +72,7 @@ import { DISCORD_INVITE_URL, fetchDiscordSync, type DiscordAnnouncementItem } fr
 import { isFestiveVibeSeason } from './lib/vibeSeason'
 import { TvMarquee, TvVerticalMarquee } from './TvMarquee'
 import { flattenTickerText, pickActiveTvNote } from './lib/tvTicker'
-import { normalizeAnnouncementNote, type AnnouncementNote } from './lib/announcements'
+import { mergeSiteAndDiscordAnnouncements, type AnnouncementNote } from './lib/announcements'
 import { updateSandbox, useSandbox, type SandboxConfig } from './lib/sandbox'
 import { useSchool } from './lib/useSchool'
 import { serverNowMs, startServerTimeSync, subscribeServerTime } from './lib/serverTime'
@@ -191,7 +191,7 @@ function useBell(tv: boolean, getMyEntry?: (weekday: number, pos?: number) => My
       ...data,
       changes: dayChanges,
       menus: sb.testMenu.trim() ? [{ id: 'sb-m', day: dayDate, text: sb.testMenu.trim() }, ...(data.menus ?? []).filter((m: any) => m.day !== dayDate)] : data.menus,
-      announcements: sb.testAnnouncement.trim() ? [{ id: 'sb-a', text: sb.testAnnouncement.trim(), active_until: null }, ...(data.announcements ?? [])] : data.announcements,
+      announcements: sb.testAnnouncement.trim() ? [{ id: 'sb-a', text: sb.testAnnouncement.trim(), active_until: null, created_at: new Date().toISOString() }, ...(data.announcements ?? [])] : data.announcements,
       settings: {
         ...data.settings,
         alert_active: sb.alertActive ? true : data.settings.alert_active,
@@ -874,22 +874,10 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       ]
     }).sort((x: any, y: any) => x.t - y.t)
 
-    const notes: AnnouncementNote[] = ((data.announcements ?? []) as { id: string; text: string; active_until: string | null }[])
+    const filteredSiteAnnouncements = ((data.announcements ?? []) as { id: string; text: string; active_until: string | null; created_at?: string }[])
       .filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text) && !isTvDisplayAnnouncement(n.text) && !isExtrasAnnouncement(n.text) && (!n.active_until || n.active_until >= curDate))
-      .map(n => normalizeAnnouncementNote({ id: n.id, text: n.text, active_until: n.active_until }))
-      .concat(
-        discordNotes.map(dn =>
-          normalizeAnnouncementNote({
-            id: dn.id,
-            text: dn.text,
-            caption: dn.caption,
-            images: dn.images,
-            author: dn.author,
-            active_until: null,
-          }),
-        ),
-      )
-      .filter((x): x is AnnouncementNote => x !== null)
+
+    const notes: AnnouncementNote[] = mergeSiteAndDiscordAnnouncements(filteredSiteAnnouncements, discordNotes)
 
     const startDay = curPhase === 'after' || curPhase === 'closed' ? addDays(curDate, 1) : curDate
     const isClosedOnWinterTarget = (data.closed as { day: string }[]).some(c => c.day === WINTER_BREAK_DATE)
