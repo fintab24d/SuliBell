@@ -64,6 +64,7 @@ import { FOCUS_PROFILE_EVENT, focusPlayerProfile, usePlayerProfile } from './lib
 import { isBetaAnnouncement, isBetaFeatureEnabled, parseBetaLiveIds, setActiveBetaContext } from './lib/betaFeatures'
 import { DEFAULT_TV_DISPLAY, isTvDisplayAnnouncement, parseTvDisplayFromAnnouncements, resolveTvDisplayAppearance, type TvDisplayConfig } from './lib/tvDisplay'
 import { isExtrasAnnouncement } from './lib/extras'
+import { isAppConfigAnnouncement } from './lib/appConfig'
 import { subscribeBackgroundSecondTick } from './lib/tabTimer'
 import { useAnimatedGameFocus, useGameFocusActive } from './lib/gameFocus'
 import { OPEN_QUICK_ADMIN_EVENT } from './lib/accountSync'
@@ -875,7 +876,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     }).sort((x: any, y: any) => x.t - y.t)
 
     const filteredSiteAnnouncements = ((data.announcements ?? []) as { id: string; text: string; active_until: string | null; created_at?: string }[])
-      .filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text) && !isTvDisplayAnnouncement(n.text) && !isExtrasAnnouncement(n.text) && (!n.active_until || n.active_until >= curDate))
+      .filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text) && !isTvDisplayAnnouncement(n.text) && !isExtrasAnnouncement(n.text) && !isAppConfigAnnouncement(n.text) && (!n.active_until || n.active_until >= curDate))
 
     const notes: AnnouncementNote[] = mergeSiteAndDiscordAnnouncements(filteredSiteAnnouncements, discordNotes)
 

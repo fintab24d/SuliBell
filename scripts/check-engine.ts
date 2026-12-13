@@ -663,4 +663,51 @@ ok('announcements: újabb Discord vagy webes közlemény felülírja a régebbi 
   assert.deepEqual(siteOverridesDc.map(x => x.id), ['s-2', 's-1'])
 })
 
+const {
+  APP_CONFIG_PREFIX,
+  DEFAULT_APP_CONFIG,
+  isAppConfigAnnouncement,
+  isAppVersionOlder,
+  normalizeAppConfig,
+  parseAppConfigFromAnnouncements,
+} = await import('../src/lib/appConfig.ts')
+ok('appConfig: központi applikáció-beállítások feldolgozása, URL-védelem és verzió-összehasonlítás', () => {
+  const def = parseAppConfigFromAnnouncements([{ text: 'Sima közlemény' }])
+  assert.equal(def.status, DEFAULT_APP_CONFIG.status)
+  assert.equal(def.apkUrl, '/sulibell.apk')
+  assert.equal(isAppConfigAnnouncement(`${APP_CONFIG_PREFIX}{}`), true)
+  assert.equal(isAppConfigAnnouncement('Sima közlemény'), false)
+
+  const custom = parseAppConfigFromAnnouncements([
+    {
+      text: `${APP_CONFIG_PREFIX}${JSON.stringify({
+        status: 'live',
+        apkUrl: 'https://example.com/SuliBell-v1.2.0.apk',
+        latestVersion: 'v1.2.0',
+        minVersion: '1.0.0',
+        apkSizeLabel: '24 MB',
+        releaseNotes: 'Új widget',
+        pwaEnabled: true,
+        showDesktopApk: true,
+        inAppBannerEnabled: true,
+        inAppBannerText: 'Frissítés elérhető',
+        forceUpdate: false,
+      })}`,
+    },
+  ])
+  assert.equal(custom.status, 'live')
+  assert.equal(custom.apkUrl, 'https://example.com/SuliBell-v1.2.0.apk')
+  assert.equal(custom.latestVersion, '1.2.0')
+  assert.equal(custom.apkSizeLabel, '24 MB')
+  assert.equal(custom.showDesktopApk, true)
+  assert.equal(custom.inAppBannerEnabled, true)
+
+  const badUrl = normalizeAppConfig({ apkUrl: 'javascript:alert(1)' })
+  assert.equal(badUrl.apkUrl, DEFAULT_APP_CONFIG.apkUrl)
+  assert.equal(isAppVersionOlder('1.0.0', '1.0.1'), true)
+  assert.equal(isAppVersionOlder('1.2.0', '1.10.0'), true)
+  assert.equal(isAppVersionOlder('1.2.0', '1.2.0'), false)
+  assert.equal(isAppVersionOlder('2.0.0', '1.9.9'), false)
+})
+
 console.log(`TZ=${process.env.TZ ?? '(rendszer)'}: ${n} teszt OK`)

@@ -9,6 +9,7 @@ import { DEFAULT_MAINT, isMaintAnnouncement, useMaintenance } from './lib/mainte
 import { BETA_FEATURES, isBetaAnnouncement, parseBetaLiveIds } from './lib/betaFeatures'
 import { DEFAULT_TV_DISPLAY, isTvDisplayAnnouncement, parseTvDisplayFromAnnouncements, saveTvDisplayToDb, type TvDisplayConfig, type TvSkinMode, type TvSnowMode, type TvThemeOverride } from './lib/tvDisplay'
 import { DEFAULT_EXTRAS_CONFIG, DEFAULT_EXTRAS_IMAGE, isExtrasAnnouncement, parseExtrasFromAnnouncements, saveExtrasToDb, type ExtrasConfig } from './lib/extras'
+import { DEFAULT_APP_CONFIG, isAppConfigAnnouncement, parseAppConfigFromAnnouncements, saveAppConfigToDb, type AppReleaseStatus, type AppRemoteConfig } from './lib/appConfig'
 import { saveBetaLiveIds } from './lib/betaRelease'
 import { isPartnersAnnouncement, PARTNER_ICON_OPTIONS, parsePartnersFromAnnouncements, savePartnersToDb, type PartnerSite } from './lib/partners'
 import { isKofiAnnouncement, parseKofiFromAnnouncements, saveKofiToDb, formatDonationAmount, grantDiscordVipRole } from './lib/kofi'
@@ -417,7 +418,7 @@ function Login() {
   )
 }
 
-type AdminMenuId = 'overview' | 'daily' | 'schedules' | 'music' | 'users' | 'community' | 'settings' | 'system'
+type AdminMenuId = 'overview' | 'daily' | 'schedules' | 'music' | 'users' | 'community' | 'app' | 'settings' | 'system'
 const ADMIN_TAB_KEY = 'sulibell-admin-tab'
 
 function Panel() {
@@ -469,6 +470,9 @@ function Panel() {
   const [profileBusy, setProfileBusy] = useState(false)
   const [extrasDraft, setExtrasDraft] = useState<ExtrasConfig | null>(null)
   const [extrasBusy, setExtrasBusy] = useState(false)
+  const [appDraft, setAppDraft] = useState<AppRemoteConfig | null>(null)
+  const [appBusy, setAppBusy] = useState(false)
+  const [appPush, setAppPush] = useState({ title: 'SuliBell frissítés', body: '' })
   const loadProfiles = useCallback(async () => {
     if (!d?.id) return
     const [profRes, reqRes, linkRes] = await Promise.all([
@@ -802,6 +806,7 @@ function Panel() {
     { id: 'music', label: 'Zenegép és rádió', visible: can('videos') || can('music_mod'), badge: pendingWishes.length },
     { id: 'users', label: 'Profilok és moderáció', visible: can('videos') || can('settings'), badge: pinResetRequests.length },
     { id: 'community', label: 'Támogatók és linkek', visible: can('announcements') },
+    { id: 'app', label: 'Applikáció', visible: can('settings') },
     { id: 'settings', label: 'Beállítások és kiadás', visible: can('settings') },
     { id: 'system', label: 'Jogosultságok és napló', visible: can('full') },
   ]
@@ -1042,13 +1047,13 @@ function Panel() {
               <section>
                 <div className="row" style={{ justifyContent: 'space-between' }}>
                   <h2>Közlemények (főoldal és TV)</h2>
-                  {(d.announcements ?? []).filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text) && !isTvDisplayAnnouncement(n.text) && !isExtrasAnnouncement(n.text)).length > 0 && (
-                    <button type="button" onClick={() => confirm('Biztosan törlöd az összes közleményt?') && run(supabase.from('announcements').delete().eq('school_id', d.id).not('text', 'like', '__MAINT__:%').not('text', 'like', '__PARTNERS__:%').not('text', 'like', '__KOFI__:%').not('text', 'like', '__BANNED_WORDS__:%').not('text', 'like', '__RADIO__:%').not('text', 'like', '__DJ_NOW__:%').not('text', 'like', '__BETA__:%').not('text', 'like', '__TV_DISPLAY__:%').not('text', 'like', '__EXTRAS__:%'))}>
+                  {(d.announcements ?? []).filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text) && !isTvDisplayAnnouncement(n.text) && !isExtrasAnnouncement(n.text) && !isAppConfigAnnouncement(n.text)).length > 0 && (
+                    <button type="button" onClick={() => confirm('Biztosan törlöd az összes közleményt?') && run(supabase.from('announcements').delete().eq('school_id', d.id).not('text', 'like', '__MAINT__:%').not('text', 'like', '__PARTNERS__:%').not('text', 'like', '__KOFI__:%').not('text', 'like', '__BANNED_WORDS__:%').not('text', 'like', '__RADIO__:%').not('text', 'like', '__DJ_NOW__:%').not('text', 'like', '__BETA__:%').not('text', 'like', '__TV_DISPLAY__:%').not('text', 'like', '__EXTRAS__:%').not('text', 'like', '__APP_CONFIG__:%'))}>
                       Összes közlemény törlése
                     </button>
                   )}
                 </div>
-                {(d.announcements ?? []).filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text) && !isTvDisplayAnnouncement(n.text) && !isExtrasAnnouncement(n.text)).map(n => (
+                {(d.announcements ?? []).filter(n => !isMaintAnnouncement(n.text) && !isPartnersAnnouncement(n.text) && !isKofiAnnouncement(n.text) && !isBannedWordsAnnouncement(n.text) && !isRadioAnnouncement(n.text) && !isDjNowAnnouncement(n.text) && !isBetaAnnouncement(n.text) && !isTvDisplayAnnouncement(n.text) && !isExtrasAnnouncement(n.text) && !isAppConfigAnnouncement(n.text)).map(n => (
                   <div className="row" key={n.id}>
                     <span>{n.text}{n.active_until ? ` (eddig: ${n.active_until})` : ''}</span>
                     <button onClick={() => setAn({ text: n.text, until: n.active_until ?? '' })}>Szerkesztés</button>
@@ -2430,6 +2435,285 @@ function Panel() {
             })()}
           </>
         )}
+
+        {curMenuId === 'app' && can('settings') && (() => {
+          const savedApp = parseAppConfigFromAnnouncements(d.announcements)
+          const curApp = appDraft ?? savedApp
+          const statusLabel =
+            curApp.status === 'live'
+              ? 'Elérhető (APK aktív)'
+              : curApp.status === 'maintenance'
+                ? 'Frissítés / karbantartás'
+                : 'Fejlesztés alatt (Hamarosan)'
+          const saveApp = async (next: AppRemoteConfig, okText = 'Applikáció beállítások mentve.') => {
+            setAppBusy(true)
+            try {
+              const res = await saveAppConfigToDb(d.id, next)
+              if (res?.error) {
+                setMsg('Hiba: ' + res.error.message)
+                return
+              }
+              setAppDraft(null)
+              setMsg(okText)
+              await load()
+            } finally {
+              setAppBusy(false)
+            }
+          }
+          const uploadApkFile = async (file: File) => {
+            if (file.size > 50 * 1024 * 1024) {
+              setMsg('Az APK fájl legfeljebb 50 MB lehet.')
+              return
+            }
+            setAppBusy(true)
+            try {
+              const path = `${d.id}/sulibell-${Date.now()}.apk`
+              const { error } = await supabase.storage
+                .from('apps')
+                .upload(path, file, { contentType: 'application/vnd.android.package-archive' })
+              if (error) {
+                setMsg('Hiba az APK feltöltésnél (ha hiányzik a tárhely, futtasd a supabase/update40.sql fájlt, vagy adj meg közvetlen URL-t): ' + error.message)
+                return
+              }
+              const publicUrl = supabase.storage.from('apps').getPublicUrl(path).data.publicUrl
+              const sizeMb = Math.max(1, Math.round(file.size / (1024 * 1024)))
+              const next: AppRemoteConfig = {
+                ...curApp,
+                apkUrl: publicUrl,
+                apkSizeLabel: `${sizeMb} MB`,
+              }
+              setAppDraft(next)
+              await saveApp(next, 'APK feltöltve és link elmentve.')
+            } finally {
+              setAppBusy(false)
+            }
+          }
+          return (
+            <>
+              <section>
+                <div className="row" style={{ justifyContent: 'space-between' }}>
+                  <h2>Android alkalmazás kiadása és APK</h2>
+                  <div className="row" style={{ margin: 0 }}>
+                    <span className={`adm-badge ${curApp.status === 'live' ? 'ok' : curApp.status === 'maintenance' ? 'warn' : ''}`}>
+                      {statusLabel}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={appBusy}
+                      onClick={() => void saveApp(DEFAULT_APP_CONFIG, 'Applikáció beállítások visszaállítva az alapértelmezettre.')}
+                    >
+                      Alaphelyzet visszaállítása
+                    </button>
+                  </div>
+                </div>
+                <p className="hint">
+                  Itt tudod commit és újradeploy nélkül vezérelni a /telepites oldalt, az APK letöltést, valamint a natív Android app verzió- és üzenetsávját.
+                </p>
+                <div className="row">
+                  Kiadási állapot
+                  <select
+                    value={curApp.status}
+                    onChange={e => setAppDraft({ ...curApp, status: e.target.value as AppReleaseStatus })}
+                  >
+                    <option value="coming_soon">Fejlesztés alatt (Hamarosan)</option>
+                    <option value="live">Elérhető (APK letöltés aktív)</option>
+                    <option value="maintenance">Frissítés / karbantartás alatt</option>
+                  </select>
+                  Legújabb verzió
+                  <input
+                    size={8}
+                    placeholder="1.0.0"
+                    value={curApp.latestVersion}
+                    onChange={e => setAppDraft({ ...curApp, latestVersion: e.target.value })}
+                  />
+                  Minimum verzió
+                  <input
+                    size={8}
+                    placeholder="1.0.0"
+                    value={curApp.minVersion}
+                    onChange={e => setAppDraft({ ...curApp, minVersion: e.target.value })}
+                  />
+                  Méret
+                  <input
+                    size={8}
+                    placeholder="pl. 24 MB"
+                    value={curApp.apkSizeLabel}
+                    onChange={e => setAppDraft({ ...curApp, apkSizeLabel: e.target.value })}
+                  />
+                </div>
+                <div className="row">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={curApp.forceUpdate}
+                      onChange={e => setAppDraft({ ...curApp, forceUpdate: e.target.checked })}
+                    />{' '}
+                    Kötelező frissítés jelzése régi verzióknál
+                  </label>
+                </div>
+                <div className="row">
+                  APK letöltési URL
+                  <input
+                    style={{ minWidth: '18rem', flex: 1 }}
+                    placeholder="/sulibell.apk vagy https://..."
+                    value={curApp.apkUrl}
+                    onChange={e => setAppDraft({ ...curApp, apkUrl: e.target.value })}
+                  />
+                  <label>
+                    APK fájl feltöltése
+                    <input
+                      type="file"
+                      accept=".apk,application/vnd.android.package-archive"
+                      disabled={appBusy}
+                      onChange={e => {
+                        const f = e.target.files?.[0]
+                        if (f) void uploadApkFile(f)
+                        e.target.value = ''
+                      }}
+                    />
+                  </label>
+                </div>
+                <div className="row">
+                  <textarea
+                    rows={3}
+                    style={{ width: '100%', minWidth: '18rem' }}
+                    placeholder="Kiadási megjegyzés / újdonságok (a /telepites oldalon és az alkalmazásban is megjelenhet)"
+                    value={curApp.releaseNotes}
+                    onChange={e => setAppDraft({ ...curApp, releaseNotes: e.target.value })}
+                  />
+                </div>
+                <div className="row">
+                  <button
+                    type="button"
+                    className="adm-btn-primary"
+                    disabled={appBusy}
+                    onClick={() => void saveApp(curApp)}
+                  >
+                    Beállítások mentése
+                  </button>
+                </div>
+              </section>
+
+              <section>
+                <div className="row" style={{ justifyContent: 'space-between' }}>
+                  <h2>Telepítési oldal (/telepites) megjelenése</h2>
+                  <a className="btn" href="/telepites" target="_blank" rel="noopener noreferrer">
+                    Oldal megnyitása (/telepites)
+                  </a>
+                </div>
+                <div className="row">
+                  Hamarosan szöveg
+                  <input
+                    style={{ minWidth: '20rem', flex: 1 }}
+                    value={curApp.comingSoonText}
+                    onChange={e => setAppDraft({ ...curApp, comingSoonText: e.target.value })}
+                  />
+                </div>
+                <div className="row">
+                  Telepítési segédszöveg
+                  <input
+                    style={{ minWidth: '20rem', flex: 1 }}
+                    value={curApp.installHint}
+                    onChange={e => setAppDraft({ ...curApp, installHint: e.target.value })}
+                  />
+                </div>
+                <div className="row">
+                  Karbantartási szöveg
+                  <input
+                    style={{ minWidth: '20rem', flex: 1 }}
+                    value={curApp.maintenanceText}
+                    onChange={e => setAppDraft({ ...curApp, maintenanceText: e.target.value })}
+                  />
+                </div>
+                <div className="row">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={curApp.pwaEnabled}
+                      onChange={e => setAppDraft({ ...curApp, pwaEnabled: e.target.checked })}
+                    />{' '}
+                    Böngészős (PWA) telepítési útmutató megjelenítése
+                  </label>
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={curApp.showDesktopApk}
+                      onChange={e => setAppDraft({ ...curApp, showDesktopApk: e.target.checked })}
+                    />{' '}
+                    Android APK doboz megjelenítése asztali gépen is
+                  </label>
+                </div>
+                <div className="row">
+                  <button
+                    type="button"
+                    className="adm-btn-primary"
+                    disabled={appBusy}
+                    onClick={() => void saveApp(curApp)}
+                  >
+                    Mentés
+                  </button>
+                </div>
+              </section>
+
+              <section>
+                <h2>Alkalmazáson belüli üzenetsáv és push értesítés</h2>
+                <div className="row">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={curApp.inAppBannerEnabled}
+                      onChange={e => setAppDraft({ ...curApp, inAppBannerEnabled: e.target.checked })}
+                    />{' '}
+                    Üzenetsáv megjelenítése a natív Android app főképernyőjén
+                  </label>
+                </div>
+                <div className="row">
+                  Üzenet szövege
+                  <input
+                    style={{ minWidth: '20rem', flex: 1 }}
+                    placeholder="pl. Elérhető az új SuliBell Android frissítés."
+                    value={curApp.inAppBannerText}
+                    onChange={e => setAppDraft({ ...curApp, inAppBannerText: e.target.value })}
+                  />
+                  <button
+                    type="button"
+                    className="adm-btn-primary"
+                    disabled={appBusy}
+                    onClick={() => void saveApp(curApp)}
+                  >
+                    Mentés
+                  </button>
+                </div>
+                <div className="row">
+                  <span>Feliratkozott Web Push eszközök: <b>{subs === null ? '…' : `${subs} db`}</b></span>
+                </div>
+                <div className="row">
+                  <input
+                    placeholder="Értesítés címe"
+                    value={appPush.title}
+                    onChange={e => setAppPush({ ...appPush, title: e.target.value })}
+                  />
+                  <input
+                    style={{ minWidth: '18rem', flex: 1 }}
+                    placeholder="Értesítés szövege (pl. Megjelent a SuliBell v1.1)"
+                    value={appPush.body}
+                    onChange={e => setAppPush({ ...appPush, body: e.target.value })}
+                  />
+                  <button
+                    type="button"
+                    disabled={!appPush.title.trim() || !appPush.body.trim()}
+                    onClick={async () => {
+                      await sendPush(appPush.title.trim(), appPush.body.trim())
+                      setAppPush({ ...appPush, body: '' })
+                    }}
+                  >
+                    Értesítés küldése
+                  </button>
+                </div>
+              </section>
+            </>
+          )
+        })()}
 
         {curMenuId === 'settings' && can('settings') && (
           <>
