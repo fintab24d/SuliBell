@@ -1,113 +1,115 @@
 # SuliBell 🔔
-> **Iskolai Valós Idejű Csengetési, Tájékoztatási és Közösségi Rendszer**  
+> **Iskolai valós idejű csengetési, tájékoztatási és közösségi rendszer**  
 > *Hivatalos weboldal:* [www.sulibell.com](https://www.sulibell.com)  
 > *Copyright © 2026 Finta Benjámin (SuliBell). Minden jog fenntartva (All Rights Reserved).*
 
-A **SuliBell** egy modern, valós idejű iskolai csengetési és közösségi webalkalmazás, amely másodperc pontosan mutatja a tanítási órákat, szüneteket, órarendi változásokat, és élménnyé teszi az iskolai mindennapokat a diákok, a tanárok és az iskola vezetősége számára.
+A **SuliBell** másodperc pontosan mutatja a tanítási órákat, szüneteket és az órarendi változásokat, és élménnyé teszi az iskolai mindennapokat diákoknak, tanároknak és az iskola vezetőségének. Böngészőből, telepíthető PWA-ként és natív Android alkalmazásként is elérhető.
 
 > [!TIP]
-> **Iskolai PC-kről és laptopokról is elérhető!**  
-> Mivel a tanítási időszakban a mobiltelefonokat a diákoknak le kell adniuk, a SuliBell közvetlenül böngészőből futtatható az iskolai géptermek (informatikatermek) számítógépein és laptopokon is a **[www.sulibell.com](https://www.sulibell.com)** címen telepítés nélkül.
+> **Iskolai gépekről is megy!** Mivel tanítás alatt a telefonokat le kell adni, a SuliBell telepítés nélkül, közvetlenül a [www.sulibell.com](https://www.sulibell.com) címen is használható az informatikatermek gépein.
 
 ---
 
-## 🚀 Főbb Elérhetőségek és Nézetek
+## 🚀 Oldalak és nézetek
 
-- **Főoldal (`/`)**: 3 oszlopos Bento Dashboard élmény telefonon, tableten és asztali böngészőben ([www.sulibell.com](https://www.sulibell.com)).
-- **Folyosói Kijelző / TV Mód (`/display`)**: Fix 100svh felbontású, görgetésmentes nézet folyosói és aulában elhelyezett TV-kijelzőkre, óriási számlappal és QR-kóddal a gyors megnyitáshoz.
-- **Adminisztrátori Felület (`/admin`)**: Jelszóval és szerepkörökkel (Tulajdonos, Főadmin, Admin) védett vezérlőpult a csengetési rendek, változások, menük, zenék, előnézet-kapcsolók és rendszerbeállítások kezelésére.
-- **Privát Admin Tesztlabor (`/teszt`)**: Valósághű szimulációs környezet az adminoknak időléptetéssel, hó/eső és változások kockázatmentes teszteléséhez (a látogatók nem látják).
-- **Alkalmazás Telepítés (`/telepites`)**: Útmutató az alkalmazás kezdőképernyőre való telepítéséhez (PWA).
-
----
-
-## ✨ Kiemelt Funkciók
-
-### 🕒 Élő Csengetési Számláló & Harangjáték
-- **LED Neon számlap**: Színkódolt analóg-digitális ív (óra, szünet, tanítás előtt/után), finoman váltó neon számjegyekkel.
-- **10 másodperces finish**: Az utolsó 10 másodpercben pulzáló animáció és csengetési fényhullám.
-- **Bővített Iskolai Harangjáték**: 7 hangos melodikus polifónikus szignál harmonikus felhangokkal (~7 másodperces kiterjesztett csengőhang), amely becsengetéskor és kicsengetéskor is tisztán hallható.
-- **Okos órarend-követés**: Az elmaradó órákat áthúzva jelöli, és a szünet-visszaszámláló automatikusan átugorja őket a következő tényleges óráig.
-- **Nap haladása & Csengetési lista**: Arányos grafikus idősáv és a következő csengetések pontos listája.
-
-### 📚 Személyes Órarend (Saját óráim)
-- A diákok és tanárok beállíthatják saját tantárgyaikat és tantermeiket a hét minden napjára.
-- **AI-alapú intelligens felismerés**: Bemásolt órarend-szövegből vagy fotó leírásából egy kattintással kitölti a heti órákat és termeket.
-- A számlap és a napirend ezután a saját tantárgyat és a terem jelzését (pl. `📍 204. terem`) mutatja.
-
-### 🎵 Szüneti Zenegép (Jukebox)
-- **Zenei kívánságlista**: Zenéket dedikált űrlapon és Discord csatornán keresztül lehet beküldeni a szünetekre.
-- **🗳️ 5 szavazatos aktiválás & 1 ember 1 szavazat**:
-  - A szüneti lejátszáshoz **legalább 5 szavazat** szükséges egy zenére. Amíg nem éri el az 5 szavazatot, nem indul el, a felület jelzi a szavazás állását.
-  - **1 ember = 1 szavazat**: Egy diák egy számra csak egyetlen szavazatot adhat le (egyedi szavazóazonosítóval a Supabase `jukebox_votes` táblában és helyi tárhelyen védve; az újraküldés sem duplázhat szavazatot).
-- **🗑️ Lejátszás utáni automatikus törlés**: Miután egy szám lement a szünetben, automatikusan kikerül a beküldött listából, hogy ne ismétlődjön, és helyet adjon az új kívánságoknak.
-- **🌅 Napváltáskor tiszta lap**: Éjfélkor / új tanítási nap kezdetén a rendszer automatikusan törli az összes előző napról megmaradt kívánságot, szavazatot és gyorsítótárat — minden nap tiszta listával indul.
-- **🛡️ Automatikus Moderációs & NSFW Szűrő**:
-  - **Nincs névtelen beküldés**: Kötelező megadni a diák nevét vagy becenevét, anonim módon nem küldhető be zene.
-  - **Káromkodás- és tartalomvédelem**: Beépített magyar és angol nyelvű leetspeak- és ékezetnormalizált szűrő védi a felületet a trágár, alpári vagy kétértelmű kifejezésektől.
-  - **Admin AutoMod (Egyéni tiltott szavak)**: Pont úgy, mint a Discord AutoModban, az adminok saját tiltott szavakat, neveket vagy `*minta*` kifejezéseket adhatnak hozzá az admin felületen, amelyeket a rendszer valós időben azonnal letilt az egész oldalon (Zenegépben, játékosnevekben és a toplistán), élő tesztelő mezővel.
-  - **YouTube korhatár és beágyazás-ellenőrzés**: Valós idejű YouTube oEmbed vizsgálat szűri ki a korhatáros (NSFW / 18+) tartalmakat még a közzététel előtt.
-- **🔒 Adminisztrátori Előnézet**: A főoldalról a diákok számára a belehallgatás teljesen el van távolítva; a beküldött számokba kizárólag az admin tud az adminisztrációs felületen belehallgatni és ellenőrizni.
-- **Neon Equalizer & Visualizer**: Élő hanghullám-animáció és dinamikus szüneti zenelejátszás.
-
-### 💬 Élő Hangulatfal & Reakciók (Emoji-eső)
-- A diákok egyetlen kattintással élő reakciókat küldhetnek be (🔥, 🎉, 😴, 🤯, ☕, ❤️).
-- A reakciók valós időben úsznak fel az oldalon és a folyosói TV-kijelzőkön, a statisztika pedig mutatja a suli aktuális hangulatát.
-
-### ⚡ Szüneti Mini-Aréna & Napi Ranglista
-- **⚡ Neon Reflex**: Reakcióidő-fejlesztő pörgős játék bónuszokkal és kerülendő bombákkal.
-- **🧠 Napi Villám-Kvíz**: 60+ kérdéses tudásbázis, naponta determinisztikusan generált egyedi kérdéssor (történelem, földrajz, irodalom, reál tárgyak, logika és fejszámolás) napi iskolai toplistával.
-- **⏱️ Szünetenként 1 játék**: Egy diák egy szünetben legfeljebb 1 játékot indíthat, így mindenkinek egyenlő esélye van felkerülni a toplistára, és a játék nem vonja el a figyelmet. A következő szünetben a rendszer automatikusan újra engedélyezi a játékot.
-- **🛡️ Nincs névtelen játék**: A játékok indítása előtt kötelező megadni a diák nevét vagy osztályát (pl. Dani 10.B). Névtelen vagy káromkodást tartalmazó névvel nem lehet játszani, és a pontszámok sem kerülhetnek fel anonim módon a ranglistára.
-- **🗑️ Admin Toplista & Név Moderáció**: Az adminisztrációs felületen az adminok egy kattintással kitörölhetnek bármilyen nem odaillő nevet vagy csaló pontszámot a toplistáról (azonnal eltűnik a folyosói TV-ről és minden kijelzőről), vagy egy gombnyomással üríthetik a teljes napi toplistát.
-- Tanítási óra közben automatikusan összezárul, hogy ne vonja el a figyelmet a tanulásról.
-
-### 🎮 Pihenő Mód & Szezonális Mini-játékok
-- Hétvégén, ünnepnapokon és tanítási szünetekben a visszaszámláló Pihenő módra vált.
-- **4 nehézségi fokozatú Snake**: Könnyű, Normál, Nehéz és Extrém sebességbeállítás a Snake játékban névvel ellátott játékos-HUD-dal (itt is kötelező a név megadása, névtelen játék tiltva).
-- **Szezonális játékok**: Ősszel Halloween édességfogó, télen Karácsonyi ajándékfogó, tavasszal Húsvéti tojásvadászat.
-
-### 🌧️ Valós Idejű Időjárás & Fizikai Csapadékeffektek
-- Helyi meteorológiai adatok az **Open-Meteo** szolgáltatásból (hőmérséklet, csapadékvalószínűség, időjárási ikonok).
-- Valódi csapadék szimuláció: esőcseppek becsapódása, sűrű havazás megmaradó, a kártyák tetején lebegő hórétegekkel, vihar villámlással.
-
-### 💬 Hivatalos Discord Integráció & Automatizáció
-- Kétirányú adatkapcsolat a SuliBell és a hivatalos Discord szerver között Supabase Edge Function (`discord-bridge`) segítségével.
-- **Dedikált csatornák a közösségnek**:
-  - `📌 INFORMÁCIÓK` (`#👋-üdvözlő`, `#📜-szabályzat`, `#📢-közlemények`, `#🚪-belépések-és-kilépések`)
-  - `💬 DIÁK KÖZÖSSÉG`:
-    - `#🎵-zenekérés-ötletek`: Zenei javaslatok beküldése és szavazás (Discord reakciók = weboldali szavazat).
-    - `#💡-ötletek-javaslatok`: Fórum csatorna külön bejegyzésekkel, szavazással és címkékkel (✨ Új funkció, 🎵 Zenegép, 🎮 Játék & Ranglista, 🎨 Kinézet & Design, 📱 Mobil & PWA, 💡 Egyéb ötlet).
-    - `#🐛-hibajelentés`, `#🔊-szüneti-társalgó`
-  - `🔒 FEJLESZTŐI ZÓNA (DEV)`:
-    - `#🚀-deploy-és-git`: Valós idejű GitHub commit és automatikus Vercel deploy értesítések commit üzenettel és szerzővel.
-    - `#🆕-frissítések`: Automatikus értesítés verzióváltáskor a weboldal újdonságaival és a [www.sulibell.com](https://www.sulibell.com) közvetlen hivatkozásával.
-    - `#🤖-bot-napló`: Rendszernaplózás és tagváltozások.
-
-### 🔄 Rendszerfrissítés / Karbantartási Képernyő
-- Az adminisztrátorok külön aktiválhatják a főoldalra és a TV-kijelzőre.
-- **10 másodperces felkészülési visszaszámláló**: Bekapcsoláskor egy lebegő sáv figyelmezteti a diákokat a hátralévő másodpercekre.
-- Leteltével automatikusan homályosított (`is-updating`) állapotba kapcsol a felület a frissítés idejére.
-
-### 📱 PWA & Web Push Értesítések
-- Önálló alkalmazásként telepíthető Androidra, iOS-re és asztali operációs rendszerekre.
-- Azonnali Web Push értesítések az órarendi változásokról (elmaradó órák, helyettesítés).
-- Teljes offline működés hálózati kimaradás esetén a legfrissebb gyorsítótárazott adatokkal.
+| Útvonal | Leírás |
+|---|---|
+| `/` | Főoldal: Bento dashboard, élő számláló, közlemények, zenegép, aréna, hangulatfal. Láblécben: Telepítés, Extrák, Discord, Szavazás, Tesztlabor, Adminisztráció linkek. |
+| `/display` | Folyosói TV-kijelző: görgetésmentes, nagy betűs, nagy távolságból olvasható nézet, híradós szövegpörgetéssel a hosszú szövegekhez, telepítési linkkel (`/telepites`). Megjelenése az adminból központilag vezérelhető. |
+| `/admin` | Letisztult, menüpontos adminisztrációs felület (csengetési rendek, változások, menük, közlemények, zenegép, toplista- és szómoderáció, TV-beállítások, verzió, rangok). |
+| `/teszteles` | **Tesztelő Labor** (csak Tesztelő rangúaknak, adminoknak és a tulajdonosnak): szimulációs környezet időléptetéssel, időjárás- és változás-teszteléssel, valamint béta funkciók előzetes kipróbálásával. A régi `/teszt` ide irányít át. |
+| `/telepites` | Telepítési oldal: Androidon „Hamarosan” felirat a natív alkalmazásról, emellett PWA-telepítés (Android/PC) és iPhone-útmutató. |
+| `/extrak` | Extrák: később itt lesznek a nyomtatható naptárak és könyvjelzők (jelenleg „Hamarosan” és előzetes kép; a kép és a felirat az adminból módosítható). |
+| `/szavazas` | Aktuális szavazás kitöltése (pl. QR-kódról). |
 
 ---
 
-## 🛠️ Technológiai Háttér
+## ✨ Kiemelt funkciók
 
-- **Frontend keretrendszer:** React 18, TypeScript, Vite
-- **Hosztolás & Kiszolgálás:** Vercel ([www.sulibell.com](https://www.sulibell.com))
-- **Adatbázis & Backend:** Supabase (PostgreSQL, Realtime WebSocket csatornák, Row-Level Security, Edge Functions)
-- **Stílus és Megjelenés:** Tiszta, optimalizált CSS3 (Glassmorphism, Neon glow, Tabular numbers, Responsive Bento Grid)
-- **Fizikai Effektek:** Kétrétegű HTML5 Canvas részecskemotor DOM-elemekhez rögzített ütközésvizsgálattal
-- **Időjárás:** Open-Meteo Geocoding & Forecast API
+### 🕒 Élő csengetési számláló
+- LED-neon számlap színkódolt ívvel (óra, szünet, tanítás előtt/után), az utolsó 10 másodpercben pulzáló animációval és csengetési fényhullámmal.
+- Modern, többhangos iskolai harangjáték be- és kicsengetéskor.
+- Okos órarend-követés: az elmaradó órák áthúzva jelennek meg, a szünet-visszaszámláló átugorja őket.
+- Élő időmutatás a böngészőfül címében akkor is, ha a fül a háttérben van.
+- **Fókusz mód** (animált be- és kilépéssel), nagy és kompakt méretben is.
+
+### 📚 Személyes órarend
+- Saját tantárgyak és termek hetente, AI-alapú felismeréssel bemásolt szövegből vagy leírásból.
+- A számlap és napirend a saját tantárgyat és termet mutatja.
+
+### 📣 Közlemények és Discord-szinkron
+- Admin felületről és Discordról is érkezhetnek közlemények, **képekkel együtt**.
+- A Discord közlemények felülíródnak az újabb közleményekkel, a lejárt közlemények eltűnnek.
+
+### 🎵 Szüneti zenegép és SuliRádió
+- Zenekérés űrlapon és Discordon, egy ember = egy szavazat, kötelező névvel (nincs névtelen beküldés).
+- Működési idő: **07:40–15:30** (a SuliRádió is ebben az idősávban szól). Központi, szerveridőhöz szinkronizált lejátszás.
+- Automatikus moderáció: trágár- és NSFW-szűrő, admin által szerkeszthető tiltott szavak, YouTube korhatár- és beágyazás-ellenőrzés (csak a kifejezett korhatáros tartalmakat tiltja).
+- Lejátszott számok automatikus törlése, napváltáskor tiszta lap.
+- SuliDJ: élő zenevezérlés DJ-jogosultsággal.
+
+### ⚡ Szüneti Mini-Aréna és játékok
+- **Neon Reflex**, **Napi Villám-Kvíz** és **Snake**, mindegyikben választható **nehézségi fokozattal**.
+- Szünetenként 1 játék, kötelező név (névtelen vagy trágár névvel nem lehet játszani), napi iskolai toplista, extrém pontszámok is felkerülnek.
+- Heti/havi Nagy Győztes bajnokság jutalmakkal, admin által moderálható toplista.
+- Pihenő mód hétvégén és szünetekben, hetente rotálódó hétvégi minijátékokkal.
+- Játék közben a fókusz ablak elrejti a zavaró elemeket.
+
+### 👤 Fiókok, PIN és 2FA
+- Központi PIN-es játékosprofil: VIP, fiókadatok és személyes órarend a fiókhoz kötve, eszközök között szinkronban.
+- **6 jegyű PIN** és **kötelező e-mailes kétlépcsős azonosítás** (feladó: `noreply@sulibell.com`) a magasabb rangoknak: moderátor, admin, tesztelő, tulajdonos.
+- Rangok: Tulajdonos, Főadmin, Admin, Moderátor, Tesztelő, DJ, Támogató (VIP).
+
+### 🎄 Skinek, ünnepi témák és adventi naptár
+- Több téma és skin (neon, északi fény, mézeskalács, automata évszakos skin stb.), az ünnepi reakciók a skin naptári időszakához igazodnak.
+- Karácsonyi dekoráció, hóesés, 26 napos adventi naptár (fiókhoz szinkronizálva), télisszünet-visszaszámláló, újévi show.
+- Támogatói fal és VIP feloldások Ko-fi támogatásokkal.
+
+### 🧪 Béta kiadási rendszer
+- Az új funkciók először csak a `/teszteles` oldalon érhetők el, majd az admin egy kapcsolóval élesíti őket mindenkinek.
+
+### 🌧️ Időjárás és hangulat
+- Helyi időjárás az **Open-Meteo** szolgáltatásból, valódi csapadékeffektekkel (eső, hó, vihar).
+- Élő hangulatfal és emoji-eső reakciók a főoldalon és a folyosói kijelzőn.
+
+### 💬 Discord integráció
+- Kétirányú kapcsolat Supabase Edge Functionnel (`discord-bridge`): közlemények, zenekérések (reakció = szavazat), ötletek, hibajelentések, verzióértesítések.
+- Fejlesztői csatornák: GitHub commit és Vercel deploy értesítések, frissítési napló, bot-napló.
+
+### 📱 PWA és push értesítések
+- Telepíthető Androidra, iOS-re és asztali gépre, offline is elindul.
+- Web Push értesítések órarendi változásokról, automatikus frissítés új verzió esetén (admin és tesztlabor oldalon nincs kényszerű újratöltés).
+
+### 🤖 Natív Android alkalmazás
+- Jetpack Compose + Material 3 alkalmazás (`com.sulibell.app`), a weboldal stílusában, közvetlenül a Supabase backendre kötve: visszaszámláló, csengetési rend, ranglista és profil, beállítások.
+- Natív 4×2-es kezdőképernyő-widget, amely internet nélkül is visszaszámol, és minden csengetéskor frissül; kicsengetés előtti értesítések.
+- **Állapot: fejlesztés alatt.** A `/telepites` oldal addig a „Hamarosan” feliratot mutatja, a letöltés később kerül ki.
 
 ---
 
-## 🔒 Szerzői Jogi és Licenc Nyilatkozat
+## 🛠️ Technológiai háttér
+
+- **Frontend:** React 18, TypeScript, Vite
+- **Hosztolás:** Vercel ([www.sulibell.com](https://www.sulibell.com))
+- **Backend:** Supabase (PostgreSQL, Realtime, Row-Level Security, Edge Functions, e-mailes 2FA)
+- **Stílus:** saját CSS3 (neon glow, glassmorphism, tabular numbers, reszponzív Bento rács)
+- **Effektek:** kétrétegű HTML5 Canvas részecskemotor
+- **Időjárás:** Open-Meteo API
+- **Android:** Kotlin, Jetpack Compose, supabase-kt, DataStore, AppWidgetProvider, AlarmManager
+
+### Fejlesztés
+
+```bash
+npm install
+npm run dev      # fejlesztői szerver: http://localhost:5173
+npm run check    # motor-tesztek
+npm run build    # típusellenőrzés + éles build
+```
+
+
+---
+
+## 🔒 Szerzői jogi és licenc nyilatkozat
 
 **Ez a projekt zárt forráskódú, saját tulajdonú szoftver (Proprietary / All Rights Reserved).**  
 **Szerző és kizárólagos tulajdonos:** Finta Benjámin (2026)
@@ -117,3 +119,4 @@ A SuliBell teljes forráskódja, felhasználói felülete, designja, egyedi graf
 - **SZIGORÚAN TILOS** a forráskód vagy annak részeinek másolása, sokszorosítása, forkolása, újrahasznosítása vagy újrahostolása a szerző (**Finta Benjámin**) előzetes írásos engedélye nélkül.
 - A GitHub repository megtekinthetősége kizárólag a kód áttekintésére szolgál, **nem jelent nyílt forráskódú licencet (Open Source)**, és nem jogosít fel a projekt használatára vagy terjesztésére.
 - Részletes jogi nyilatkozat a [LICENSE](LICENSE) fájlban olvasható.
+</Content>

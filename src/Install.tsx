@@ -20,11 +20,15 @@ export default function Install() {
   }, [])
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
   const install = async () => { if (!ev) return; ev.prompt(); await ev.userChoice; setEv(null) }
+  const android = /Android/i.test(navigator.userAgent)
   const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true
 
   return <main className="install" onClick={e => { if (ev && !(e.target as HTMLElement).closest('a,button')) install() }}><section className="panel">
     <img className="appicon" src="/icon-192.png" alt="" />
     <h1>Telepítsd a {APP_NAME} alkalmazást</h1>
+    {android && !standalone && <>
+      <p><b>Hamarosan: natív Android alkalmazás</b> csengetés-widgettel. Addig telepítsd böngészős alkalmazásként:</p>
+    </>}
     {standalone || done ? <p>Kész, az alkalmazás már telepítve van.</p>
       : ev ? <><p>Koppints bárhová a képernyőn, és a telefon felajánlja a telepítést. A kezdőképernyőre kerül, és onnan indul.</p>
           <button className="cta" onClick={install}>Telepítés most</button></>
