@@ -10,6 +10,7 @@ import { useAnimatedGameFocus, useBetaFeature } from './lib/gameFocus'
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
 import { RoleBadges, usePlayerDirectory } from './lib/usePlayerDirectory'
 import { sanitizeArenaScore } from './lib/arenaScore'
+import { computeArenaPlayAllowance } from './lib/arenaLimits'
 
 export type ArenaMode = 'reflex' | 'quiz' | 'snake'
 export type ReflexDiff = 'easy' | 'normal' | 'hard' | 'extreme'
@@ -668,7 +669,6 @@ export default memo(function Arena({
   const [raceTab, setRaceTab] = useState<'week' | 'month'>('week')
   const profile = usePlayerProfile(schoolId)
   const { getRolesById } = usePlayerDirectory(schoolId)
-  const allUnlocked = profile.isAllUnlocked
   const name = profile.valid ? profile.cleanName : ''
   const [nameError, setNameError] = useState('')
   const [openDuringLesson, setOpenDuringLesson] = useState(false)
@@ -676,31 +676,37 @@ export default memo(function Arena({
   const [breakPlays, setBreakPlays] = useState<Record<string, number>>(() => loadBreakPlays(day))
   const [qBaseIdx, setQBaseIdx] = useState(() => loadQuizOffset(day))
 
-  const isBreak = phase === 'break' && (breakTotalSec ?? 0) <= 3600
-  const currentBreakId = isBreak && breakKey ? breakKey : ''
-  const breakMins = Math.round((breakTotalSec ?? 600) / 60)
-  const isLongBreak = (breakTotalSec ?? 0) > 600
-  const maxPlaysPerBreak = isLongBreak ? Math.max(3, Math.floor(breakMins / 5)) : 1
-  const reflexPlayCount = currentBreakId ? (breakPlays[`${currentBreakId}:reflex`] ?? 0) : 0
-  const quizPlayCount = currentBreakId ? (breakPlays[`${currentBreakId}:quiz`] ?? 0) : 0
-  const snakePlayCount = currentBreakId ? (breakPlays[`${currentBreakId}:snake`] ?? 0) : 0
-  const reflexLocked = !allUnlocked && !!currentBreakId && reflexPlayCount >= maxPlaysPerBreak
-  const quizLocked = !allUnlocked && !!currentBreakId && quizPlayCount >= maxPlaysPerBreak
-  const snakeLocked = !allUnlocked && !!currentBreakId && snakePlayCount >= maxPlaysPerBreak
-  const reflexLeft = currentBreakId ? Math.max(0, maxPlaysPerBreak - reflexPlayCount) : null
-  const quizLeft = currentBreakId ? Math.max(0, maxPlaysPerBreak - quizPlayCount) : null
-  const snakeLeft = currentBreakId ? Math.max(0, maxPlaysPerBreak - snakePlayCount) : null
+  const reflexAllowance = computeArenaPlayAllowance({
+    mode: 'reflex',
+    phase,
+    periodKey: breakKey,
+    breakTotalSec,
+    playMap: breakPlays,
+  })
+  const quizAllowance = computeArenaPlayAllowance({
+    mode: 'quiz',
+    phase,
+    periodKey: breakKey,
+    breakTotalSec,
+    playMap: breakPlays,
+  })
+  const snakeAllowance = computeArenaPlayAllowance({
+    mode: 'snake',
+    phase,
+    periodKey: breakKey,
+    breakTotalSec,
+    playMap: breakPlays,
+  })
 
-  const markBreakPlayed = useCallback((mode: ArenaMode) => {
-    if (!currentBreakId) return
-    const k = `${currentBreakId}:${mode}`
+  const markPeriodPlayed = useCallback((storageKey: string | null) => {
+    if (!storageKey) return
     setBreakPlays(prev => {
       const latest = loadBreakPlays(day)
-      const next = { ...prev, ...latest, [k]: Math.max(prev[k] ?? 0, latest[k] ?? 0) + 1 }
+      const next = { ...prev, ...latest, [storageKey]: Math.max(prev[storageKey] ?? 0, latest[storageKey] ?? 0) + 1 }
       saveBreakPlays(day, next)
       return next
     })
-  }, [day, currentBreakId])
+  }, [day])
 
   // --- Reflex játék állapot ---
   const showGameDiffs = useBetaFeature('game-difficulties')
@@ -748,6 +754,16 @@ export default memo(function Arena({
     if (tab !== 'reflex' && reflexFocus) closeReflexFocus()
     if (tab !== 'quiz' && quizFocus) closeQuizFocus()
   }, [tab, reflexFocus, quizFocus, closeReflexFocus, closeQuizFocus])
+
+  useEffect(() => {
+    if (phase === 'lesson') {
+      if (rState === 'play') {
+        setRState('idle')
+        setTargets([])
+      }
+      if (reflexFocus) closeReflexFocus()
+    }
+  }, [phase, rState, reflexFocus, closeReflexFocus])
 
   useEffect(() => {
     pruneOldArenaDays(day)
@@ -807,12 +823,8 @@ export default memo(function Arena({
   }, [rState, rScore, name, submitScore, refreshChampions])
 
   const startReflex = () => {
-    if (reflexLocked) {
-      setNameError(
-        maxPlaysPerBreak > 1
-          ? `Ebben a ${breakMins} perces szünetben már elérted a ${maxPlaysPerBreak} játékos limitet!`
-          : 'Ebben a szünetben már játszottál! Szünetenként 1 játék engedélyezett.'
-      )
+    if (reflexAllowance.locked) {
+      setNameError(reflexAllowance.lockError)
       return
     }
     if (!profile.valid) {
@@ -820,8 +832,19 @@ export default memo(function Arena({
       focusPlayerProfile()
       return
     }
-    markBreakPlayed('reflex')
     setNameError('')
+    if (!tv && !reflexFocus) {
+      if (rState === 'over') {
+        setRState('idle')
+        setRScore(0)
+        setRCombo(1)
+        setRTime(20)
+        setTargets([])
+      }
+      reflexFocusCtrl.openFocus()
+      return
+    }
+    markPeriodPlayed(reflexAllowance.storageKey)
     rSubmitted.current = false
     setRScore(0)
     setRCombo(1)
@@ -829,7 +852,6 @@ export default memo(function Arena({
     setTargets([
       { cell: Math.floor(Math.random() * 12), kind: 'normal', born: Date.now() },
     ])
-    if (!tv) reflexFocusCtrl.openFocus()
     setRState('play')
   }
 
@@ -878,12 +900,8 @@ export default memo(function Arena({
   }, [qState, qScore, name, submitScore, refreshChampions])
 
   const startQuiz = () => {
-    if (quizLocked) {
-      setNameError(
-        maxPlaysPerBreak > 1
-          ? `Ebben a ${breakMins} perces szünetben már elérted a ${maxPlaysPerBreak} kvízjátékos limitet!`
-          : 'Ebben a szünetben már játszottál! Szünetenként 1 játék engedélyezett.'
-      )
+    if (quizAllowance.locked) {
+      setNameError(quizAllowance.lockError)
       return
     }
     if (!profile.valid) {
@@ -891,15 +909,24 @@ export default memo(function Arena({
       focusPlayerProfile()
       return
     }
-    markBreakPlayed('quiz')
     setNameError('')
+    if (!tv && !quizFocus) {
+      if (qState === 'over') {
+        setQState('idle')
+        setQScore(0)
+        setQStreak(0)
+        setQTime(qCfg.startSec)
+      }
+      quizFocusCtrl.openFocus()
+      return
+    }
+    markPeriodPlayed(quizAllowance.storageKey)
     qSubmitted.current = false
     setQScore(0)
     setQStreak(0)
     setQTime(qCfg.startSec)
     setQBaseIdx(loadQuizOffset(day))
     setQIdx(0)
-    if (!tv) quizFocusCtrl.openFocus()
     setQState('play')
   }
 
@@ -982,22 +1009,32 @@ export default memo(function Arena({
   }
 
   const inLesson = phase === 'lesson'
-  const collapsed = inLesson && !allUnlocked && !openDuringLesson && rState !== 'play' && qState !== 'play'
+  const collapsed = inLesson && !openDuringLesson && qState !== 'play' && !quizFocus
 
   return (
     <section className="panel arena">
       <div className="arena-head">
         <div className="tag" style={{ margin: 0 }}>🎮 Szüneti Mini-Aréna &amp; Napi Toplista</div>
         {inLesson && (
-          <button type="button" onClick={() => setOpenDuringLesson(v => !v)}>
-            {collapsed ? 'Megnyitás óra alatt is' : 'Elrejtés'}
+          <button
+            type="button"
+            onClick={() => {
+              if (collapsed) {
+                setTab('quiz')
+                setOpenDuringLesson(true)
+              } else {
+                setOpenDuringLesson(false)
+              }
+            }}
+          >
+            {collapsed ? '🧠 Villámkvíz megnyitása (órán 1×)' : 'Elrejtés'}
           </button>
         )}
       </div>
 
       {collapsed ? (
         <div className="arena-collapsed">
-          <span>📚 Most tanóra van — a Mini-Aréna a következő szünetben automatikusan kinyílik!</span>
+          <span>📚 Most tanóra van — óra alatt csak a 🧠 Napi Villámkvíz játszható (óránként 1×), a többi játék a szünetben nyílik!</span>
           {board[0] && (
             <span>
               👑 Mai rekorder: <b>{board[0].name}</b> ({board[0].score} pont)
@@ -1067,9 +1104,18 @@ export default memo(function Arena({
                   className={reflexFocusCtrl.focusWrapClass}
                   onClick={reflexFocus && !reflexFocusCtrl.isCompactFocus && rState !== 'play' ? e => { if (e.target === e.currentTarget) closeReflexFocus() } : undefined}
                 >
-                  <div className={!tv && reflexFocus ? 'game-focus-shell' : 'game-focus-inline'}>
+                  <div
+                    ref={!tv && reflexFocus ? reflexFocusCtrl.shellRef : undefined}
+                    style={!tv && reflexFocus ? reflexFocusCtrl.focusShellStyle : undefined}
+                    className={!tv && reflexFocus ? 'game-focus-shell' : 'game-focus-inline'}
+                  >
                     {!tv && reflexFocus && (
-                      <div className="game-focus-head">
+                      <div
+                        className="game-focus-head"
+                        onPointerDown={reflexFocusCtrl.onDragPointerDown}
+                        onDoubleClick={reflexFocusCtrl.onHeadDoubleClick}
+                        title={reflexFocusCtrl.isCompactFocus ? 'Húzd a fejlécet az ablak mozgatásához' : undefined}
+                      >
                         <div className="game-focus-title">
                           <span>⚡ Csengő-Reflex (20 mp)</span>
                           <small className="game-focus-pill">⚡ Fókusz mód • háttér-animációk szünetelve</small>
@@ -1145,32 +1191,24 @@ export default memo(function Arena({
                                 </button>
                               </div>
                             )}
-                            {reflexLocked ? (
-                              <p style={{ color: '#facc15', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
-                                {maxPlaysPerBreak > 1
-                                  ? `⏸️ Ebben a ${breakMins} perces szünetben már lejátszottad mind a(z) ${maxPlaysPerBreak} engedélyezett Reflex kört! A következő szünetben újra játszhatsz.`
-                                  : '⏸️ Ebben a szünetben már játszottál! Szünetenként 1 játék engedélyezett, a következő szünetben újra játszhatsz!'}
-                              </p>
-                            ) : isLongBreak && reflexLeft !== null ? (
-                              <p style={{ color: '#4ade80', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
-                                ⏱️ Hosszú szünet ({breakMins} perc): ebben a szünetben még {reflexLeft} / {maxPlaysPerBreak} Reflex kör indítható!
-                              </p>
-                            ) : !isBreak && phase !== 'lesson' && (
-                              <p style={{ color: '#4ade80', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
-                                🎉 Tanítási szüneten kívül (pl. téli szünet, hétvége): korlátlan a játék!
+                            {reflexAllowance.statusHint && (
+                              <p style={{ color: reflexAllowance.locked ? '#facc15' : '#4ade80', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
+                                {reflexAllowance.statusHint}
                               </p>
                             )}
                             <div className="game-over-actions">
-                              <button type="button" className="cta" onClick={startReflex} disabled={reflexLocked}>
-                                {reflexLocked
-                                  ? '⏸️ Elérted a szüneti limitet'
-                                  : rState === 'over'
-                                    ? isLongBreak && reflexLeft !== null
-                                      ? `🔄 Újra próbálom (még ${reflexLeft}/${maxPlaysPerBreak})`
-                                      : '🔄 Újra próbálom'
-                                    : isLongBreak && reflexLeft !== null
-                                      ? `⚡ Játék indítása (20 mp • ${reflexLeft}/${maxPlaysPerBreak})`
-                                      : '⚡ Játék indítása (20 mp)'}
+                              <button type="button" className="cta" onClick={startReflex} disabled={reflexAllowance.locked}>
+                                {reflexAllowance.locked
+                                  ? reflexAllowance.lockButtonLabel
+                                  : !tv && !reflexFocus
+                                    ? '⛶ Megnyitás Fókusz módban'
+                                    : rState === 'over'
+                                      ? reflexAllowance.left !== null && reflexAllowance.maxPlays !== null
+                                        ? `🔄 Újra próbálom (még ${reflexAllowance.left}/${reflexAllowance.maxPlays})`
+                                        : '🔄 Újra próbálom'
+                                      : reflexAllowance.left !== null && reflexAllowance.maxPlays !== null
+                                        ? `⚡ Játék indítása (20 mp • ${reflexAllowance.left}/${reflexAllowance.maxPlays})`
+                                        : '⚡ Játék indítása (20 mp)'}
                               </button>
                               {!tv && reflexFocus && (
                                 <button type="button" className="game-exit-btn" onClick={closeReflexFocus}>
@@ -1192,9 +1230,18 @@ export default memo(function Arena({
                   className={quizFocusCtrl.focusWrapClass}
                   onClick={quizFocus && !quizFocusCtrl.isCompactFocus && qState !== 'play' ? e => { if (e.target === e.currentTarget) closeQuizFocus() } : undefined}
                 >
-                  <div className={!tv && quizFocus ? 'game-focus-shell' : 'game-focus-inline'}>
+                  <div
+                    ref={!tv && quizFocus ? quizFocusCtrl.shellRef : undefined}
+                    style={!tv && quizFocus ? quizFocusCtrl.focusShellStyle : undefined}
+                    className={!tv && quizFocus ? 'game-focus-shell' : 'game-focus-inline'}
+                  >
                     {!tv && quizFocus && (
-                      <div className="game-focus-head">
+                      <div
+                        className="game-focus-head"
+                        onPointerDown={quizFocusCtrl.onDragPointerDown}
+                        onDoubleClick={quizFocusCtrl.onHeadDoubleClick}
+                        title={quizFocusCtrl.isCompactFocus ? 'Húzd a fejlécet az ablak mozgatásához' : undefined}
+                      >
                         <div className="game-focus-title">
                           <span>🧠 Napi Villámkvíz ({qCfg.startSec} mp)</span>
                           <small className="game-focus-pill">⚡ Fókusz mód • háttér-animációk szünetelve</small>
@@ -1273,32 +1320,24 @@ export default memo(function Arena({
                                 </button>
                               </div>
                             )}
-                            {quizLocked ? (
-                              <p style={{ color: '#facc15', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
-                                {maxPlaysPerBreak > 1
-                                  ? `⏸️ Ebben a ${breakMins} perces szünetben már lejátszottad mind a(z) ${maxPlaysPerBreak} engedélyezett Kvíz kört! A következő szünetben újra játszhatsz.`
-                                  : '⏸️ Ebben a szünetben már játszottál! Szünetenként 1 játék engedélyezett, a következő szünetben újra játszhatsz!'}
-                              </p>
-                            ) : isLongBreak && quizLeft !== null ? (
-                              <p style={{ color: '#4ade80', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
-                                ⏱️ Hosszú szünet ({breakMins} perc): ebben a szünetben még {quizLeft} / {maxPlaysPerBreak} Kvíz kör indítható (új kérdésekkel)!
-                              </p>
-                            ) : !isBreak && phase !== 'lesson' && (
-                              <p style={{ color: '#4ade80', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
-                                🎉 Tanítási szüneten kívül (pl. téli szünet, hétvége): korlátlan a játék!
+                            {quizAllowance.statusHint && (
+                              <p style={{ color: quizAllowance.locked ? '#facc15' : '#4ade80', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
+                                {quizAllowance.statusHint}
                               </p>
                             )}
                             <div className="game-over-actions">
-                              <button type="button" className="cta" onClick={startQuiz} disabled={quizLocked}>
-                                {quizLocked
-                                  ? '⏸️ Elérted a szüneti limitet'
-                                  : qState === 'over'
-                                    ? isLongBreak && quizLeft !== null
-                                      ? `🔄 Újra próbálom (még ${quizLeft}/${maxPlaysPerBreak})`
-                                      : '🔄 Újra próbálom'
-                                    : isLongBreak && quizLeft !== null
-                                      ? `🧠 Kvíz indítása (${qCfg.startSec} mp • ${quizLeft}/${maxPlaysPerBreak})`
-                                      : `🧠 Kvíz indítása (${qCfg.startSec} mp)`}
+                              <button type="button" className="cta" onClick={startQuiz} disabled={quizAllowance.locked}>
+                                {quizAllowance.locked
+                                  ? quizAllowance.lockButtonLabel
+                                  : !tv && !quizFocus
+                                    ? '⛶ Kvíz megnyitása Fókusz módban'
+                                    : qState === 'over'
+                                      ? quizAllowance.left !== null && quizAllowance.maxPlays !== null
+                                        ? `🔄 Újra próbálom (még ${quizAllowance.left}/${quizAllowance.maxPlays})`
+                                        : '🔄 Újra próbálom'
+                                      : quizAllowance.left !== null && quizAllowance.maxPlays !== null
+                                        ? `🧠 Kvíz indítása (${qCfg.startSec} mp • ${quizAllowance.left}/${quizAllowance.maxPlays})`
+                                        : `🧠 Kvíz indítása (${qCfg.startSec} mp)`}
                               </button>
                               {!tv && quizFocus && (
                                 <button type="button" className="game-exit-btn" onClick={closeQuizFocus}>
@@ -1318,26 +1357,19 @@ export default memo(function Arena({
                 <SnakeGame
                   tv={false}
                   championTier={myTier}
-                  locked={snakeLocked}
-                  lockMessage={
-                    maxPlaysPerBreak > 1
-                      ? `Ebben a ${breakMins} perces szünetben már elérted a ${maxPlaysPerBreak} Snake kört!`
-                      : 'Ebben a szünetben már játszottál Snake-et! A következő szünetben újra játszhatsz.'
-                  }
-                  playsHint={
-                    snakeLocked
-                      ? maxPlaysPerBreak > 1
-                        ? `⏸️ Ebben a ${breakMins} perces szünetben már lejátszottad mind a(z) ${maxPlaysPerBreak} Snake kört!`
-                        : '⏸️ Ebben a szünetben már játszottál! Szünetenként 1 Snake kör engedélyezett.'
-                      : isLongBreak && snakeLeft !== null
-                        ? `⏱️ Hosszú szünet (${breakMins} perc): még ${snakeLeft} / ${maxPlaysPerBreak} Snake kör indítható!`
-                        : !isBreak && phase !== 'lesson'
-                          ? '🎉 Tanítási szüneten kívül: korlátlan a játék!'
-                          : null
+                  forbidPlay={inLesson}
+                  locked={snakeAllowance.locked}
+                  lockMessage={snakeAllowance.lockError}
+                  lockButtonLabel={snakeAllowance.lockButtonLabel}
+                  playsHint={snakeAllowance.statusHint}
+                  playsLeftLabel={
+                    snakeAllowance.left !== null && snakeAllowance.maxPlays !== null
+                      ? `${snakeAllowance.left}/${snakeAllowance.maxPlays}`
+                      : null
                   }
                   schoolId={schoolId}
                   sound={sound}
-                  onStartPlay={() => markBreakPlayed('snake')}
+                  onStartPlay={() => markPeriodPlayed(snakeAllowance.storageKey)}
                   onGameOver={(pts) => {
                     submitScore(name, 'snake', pts)
                     window.setTimeout(() => void refreshChampions(), 400)

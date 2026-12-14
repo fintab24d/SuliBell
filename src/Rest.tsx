@@ -75,12 +75,26 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
     if (profile.valid && nameErr) setNameErr('')
   }, [profile.valid, nameErr])
 
-  const { focusOpen, isCompactFocus, canToggleSize, toggleFocusSize, focusWrapClass, openFocus, closeFocus } = useAnimatedGameFocus(!tv, () => {
+  const {
+    focusOpen,
+    isCompactFocus,
+    canToggleSize,
+    toggleFocusSize,
+    focusWrapClass,
+    shellRef,
+    focusShellStyle,
+    onDragPointerDown,
+    onHeadDoubleClick,
+    openFocus,
+    closeFocus,
+  } = useAnimatedGameFocus(!tv, () => {
     if (m.current === 'play') {
       c.current = newCatch(effDiffRef.current)
       setMode('demo')
     }
   })
+  const focusRef = useRef(focusOpen)
+  focusRef.current = focusOpen
 
   const start = () => {
     if (!profile.valid) {
@@ -89,9 +103,17 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
       return
     }
     setNameErr('')
+    if (!tv && !focusRef.current) {
+      if (m.current === 'over') {
+        c.current = newCatch(effDiff)
+        setHud({ score: 0, lives: diffCfg.lives })
+        setMode('demo')
+      }
+      openFocus()
+      return
+    }
     c.current = newCatch(effDiff)
     setHud({ score: 0, lives: diffCfg.lives })
-    if (!tv) openFocus()
     setMode('play')
   }
 
@@ -163,9 +185,18 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
         className={focusWrapClass}
         onClick={inFocus && !isCompactFocus && mode !== 'play' ? e => { if (e.target === e.currentTarget) closeFocus() } : undefined}
       >
-        <div className={inFocus ? 'game-focus-shell' : 'game-focus-inline'}>
+        <div
+          ref={inFocus ? shellRef : undefined}
+          style={inFocus ? focusShellStyle : undefined}
+          className={inFocus ? 'game-focus-shell' : 'game-focus-inline'}
+        >
           {inFocus && (
-            <div className="game-focus-head">
+            <div
+              className="game-focus-head"
+              onPointerDown={onDragPointerDown}
+              onDoubleClick={onHeadDoubleClick}
+              title={isCompactFocus ? 'Húzd a fejlécet az ablak mozgatásához' : undefined}
+            >
               <div className="game-focus-title">
                 <span>{T.title}</span>
                 <small className="game-focus-pill">⚡ Fókusz mód • háttér-animációk szünetelve</small>
@@ -228,7 +259,9 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
                   </div>
                 )}
                 <div className="game-over-actions">
-                  <button className="cta" onClick={start}>{mode === 'over' ? 'Újra' : '▶ Játssz te is'}</button>
+                  <button className="cta" onClick={start}>
+                    {!inFocus ? '⛶ Megnyitás Fókusz módban' : mode === 'over' ? '🔄 Újra' : '▶ Játék indítása'}
+                  </button>
                   {inFocus && (
                     <button type="button" className="game-exit-btn" onClick={closeFocus}>
                       ✕ Kilépés

@@ -58,9 +58,12 @@ const loadChampSkinPref = (): boolean => {
 export interface SnakeGameProps {
   tv?: boolean
   championTier?: ChampionTier | null
+  forbidPlay?: boolean
   locked?: boolean
   lockMessage?: string
+  lockButtonLabel?: string
   playsHint?: string | null
+  playsLeftLabel?: string | null
   schoolId?: string
   sound?: boolean
   onStartPlay?: () => void
@@ -71,9 +74,12 @@ export interface SnakeGameProps {
 export default function SnakeGame({
   tv = false,
   championTier = null,
+  forbidPlay = false,
   locked = false,
   lockMessage,
+  lockButtonLabel,
   playsHint,
+  playsLeftLabel,
   schoolId,
   sound: _sound,
   onStartPlay,
@@ -168,7 +174,19 @@ export default function SnakeGame({
   const onOverRef = useRef(onGameOver)
   onOverRef.current = onGameOver
   const deadSentRef = useRef(false)
-  const { focusOpen, isCompactFocus, canToggleSize, toggleFocusSize, focusWrapClass, openFocus, closeFocus } = useAnimatedGameFocus(!tv, () => {
+  const {
+    focusOpen,
+    isCompactFocus,
+    canToggleSize,
+    toggleFocusSize,
+    focusWrapClass,
+    shellRef,
+    focusShellStyle,
+    onDragPointerDown,
+    onHeadDoubleClick,
+    openFocus,
+    closeFocus,
+  } = useAnimatedGameFocus(!tv, () => {
     if (m.current === 'play') {
       g.current = newGame(COLS, ROWS)
       q.current = []
@@ -178,6 +196,17 @@ export default function SnakeGame({
   })
   const focusRef = useRef(focusOpen)
   focusRef.current = focusOpen
+
+  useEffect(() => {
+    if (!forbidPlay) return
+    if (m.current === 'play') {
+      g.current = newGame(COLS, ROWS)
+      q.current = []
+      setApples(0)
+      setMode('demo')
+    }
+    if (focusRef.current) closeFocus()
+  }, [forbidPlay, closeFocus])
 
   const start = () => {
     if (locked) {
@@ -190,12 +219,21 @@ export default function SnakeGame({
       return
     }
     setNameErr('')
+    if (!tv && !focusRef.current) {
+      if (m.current === 'over') {
+        g.current = newGame(COLS, ROWS)
+        q.current = []
+        setApples(0)
+        setMode('demo')
+      }
+      openFocus()
+      return
+    }
     deadSentRef.current = false
     onStartRef.current?.()
     g.current = newGame(COLS, ROWS)
     q.current = []
     setApples(0)
-    if (!tv) openFocus()
     setMode('play')
   }
 
@@ -298,9 +336,18 @@ export default function SnakeGame({
         className={focusWrapClass}
         onClick={inFocus && !isCompactFocus && mode !== 'play' ? e => { if (e.target === e.currentTarget) closeFocus() } : undefined}
       >
-        <div className={inFocus ? 'game-focus-shell' : 'game-focus-inline'}>
+        <div
+          ref={inFocus ? shellRef : undefined}
+          style={inFocus ? focusShellStyle : undefined}
+          className={inFocus ? 'game-focus-shell' : 'game-focus-inline'}
+        >
           {inFocus && (
-            <div className="game-focus-head">
+            <div
+              className="game-focus-head"
+              onPointerDown={onDragPointerDown}
+              onDoubleClick={onHeadDoubleClick}
+              title={isCompactFocus ? 'Húzd a fejlécet az ablak mozgatásához' : undefined}
+            >
               <div className="game-focus-title">
                 <span>🐍 Neon Snake</span>
                 <small className="game-focus-pill">⚡ Fókusz mód • háttér-animációk szünetelve</small>
@@ -416,7 +463,17 @@ export default function SnakeGame({
                   )}
                   <div className="game-over-actions">
                     <button type="button" className="cta" onClick={start} disabled={locked}>
-                      {locked ? '⏸️ Elérted a szüneti limitet' : mode === 'over' ? '🔄 Újra' : '▶ Játssz te is'}
+                      {locked
+                        ? lockButtonLabel || '⏸️ Elérted a szüneti limitet'
+                        : !tv && !inFocus
+                          ? '⛶ Megnyitás Fókusz módban'
+                          : mode === 'over'
+                            ? playsLeftLabel
+                              ? `🔄 Újra (még ${playsLeftLabel})`
+                              : '🔄 Újra'
+                            : playsLeftLabel
+                              ? `▶ Játék indítása (${playsLeftLabel})`
+                              : '▶ Játék indítása'}
                     </button>
                     {inFocus && (
                       <button type="button" className="game-exit-btn" onClick={closeFocus}>

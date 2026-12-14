@@ -726,4 +726,113 @@ ok('appConfig: központi applikáció-beállítások feldolgozása, URL-védelem
   assert.equal(isAppVersionOlder('2.0.0', '1.9.9'), false)
 })
 
+const { clampCompactWindowPos, sanitizeStoredWindowPos } = await import('../src/lib/focusWindow.ts')
+ok('focusWindow: kompakt ablak pozíciójának képernyőn belül tartása és tárolt koordináta szűrése', () => {
+  assert.deepEqual(clampCompactWindowPos(-120, -80, 340, 280, 1280, 720), { x: 6, y: 6 })
+  assert.deepEqual(clampCompactWindowPos(1900, 1200, 340, 280, 1280, 720), { x: 934, y: 434 })
+  const narrow = clampCompactWindowPos(-50, 900, 400, 300, 320, 568)
+  assert.ok(narrow.x >= 0 && narrow.x <= 6)
+  assert.equal(narrow.y, 262)
+
+  assert.deepEqual(sanitizeStoredWindowPos({ x: 120.4, y: 88.6 }), { x: 120, y: 89 })
+  assert.equal(sanitizeStoredWindowPos({ x: Number.NaN, y: 10 }), null)
+  assert.equal(sanitizeStoredWindowPos('bad'), null)
+})
+
+const { computeArenaPlayAllowance } = await import('../src/lib/arenaLimits.ts')
+ok('arenaLimits: órai kvíz-korlát (1x), 10 perces szünet (2x) és nagy szünet (5x) szabályai', () => {
+  const empty: Record<string, number> = {}
+
+  // Tanóra közben: Reflex és Snake tiltva, Kvíz 1x engedélyezett
+  const rLesson = computeArenaPlayAllowance({ mode: 'reflex', phase: 'lesson', periodKey: '2026-12-14-lesson-3', playMap: empty })
+  assert.equal(rLesson.locked, true)
+  assert.equal(rLesson.maxPlays, 0)
+
+  const sLesson = computeArenaPlayAllowance({ mode: 'snake', phase: 'lesson', periodKey: '2026-12-14-lesson-3', playMap: empty })
+  assert.equal(sLesson.locked, true)
+  assert.equal(sLesson.maxPlays, 0)
+
+  const qLessonOpen = computeArenaPlayAllowance({ mode: 'quiz', phase: 'lesson', periodKey: '2026-12-14-lesson-3', playMap: empty })
+  assert.equal(qLessonOpen.locked, false)
+  assert.equal(qLessonOpen.maxPlays, 1)
+  assert.equal(qLessonOpen.left, 1)
+  assert.equal(qLessonOpen.storageKey, '2026-12-14-lesson-3:quiz')
+
+  const qLessonDone = computeArenaPlayAllowance({
+    mode: 'quiz',
+    phase: 'lesson',
+    periodKey: '2026-12-14-lesson-3',
+    playMap: { '2026-12-14-lesson-3:quiz': 1 },
+  })
+  assert.equal(qLessonDone.locked, true)
+  assert.equal(qLessonDone.left, 0)
+
+  const qNextLesson = computeArenaPlayAllowance({
+    mode: 'quiz',
+    phase: 'lesson',
+    periodKey: '2026-12-14-lesson-4',
+    playMap: { '2026-12-14-lesson-3:quiz': 1 },
+  })
+  assert.equal(qNextLesson.locked, false)
+  assert.equal(qNextLesson.left, 1)
+
+  // 5 és 10 perces szünetek: 2x engedélyezett
+  const short5 = computeArenaPlayAllowance({ mode: 'reflex', phase: 'break', periodKey: '2026-12-14-break-2', breakTotalSec: 300, playMap: empty })
+  assert.equal(short5.maxPlays, 2)
+  assert.equal(short5.left, 2)
+  assert.equal(short5.locked, false)
+
+  const short10Played1 = computeArenaPlayAllowance({
+    mode: 'snake',
+    phase: 'break',
+    periodKey: '2026-12-14-break-2',
+    breakTotalSec: 600,
+    playMap: { '2026-12-14-break-2:snake': 1 },
+  })
+  assert.equal(short10Played1.maxPlays, 2)
+  assert.equal(short10Played1.left, 1)
+  assert.equal(short10Played1.locked, false)
+
+  const short10Locked = computeArenaPlayAllowance({
+    mode: 'snake',
+    phase: 'break',
+    periodKey: '2026-12-14-break-2',
+    breakTotalSec: 600,
+    playMap: { '2026-12-14-break-2:snake': 2 },
+  })
+  assert.equal(short10Locked.locked, true)
+  assert.equal(short10Locked.left, 0)
+
+  // Nagy szünetek (15p, 20p, >60p): 5x engedélyezett
+  for (const sec of [900, 1200, 4200]) {
+    const big = computeArenaPlayAllowance({
+      mode: 'reflex',
+      phase: 'break',
+      periodKey: '2026-12-14-break-4',
+      breakTotalSec: sec,
+      playMap: { '2026-12-14-break-4:reflex': 4 },
+    })
+    assert.equal(big.maxPlays, 5)
+    assert.equal(big.left, 1)
+    assert.equal(big.locked, false)
+
+    const bigLocked = computeArenaPlayAllowance({
+      mode: 'reflex',
+      phase: 'break',
+      periodKey: '2026-12-14-break-4',
+      breakTotalSec: sec,
+      playMap: { '2026-12-14-break-4:reflex': 5 },
+    })
+    assert.equal(bigLocked.locked, true)
+    assert.equal(bigLocked.left, 0)
+  }
+
+  // Tanítási időn kívül: korlátlan
+  for (const ph of ['before', 'after', 'closed']) {
+    const free = computeArenaPlayAllowance({ mode: 'reflex', phase: ph, playMap: empty })
+    assert.equal(free.maxPlays, null)
+    assert.equal(free.locked, false)
+  }
+})
+
 console.log(`TZ=${process.env.TZ ?? '(rendszer)'}: ${n} teszt OK`)

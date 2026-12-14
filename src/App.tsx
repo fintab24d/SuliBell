@@ -520,7 +520,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       liveIds: betaLiveIds,
     })
   }, [sandbox, sb.betaOverrides, betaLiveIds])
-  const zenAnim = useAnimatedGameFocus(betaZenClock && !tv)
+  const zenAnim = useAnimatedGameFocus(betaZenClock && !tv, undefined, 'zen')
   const [testerMaintBypass, setTesterMaintBypass] = useState(false)
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') ?? '')
   const style = 'neon'
@@ -1320,7 +1320,12 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     </div>
   )
 
-  const curBreakKey = s.phase === 'break' ? `${z.date}-${s.next?.id ?? key}` : undefined
+  const curBreakKey =
+    s.phase === 'break'
+      ? `${z.date}-break-${s.next?.id ?? s.next?.position ?? key}`
+      : s.phase === 'lesson'
+        ? `${z.date}-lesson-${s.current?.id ?? s.current?.position ?? key}`
+        : undefined
   const curJukeboxBreakKey = `${z.date}-${s.phase}-${s.current?.id ?? s.next?.id ?? '0'}`
   const breakTotalSec = s.phase === 'break' ? s.total : undefined
   const vid = musicEnabled && (
@@ -2342,11 +2347,20 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
           aria-modal={!zenAnim.isCompactFocus}
           aria-label="Zen Óra Fókusz"
         >
-          <div className="game-focus-shell zen-clock-shell">
-            <div className="game-focus-head">
+          <div
+            ref={zenAnim.shellRef}
+            style={zenAnim.focusShellStyle}
+            className="game-focus-shell zen-clock-shell"
+          >
+            <div
+              className="game-focus-head"
+              onPointerDown={zenAnim.onDragPointerDown}
+              onDoubleClick={zenAnim.onHeadDoubleClick}
+              title={zenAnim.isCompactFocus ? 'Húzd az ablak mozgatásához (dupla kattintás: nagy méret)' : undefined}
+            >
               <div className="game-focus-title">
                 <span>🧘 Zen Óra Fókusz</span>
-                <small className="game-focus-pill">🕒 {hms(z.secs)} • zavartalan nézet</small>
+                <small className="game-focus-pill">⚡ Fókusz mód • 🕒 {hms(z.secs)} • háttér elrejtve</small>
               </div>
               <div className="game-focus-actions">
                 {zenAnim.canToggleSize && (
@@ -2364,7 +2378,10 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                 </button>
               </div>
             </div>
-            <div className={`zen-clock-body ${s.phase}`}>
+            <div
+              className={`zen-clock-body ${s.phase}`}
+              onPointerDown={zenAnim.isCompactFocus ? zenAnim.onDragPointerDown : undefined}
+            >
               <Ring s={s} my={myCur} lastMin={lastMinuteGlow} christmas={isXmasSkin} />
               {pv && first
                 ? <NextDay label={pvWeekdayLabel} time={fmtHM(first.start_time)} until={until} />

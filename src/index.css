@@ -6561,6 +6561,7 @@ iframe {
 /* ==================== 🎮 JÁTÉK FÓKUSZ ABLAK & HÁTTÉR-SZÜNET ==================== */
 html[data-game-focus="1"] main,
 html[data-game-focus="1"] main > *,
+html[data-game-focus="1"] .testlab-stage,
 html[data-game-focus="1"] .dash-grid,
 html[data-game-focus="1"] .home-grid,
 html[data-game-focus="1"] .page-grid,
@@ -6581,11 +6582,19 @@ html[data-game-focus="1"] .fxcanvas,
 html[data-game-focus="1"] .fxcanvas-bg,
 html[data-game-focus="1"] .fxcanvas-fg,
 html[data-game-focus="1"] .fx-ledges-root,
-html[data-game-focus="1"] .scroll-cue-dock,
-html[data-game-focus="1"] .xmas-sleigh-track,
-html[data-game-focus="1"] .xmas-peek-slot,
-html[data-game-focus="1"] .vibe-overlay,
-html[data-game-focus="1"] .ask-fab {
+html[data-game-focus="1"] .xmas-sleigh-layer,
+html[data-game-focus="1"] .xmas-peek-layer,
+html[data-game-focus="1"] .vibe-overlay {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+html[data-game-focus="1"][data-game-focus-size="large"] .scroll-cue-dock,
+html[data-game-focus="1"][data-game-focus-size="large"] .askfab,
+html[data-game-focus="1"][data-game-focus-size="large"] .askbox,
+html[data-game-focus="1"][data-game-focus-size="large"] .testlab-dock,
+html[data-game-focus="1"][data-game-focus-size="large"] .maint-bypass-pill,
+html[data-game-focus="1"][data-game-focus-size="large"] .final,
+html[data-game-focus="1"][data-game-focus-size="large"] .bellbanner {
   visibility: hidden !important;
   pointer-events: none !important;
 }
@@ -6636,8 +6645,8 @@ html[data-game-focus="1"] :not(.game-focus-shell) .cta {
 .game-focus-wrap.is-open {
   position: fixed;
   inset: 0;
-  z-index: 9500;
-  background: rgba(4, 6, 15, 0.96);
+  z-index: 100500;
+  background: radial-gradient(920px circle at 50% 42%, rgba(45, 226, 255, 0.08), transparent 68%), #04060f;
   display: grid;
   place-items: center;
   padding: clamp(6px, 1.8vmin, 20px);
@@ -6671,6 +6680,9 @@ html[data-game-focus="1"] :not(.game-focus-shell) .cta {
   --panel: rgba(12, 16, 36, 0.96);
   animation: gameFocusShellIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
+}
+.game-focus-wrap.is-open:not(.is-closing) .game-focus-shell.is-settled {
+  animation: none;
 }
 .game-focus-wrap.is-open.is-closing .game-focus-shell {
   animation: gameFocusShellOut 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
@@ -6777,13 +6789,13 @@ html[data-game-focus-size="compact"] .game-focus-placeholder {
   opacity: 0.72;
 }
 html[data-game-focus-size="compact"] .game-focus-placeholder::after {
-  content: '🎮 A fókuszablak a kis saroknézetben fut';
+  content: '🗗 A fókuszablak lebegő kis ablakban fut (húzható a fejlécénél)';
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--mut);
 }
 .game-focus-wrap.is-open.is-compact {
-  background: transparent;
+  background: transparent !important;
   pointer-events: none;
   display: flex;
   align-items: flex-end;
@@ -6799,6 +6811,40 @@ html[data-game-focus-size="compact"] .game-focus-placeholder::after {
   border-radius: 16px;
   gap: 8px;
   box-shadow: 0 20px 52px rgba(0, 0, 0, 0.82), 0 0 26px rgba(45, 226, 255, 0.16);
+}
+.game-focus-wrap.is-open.is-compact .game-focus-head {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+.game-focus-wrap.is-open.is-compact .game-focus-title::before {
+  content: '⠿';
+  opacity: 0.68;
+  font-size: 1rem;
+  line-height: 1;
+  color: var(--n-cyan, #2de2ff);
+  margin-right: 2px;
+}
+.game-focus-wrap.is-open.is-compact .zen-clock-body {
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  cursor: grab;
+}
+.game-focus-shell.is-dragging {
+  transition: none !important;
+  border-color: var(--n-cyan, #2de2ff) !important;
+  box-shadow: 0 26px 64px rgba(0, 0, 0, 0.9), 0 0 32px rgba(45, 226, 255, 0.34) !important;
+  user-select: none;
+}
+.game-focus-shell.is-dragging .game-focus-head,
+.game-focus-shell.is-dragging .zen-clock-body {
+  cursor: grabbing;
+}
+html.cursor-on .game-focus-wrap.is-open.is-compact .game-focus-head,
+html.cursor-on .game-focus-wrap.is-open.is-compact .zen-clock-body {
+  cursor: var(--cur-pointer) !important;
 }
 .game-focus-wrap.is-open.is-compact .zen-clock-shell {
   width: min(92vw, 340px);

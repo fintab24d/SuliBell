@@ -1229,12 +1229,26 @@ export default function WeekendArcade({
     if (profile.valid && nameErr) setNameErr('')
   }, [profile.valid, nameErr])
 
-  const { focusOpen, isCompactFocus, canToggleSize, toggleFocusSize, focusWrapClass, openFocus, closeFocus } = useAnimatedGameFocus(!tv, () => {
+  const {
+    focusOpen,
+    isCompactFocus,
+    canToggleSize,
+    toggleFocusSize,
+    focusWrapClass,
+    shellRef,
+    focusShellStyle,
+    onDragPointerDown,
+    onHeadDoubleClick,
+    openFocus,
+    closeFocus,
+  } = useAnimatedGameFocus(!tv, () => {
     if (modeRef.current === 'play') {
       driverRef.current.reset()
       setMode('demo')
     }
   })
+  const focusRef = useRef(focusOpen)
+  focusRef.current = focusOpen
 
   const start = () => {
     if (!profile.valid) {
@@ -1243,11 +1257,19 @@ export default function WeekendArcade({
       return
     }
     setNameErr('')
+    if (!tv && !focusRef.current) {
+      if (modeRef.current === 'over') {
+        driverRef.current.reset()
+        setHud({ score: 0, lives: startLivesForMode })
+        setMode('demo')
+      }
+      openFocus()
+      return
+    }
     driverRef.current.reset()
     inputRef.current.flapQueued = false
     inputRef.current.pointerX = null
     setHud({ score: 0, lives: startLivesForMode })
-    if (!tv) openFocus()
     setMode('play')
   }
 
@@ -1386,9 +1408,18 @@ export default function WeekendArcade({
         className={focusWrapClass}
         onClick={inFocus && !isCompactFocus && mode !== 'play' ? e => { if (e.target === e.currentTarget) closeFocus() } : undefined}
       >
-        <div className={inFocus ? 'game-focus-shell' : 'game-focus-inline'}>
+        <div
+          ref={inFocus ? shellRef : undefined}
+          style={inFocus ? focusShellStyle : undefined}
+          className={inFocus ? 'game-focus-shell' : 'game-focus-inline'}
+        >
           {inFocus && (
-            <div className="game-focus-head">
+            <div
+              className="game-focus-head"
+              onPointerDown={onDragPointerDown}
+              onDoubleClick={onHeadDoubleClick}
+              title={isCompactFocus ? 'Húzd a fejlécet az ablak mozgatásához' : undefined}
+            >
               <div className="game-focus-title">
                 <span>{meta.icon} {meta.title}</span>
                 <small className="game-focus-pill">⚡ Fókusz mód • háttér-animációk szünetelve</small>
@@ -1478,7 +1509,9 @@ export default function WeekendArcade({
               </div>
             )}
             <div className="game-over-actions">
-              <button className="cta" onClick={start}>{mode === 'over' ? 'Újra' : '▶ Játssz te is'}</button>
+              <button className="cta" onClick={start}>
+                {!inFocus ? '⛶ Megnyitás Fókusz módban' : mode === 'over' ? '🔄 Újra' : '▶ Játék indítása'}
+              </button>
               {inFocus && (
                 <button type="button" className="game-exit-btn" onClick={closeFocus}>
                   ✕ Kilépés
