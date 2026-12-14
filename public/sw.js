@@ -18,7 +18,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url)
   if (r.method !== 'GET' || u.origin !== location.origin) return
-  if (/\.apk$/i.test(u.pathname)) return   // APK letöltés: a service worker ne nyúljon hozzá (ne kerüljön cache-be)
+  if (/\.apk$/i.test(u.pathname) || u.pathname.startsWith('/extrak-fajlok/')) return   // APK és nyomtatható HTML letöltés: a service worker ne nyúljon hozzá
   if (r.mode === 'navigate') {   // oldal: mindig a hálózatról kérjük a friss HTML-t, csak offline használjuk a tároltat
     e.respondWith(
       fetch(r, { cache: 'no-store' })

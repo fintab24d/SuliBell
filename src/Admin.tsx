@@ -875,6 +875,9 @@ function Panel() {
           }
           const todayRow = byDay.get(todayStr) ?? { webViews: 0, webUniq: 0, tvViews: 0 }
           const days = [...byDay.entries()].sort((a, b) => b[0].localeCompare(a[0])).slice(0, 14)
+          const pendingExtrasCount = can('settings')
+            ? parseExtrasFromAnnouncements(d.announcements).items.filter(it => !it.approved).length
+            : 0
           return (
             <>
               <section>
@@ -908,7 +911,7 @@ function Panel() {
                     </>
                   )}
                 </div>
-                {(pendingWishes.length > 0 || pinResetRequests.length > 0 || maint.main || maint.tv) && (
+                {(pendingWishes.length > 0 || pinResetRequests.length > 0 || pendingExtrasCount > 0 || maint.main || maint.tv) && (
                   <div className="row" style={{ gap: 8 }}>
                     {pendingWishes.length > 0 && (
                       <button type="button" onClick={() => selectMenu('music')}>
@@ -918,6 +921,11 @@ function Panel() {
                     {pinResetRequests.length > 0 && (
                       <button type="button" onClick={() => selectMenu('users')}>
                         Függőben lévő PIN-kérelmek: {pinResetRequests.length} db
+                      </button>
+                    )}
+                    {pendingExtrasCount > 0 && (
+                      <button type="button" onClick={() => selectMenu('settings')}>
+                        Jóváhagyásra váró extrák (/extrak): {pendingExtrasCount} db
                       </button>
                     )}
                     {(maint.main || maint.tv) && (
@@ -2993,6 +3001,90 @@ function Panel() {
                     <a className="btn" href="/extrak" target="_blank" rel="noopener noreferrer">
                       Oldal megnyitása (/extrak)
                     </a>
+                  </div>
+                  <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--adm-border)', display: 'grid', gap: 10 }}>
+                    <div className="row" style={{ justifyContent: 'space-between', margin: 0 }}>
+                      <b>Feltöltött nyomtatható fájlok és jóváhagyás</b>
+                      <div className="row" style={{ gap: 8, margin: 0 }}>
+                        {curExtras.items.some(it => !it.approved) && (
+                          <button
+                            type="button"
+                            className="adm-btn-primary"
+                            disabled={extrasBusy}
+                            onClick={() => void saveExtras({
+                              ...curExtras,
+                              items: curExtras.items.map(it => ({ ...it, approved: true })),
+                            }, 'Minden extra fájl jóváhagyva és közzétéve.')}
+                          >
+                            Összes jóváhagyása
+                          </button>
+                        )}
+                        {curExtras.items.some(it => it.approved) && (
+                          <button
+                            type="button"
+                            disabled={extrasBusy}
+                            onClick={() => void saveExtras({
+                              ...curExtras,
+                              items: curExtras.items.map(it => ({ ...it, approved: false })),
+                            }, 'Minden extra fájl elrejtve a /extrak oldalról.')}
+                          >
+                            Összes elrejtése
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="row" style={{ margin: 0 }}>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={curExtras.hideSneakPeekWhenLive}
+                          disabled={extrasBusy}
+                          onChange={e => setExtrasDraft({ ...curExtras, hideSneakPeekWhenLive: e.target.checked })}
+                        />{' '}
+                        Előzetes (sneak peek) kép és Hamarosan felirat automatikus elrejtése, ha van jóváhagyott fájl
+                      </label>
+                    </div>
+                    <div style={{ display: 'grid', gap: 8 }}>
+                      {curExtras.items.map(item => (
+                        <div
+                          key={item.id}
+                          className="row"
+                          style={{
+                            justifyContent: 'space-between',
+                            padding: '10px 12px',
+                            borderRadius: 8,
+                            border: '1px solid var(--adm-border)',
+                            background: 'var(--adm-surface-2)',
+                            margin: 0,
+                          }}
+                        >
+                          <div style={{ display: 'grid', gap: 2, minWidth: 220, flex: 1 }}>
+                            <b>{item.title}</b>
+                            <small className="hint" style={{ margin: 0 }}>{item.category} • {item.format}</small>
+                            <small className="hint" style={{ margin: 0 }}>{item.description}</small>
+                          </div>
+                          <div className="row" style={{ gap: 8, margin: 0 }}>
+                            <span className={`adm-badge ${item.approved ? 'ok' : 'warn'}`}>
+                              {item.approved ? 'Jóváhagyva (éles)' : 'Jóváhagyásra vár (rejtett)'}
+                            </span>
+                            <a className="btn" href={item.fileUrl} target="_blank" rel="noopener noreferrer">
+                              Előnézet
+                            </a>
+                            <button
+                              type="button"
+                              className={item.approved ? '' : 'adm-btn-primary'}
+                              disabled={extrasBusy}
+                              onClick={() => void saveExtras({
+                                ...curExtras,
+                                items: curExtras.items.map(it => it.id === item.id ? { ...it, approved: !it.approved } : it),
+                              }, !item.approved ? `${item.title} jóváhagyva és közzétéve.` : `${item.title} elrejtve a /extrak oldalról.`)}
+                            >
+                              {item.approved ? 'Elrejtés az oldalról' : 'Jóváhagyás és közzététel'}
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </section>
               )

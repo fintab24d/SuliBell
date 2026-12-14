@@ -15,7 +15,7 @@ function loadCachedExtras(): ExtrasConfig {
   return { ...DEFAULT_EXTRAS_CONFIG }
 }
 
-/** /extrak: központilag szerkeszthető Extrák oldal élő Supabase szinkronnal. */
+/** /extrak: központilag szerkeszthető Extrák oldal élő Supabase szinkronnal és admin jóváhagyással. */
 export default function ExtrasPage() {
   const [cfg, setCfg] = useState<ExtrasConfig>(loadCachedExtras)
   const [zoomed, setZoomed] = useState(false)
@@ -75,7 +75,16 @@ export default function ExtrasPage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [zoomed])
 
-  const hasImage = Boolean(cfg.imageUrl) && !imgBroken
+  const approvedItems = cfg.items.filter(it => it.approved)
+  const hasApproved = approvedItems.length > 0
+  const hideSneak = hasApproved && cfg.hideSneakPeekWhenLive
+  const hasImage = !hideSneak && Boolean(cfg.imageUrl) && !imgBroken
+  const displayBadge =
+    hideSneak && cfg.badge === DEFAULT_EXTRAS_CONFIG.badge ? '✨ Letölthető extrák' : cfg.badge
+  const displaySubtitle =
+    hideSneak && cfg.subtitle === DEFAULT_EXTRAS_CONFIG.subtitle
+      ? 'Töltsd le vagy nyisd meg nyomtatáshoz A4-es méretben a SuliBell naptárakat és könyvjelzőt!'
+      : cfg.subtitle
 
   return (
     <main className="extras-page">
@@ -88,12 +97,33 @@ export default function ExtrasPage() {
       </header>
 
       <section className="panel extras-card">
-        {cfg.badge && <span className="extras-badge">{cfg.badge}</span>}
+        {displayBadge && <span className="extras-badge">{displayBadge}</span>}
         <h1>{cfg.title}</h1>
-        {cfg.subtitle && (
+        {displaySubtitle && (
           <p className="extras-lead" style={{ whiteSpace: 'pre-line' }}>
-            {cfg.subtitle}
+            {displaySubtitle}
           </p>
+        )}
+
+        {hasApproved && (
+          <div className="extras-grid">
+            {approvedItems.map(item => (
+              <article key={item.id} className="extras-item">
+                <span className="extras-item-cat">{item.category}</span>
+                <h2>{item.title}</h2>
+                <div className="extras-item-fmt">{item.format}</div>
+                <p>{item.description}</p>
+                <div className="extras-item-btns">
+                  <a className="cta" href={item.fileUrl} download={item.fileName}>
+                    ⬇ Letöltés
+                  </a>
+                  <a className="btn" href={item.fileUrl} target="_blank" rel="noopener noreferrer">
+                    🖨️ Megnyitás / Nyomtatás
+                  </a>
+                </div>
+              </article>
+            ))}
+          </div>
         )}
 
         {hasImage && (

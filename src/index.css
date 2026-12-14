@@ -7838,3 +7838,58 @@ html[data-admin-simple="1"][data-theme="light"] .adm-badge.err { color: #b91c1c;
 .extras-actions a {
   text-decoration: none;
 }
+.extras-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 14px;
+  text-align: left;
+  margin-top: 4px;
+}
+.extras-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--brand) 38%, var(--line));
+  background: color-mix(in srgb, var(--panel) 84%, #050814);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+}
+.extras-item-cat {
+  align-self: flex-start;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--brand);
+  border: 1px solid color-mix(in srgb, var(--brand) 48%, transparent);
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
+}
+.extras-item h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.extras-item-fmt {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--n-cyan, var(--break));
+}
+.extras-item p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.48;
+  color: var(--mut);
+  flex: 1;
+}
+.extras-item-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.extras-item-btns a {
+  text-decoration: none;
+  font-size: 0.9rem;
+}

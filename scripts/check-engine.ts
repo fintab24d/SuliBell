@@ -644,6 +644,22 @@ ok('extras: __EXTRAS__ parse, üres mezők és URL-validáció', () => {
   assert.equal(badUrl.imageUrl, DEFAULT_EXTRAS_CONFIG.imageUrl)
   const hiddenImg = normalizeExtrasConfig({ imageUrl: '' })
   assert.equal(hiddenImg.imageUrl, '')
+
+  assert.equal(DEFAULT_EXTRAS_CONFIG.items.length, 3)
+  assert.equal(DEFAULT_EXTRAS_CONFIG.items.every(i => i.approved === false), true)
+  assert.equal(custom.items.length, 3)
+  assert.equal(custom.items.every(i => i.approved === false), true)
+
+  const approvedOne = parseExtrasFromAnnouncements([
+    {
+      text: `${EXTRAS_PREFIX}${JSON.stringify({
+        items: [{ id: 'mini-naptar', approved: true, fileUrl: 'javascript:bad()' }],
+      })}`,
+    },
+  ])
+  assert.equal(approvedOne.items.find(i => i.id === 'mini-naptar')?.approved, true)
+  assert.equal(approvedOne.items.find(i => i.id === 'mini-naptar')?.fileUrl, '/extrak-fajlok/sulibell-mini-naptar.html')
+  assert.equal(approvedOne.items.find(i => i.id === 'konyvjelzo')?.approved, false)
 })
 
 const { mergeSiteAndDiscordAnnouncements } = await import('../src/lib/announcements.ts')
