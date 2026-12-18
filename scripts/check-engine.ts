@@ -835,4 +835,21 @@ ok('arenaLimits: órai kvíz-korlát (1x), 10 perces szünet (2x) és nagy szün
   }
 })
 
+const { getRoleMeta } = await import('../src/lib/ranks.ts')
+ok('ranks: Fejlesztő (dev) rang normalizálása, sorrendje és 2FA/Tesztlabor/Admin jogosultságai', () => {
+  const roles = normalizeRoles(['tester', 'dev', 'ismeretlen', 'DEV'])
+  assert.deepEqual(roles, ['dev', 'tester'])
+
+  const devOnly = normalizeRoles(['dev'])
+  assert.equal(hasAdminRole(devOnly), true)
+  assert.equal(hasAllUnlockRole(devOnly), true)
+  assert.equal(hasStaffQuickRole(devOnly), true)
+  assert.equal(hasTestLabRole(devOnly), true)
+  assert.equal(has2faRole(devOnly), true)
+
+  const meta = getRoleMeta('dev')
+  assert.equal(meta.label, 'Fejlesztő')
+  assert.equal(meta.icon, '💻')
+})
+
 console.log(`TZ=${process.env.TZ ?? '(rendszer)'}: ${n} teszt OK`)

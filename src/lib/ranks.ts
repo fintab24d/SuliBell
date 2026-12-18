@@ -1,6 +1,6 @@
 /** Discord-stílusú profilrangok és jogosultsági segédfüggvények (Node tesztekből is importálható). */
 
-export type ProfileRoleId = 'owner' | 'admin' | 'mod' | 'dj' | 'og' | 'tester'
+export type ProfileRoleId = 'owner' | 'dev' | 'admin' | 'mod' | 'dj' | 'og' | 'tester'
 
 export interface ProfileRoleMeta {
   id: ProfileRoleId
@@ -28,6 +28,19 @@ export const PROFILE_ROLES: readonly ProfileRoleMeta[] = [
     adminRole: true,
     staffQuick: true,
     hint: 'Tulajdonos: teljes Admin hozzáférés, Admin gyorsmenü és Tesztelő Labor (/teszteles) — 6 jegyű PIN + Email 2FA.',
+  },
+  {
+    id: 'dev',
+    icon: '💻',
+    label: 'Fejlesztő',
+    shortLabel: 'Dev',
+    color: '#a855f7',
+    bg: 'rgba(168, 85, 247, 0.18)',
+    border: 'rgba(168, 85, 247, 0.52)',
+    adminRole: true,
+    allUnlock: true,
+    staffQuick: true,
+    hint: 'Fejlesztő: Admin menü, Tesztelő Labor (/teszteles) és minden extra feloldva (tulajdonosi élesítés nélkül) — 6 jegyű PIN + Email 2FA.',
   },
   {
     id: 'admin',
@@ -105,15 +118,15 @@ export function getRoleMeta(id: ProfileRoleId): ProfileRoleMeta {
 }
 
 export function hasAdminRole(roles: readonly ProfileRoleId[]): boolean {
-  return roles.includes('owner') || roles.includes('admin')
+  return roles.includes('owner') || roles.includes('dev') || roles.includes('admin')
 }
 
 export function hasAllUnlockRole(roles: readonly ProfileRoleId[]): boolean {
-  return roles.includes('tester')
+  return roles.includes('tester') || roles.includes('dev')
 }
 
 export function hasStaffQuickRole(roles: readonly ProfileRoleId[]): boolean {
-  return roles.includes('owner') || roles.includes('admin') || roles.includes('mod')
+  return roles.includes('owner') || roles.includes('dev') || roles.includes('admin') || roles.includes('mod')
 }
 
 export function hasDjRole(roles: readonly ProfileRoleId[]): boolean {
@@ -121,9 +134,9 @@ export function hasDjRole(roles: readonly ProfileRoleId[]): boolean {
 }
 
 export function hasTestLabRole(roles: readonly ProfileRoleId[]): boolean {
-  return roles.includes('tester') || roles.includes('owner')
+  return roles.includes('tester') || roles.includes('dev') || roles.includes('owner')
 }
 
 export function has2faRole(roles: readonly ProfileRoleId[]): boolean {
-  return roles.includes('owner') || roles.includes('admin') || roles.includes('mod') || roles.includes('tester')
+  return roles.includes('owner') || roles.includes('dev') || roles.includes('admin') || roles.includes('mod') || roles.includes('tester')
 }

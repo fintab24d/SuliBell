@@ -85,10 +85,10 @@ export default function TestLab() {
             <a className="btn" href="/" style={{ textDecoration: 'none' }}>← Vissza a főoldalra</a>
           </div>
           <p className="meta" style={{ margin: 0 }}>
-            Ez az oldal kizárólag <b>🧪 Tesztelő</b> és <b>👑 Tulajdonos</b> rangú, PIN-kóddal belépett fiókok számára érhető el.
+            Ez az oldal kizárólag <b>🧪 Tesztelő</b>, <b>💻 Fejlesztő</b> és <b>👑 Tulajdonos</b> rangú, PIN-kóddal belépett fiókok számára érhető el.
             {profile.hasSession && (
               <>
-                {' '}A jelenlegi fiókodhoz (<b>{profile.cleanName}</b>) nincs hozzárendelve Tesztelő vagy Tulajdonos rang — válts fiókot alább, vagy kérj rangot a tulajdonostól.
+                {' '}A jelenlegi fiókodhoz (<b>{profile.cleanName}</b>) nincs hozzárendelve Tesztelő, Fejlesztő vagy Tulajdonos rang — válts fiókot alább, vagy kérj rangot a tulajdonostól.
               </>
             )}
           </p>
@@ -102,7 +102,7 @@ export default function TestLab() {
     <SandboxWorkspace
       schoolId={schoolId}
       playerName={profile.cleanName}
-      roleLabel={profile.roles.includes('owner') ? '👑 Tulajdonos' : '🧪 Tesztelő'}
+      roleLabel={profile.roles.includes('owner') ? '👑 Tulajdonos' : profile.roles.includes('dev') ? '💻 Fejlesztő' : '🧪 Tesztelő'}
       isOwner={profile.roles.includes('owner')}
       announcements={data?.announcements}
     />

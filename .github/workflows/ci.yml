@@ -1,0 +1,42 @@
+name: SuliBell CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - '**'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-and-build:
+    name: Ellenőrzés és Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kódtár letöltése
+        uses: actions/checkout@v4
+
+      - name: Node.js 22 beállítása
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Függőségek telepítése
+        run: npm ci
+
+      - name: Tesztek futtatása (npm run check)
+        env:
+          TZ: Europe/Budapest
+        run: npm run check
+
+      - name: TypeScript és Vite build (npm run build)
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder-anon-key' }}
+        run: npm run build

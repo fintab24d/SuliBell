@@ -298,7 +298,7 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
                   </span>
                 )}
                 {isAllUnlocked && (
-                  <span className="profile-god-pill" title="Tesztelő rang: minden prémium, VIP, bajnok és adventi extra feloldva">
+                  <span className="profile-god-pill" title="Fejlesztő / Tesztelő rang: minden prémium, VIP, bajnok és adventi extra feloldva">
                     🔓 Minden feloldva
                   </span>
                 )}
@@ -740,7 +740,7 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
         <form className="profile-form" onSubmit={submitSave}>
           <p className="profile-desc">
             {force6
-              ? '🔐 Admin, Moderátor, Tesztelő és Tulajdonos ranghoz pontosan 6 számjegyű PIN-kód kötelező!'
+              ? '🔐 Admin, Fejlesztő, Moderátor, Tesztelő és Tulajdonos ranghoz pontosan 6 számjegyű PIN-kód kötelező!'
               : valid && hasPin
                 ? 'Itt módosíthatod a neved vagy adhatsz meg új 4 jegyű PIN-kódot (hagyd üresen a PIN-t, ha marad a régi).'
                 : 'Add meg egyszer az osztályod, neved és egy 4 jegyű PIN-kódot! Így bármilyen másik gépen vagy telefonon vissza tudsz lépni a profilodba.'}
