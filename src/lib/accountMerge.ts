@@ -10,7 +10,7 @@ export interface SyncedAccountData {
 }
 
 export function sanitizeBestScoreKey(raw: string): string | null {
-  if (raw === 'snake') return raw
+  if (raw === 'snake' || raw === 'dodge') return raw
   if (/^weekend_[a-z0-9_]{1,24}$/.test(raw)) return raw
   if (/^catch_[a-z0-9_]{1,24}$/.test(raw)) return raw
   return null

@@ -1,6 +1,6 @@
 export const BIG_BREAK_THRESHOLD_SEC = 720
 
-export type ArenaGameKind = 'reflex' | 'quiz' | 'snake'
+export type ArenaGameKind = 'reflex' | 'quiz' | 'snake' | 'dodge'
 
 export type ArenaLimitKind =
   | 'lesson_forbidden'

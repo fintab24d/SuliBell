@@ -12,7 +12,7 @@
 
 export const BETA_PREFIX = '__BETA__:'
 
-export type BetaFeatureId = 'live-tab-timer' | 'zen-clock-mode' | 'compact-focus-mode' | 'game-difficulties'
+export type BetaFeatureId = 'live-tab-timer' | 'zen-clock-mode' | 'compact-focus-mode' | 'game-difficulties' | 'dodge-game'
 
 export interface BetaFeatureDef {
   id: BetaFeatureId
@@ -54,6 +54,14 @@ export const BETA_FEATURES: readonly BetaFeatureDef[] = [
     title: 'Nehézségi szintek minden játékban',
     desc: 'Könnyű, Normál, Nehéz és Extrém fokozat egyedi sebességgel és pontszorzóval a Reflex, Villámkvíz, Ünnepi fogó és mind az 5 Hétvégi Árkád játékban.',
     addedVer: '5.16',
+    defaultLive: false,
+  },
+  {
+    id: 'dodge-game',
+    icon: '🌀',
+    title: 'Neon Kitérő játék a Mini-Arénában',
+    desc: 'Új, egérrel (telefonon ujjal) irányított kitérős játék: kerüld a pálya széleiről beúszó neon gömböket, minél tovább bírod, annál több pont. Mai személyes csúcs, örök rekord és saját napi iskolai toplista. Élesítés előtt futtasd le a supabase/update42.sql-t!',
+    addedVer: '5.20',
     defaultLive: false,
   },
 ] as const

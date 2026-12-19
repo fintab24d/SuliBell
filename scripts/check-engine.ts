@@ -852,4 +852,121 @@ ok('ranks: Fejlesztő (dev) rang normalizálása, sorrendje és 2FA/Tesztlabor/A
   assert.equal(meta.icon, '💻')
 })
 
+const {
+  DODGE_DIFFS,
+  DODGE_H,
+  DODGE_PLAYER_R,
+  DODGE_W,
+  clampDodgePoint,
+  dodgeOrbSpeed,
+  dodgeTargetOrbs,
+  findDodgeHit,
+  isDodgeOrbGone,
+  newDodge,
+  spawnDodgeOrb,
+  startDodgeRun,
+  steerDodgeBot,
+  stepDodge,
+} = await import('../src/lib/dodge.ts')
+const { calcDodgePoints } = await import('../src/lib/arenaScore.ts')
+const dodgeRng = (seed: number) => () => {
+  seed = (seed * 1664525 + 1013904223) >>> 0
+  return seed / 4294967296
+}
+ok('dodge: Neon Kitérő pontszámítás (tized mp × nehézségi szorzó) és korlát', () => {
+  assert.equal(calcDodgePoints(30_000, 'normal'), 300)
+  assert.equal(calcDodgePoints(30_099, 'normal'), 300)
+  assert.equal(calcDodgePoints(12_345, 'easy'), 98)
+  assert.equal(calcDodgePoints(10_000, 'hard'), 140)
+  assert.equal(calcDodgePoints(30_000, 'extreme'), 540)
+  assert.equal(calcDodgePoints(0, 'normal'), 0)
+  assert.equal(calcDodgePoints(-500, 'normal'), 0)
+  assert.equal(calcDodgePoints(Number.NaN, 'normal'), 0)
+  assert.equal(calcDodgePoints(10 ** 12, 'extreme'), ARENA_MAX_SCORE)
+  assert.equal(sanitizeArenaScore(calcDodgePoints(45_600, 'hard')), 638)
+})
+ok('dodge: nehézségi szintek, felpörgés és hosszabbítás', () => {
+  assert.deepEqual(DODGE_DIFFS.map(d => d.id), ['easy', 'normal', 'hard', 'extreme'])
+  for (const d of DODGE_DIFFS) {
+    assert.equal(dodgeTargetOrbs(d.id, 0), d.startOrbs)
+    assert.equal(dodgeTargetOrbs(d.id, 60), d.maxOrbs)
+    assert.ok(dodgeTargetOrbs(d.id, 120) > d.maxOrbs)
+    assert.equal(dodgeTargetOrbs(d.id, 10_000), dodgeTargetOrbs(d.id, 100_000))
+    assert.equal(dodgeOrbSpeed(d.id, 0), d.speed)
+    assert.ok(Math.abs(dodgeOrbSpeed(d.id, 120) - d.speed * 1.4) < 1e-9)
+    assert.ok(Math.abs(dodgeOrbSpeed(d.id, 10_000) - d.speed * 1.6) < 1e-9)
+    assert.equal(dodgeTargetOrbs(d.id, Number.NaN), d.startOrbs)
+  }
+  // Nehezebb szinten több és gyorsabb gömb
+  assert.ok(dodgeTargetOrbs('extreme', 30) > dodgeTargetOrbs('easy', 30))
+  assert.ok(dodgeOrbSpeed('extreme', 30) > dodgeOrbSpeed('easy', 30))
+})
+ok('dodge: a gömbök a pálya mögül, befelé tartva indulnak, és átszelés után pótlódnak', () => {
+  const rnd = dodgeRng(42)
+  for (let i = 0; i < 200; i++) {
+    const o = spawnDodgeOrb(rnd, 150, 120)
+    const outside = o.x < 0 || o.x > DODGE_W || o.y < 0 || o.y > DODGE_H
+    assert.ok(outside, `kívül kell indulnia: ${o.x},${o.y}`)
+    assert.ok(o.vx * (DODGE_W / 2 - o.x) + o.vy * (DODGE_H / 2 - o.y) > 0, 'befelé kell tartania')
+    assert.equal(isDodgeOrbGone(o), false)
+  }
+  assert.equal(isDodgeOrbGone({ x: -40, y: 100, vx: -50, vy: 0, r: 10, tone: 0 }), true)
+  assert.equal(isDodgeOrbGone({ x: -40, y: 100, vx: 50, vy: 0, r: 10, tone: 0 }), false)
+  const g = newDodge('normal', dodgeRng(7))
+  startDodgeRun(g, DODGE_W / 2, DODGE_H / 2, dodgeRng(8))
+  g.shield = 1e9 // ütközés nélkül figyeljük a gömbök áramlását
+  for (let i = 0; i < 60 * 30; i++) stepDodge(g, 1 / 60, dodgeRng(1000 + i))
+  assert.equal(g.dead, false)
+  assert.ok(Math.abs(g.t - 30) < 1e-6)
+  // A felpörgés követi az elvárt gömbszámot (a 30. mp határán még az előző vagy már az új érték)
+  assert.ok(g.orbs.length >= dodgeTargetOrbs('normal', 29) && g.orbs.length <= dodgeTargetOrbs('normal', 30), `gömbszám: ${g.orbs.length}`)
+  for (const o of g.orbs) {
+    assert.ok(o.x > -400 && o.x < DODGE_W + 400 && o.y > -400 && o.y < DODGE_H + 400)
+  }
+})
+ok('dodge: indítás, védőpajzs, ütközés és a pötty a pályán marad', () => {
+  assert.deepEqual(clampDodgePoint(-50, 9999), { x: DODGE_PLAYER_R, y: DODGE_H - DODGE_PLAYER_R })
+  assert.deepEqual(clampDodgePoint(Number.NaN, 100), { x: DODGE_W / 2, y: 100 })
+  const g = newDodge('hard', dodgeRng(3))
+  assert.equal(g.running, false)
+  startDodgeRun(g, 100, 100, dodgeRng(4))
+  assert.equal(g.running, true)
+  assert.equal(g.t, 0)
+  assert.equal(g.orbs.length, DODGE_DIFFS.find(d => d.id === 'hard')!.startOrbs)
+  // A kör eleje "tiszta": minden gömb a pálya szélén kívül vár
+  for (const o of g.orbs) assert.ok(o.x < 0 || o.x > DODGE_W || o.y < 0 || o.y > DODGE_H)
+  // Egy gömb pont a pöttyre: a pajzs alatt nincs találat, utána igen
+  g.orbs = [{ x: 100, y: 100, vx: 0, vy: 0, r: 10, tone: 0 }]
+  assert.equal(findDodgeHit(g), 0)
+  stepDodge(g, 0.1, dodgeRng(5))
+  assert.equal(g.dead, false)
+  for (let i = 0; i < 20 && !g.dead; i++) stepDodge(g, 0.1, dodgeRng(6 + i))
+  assert.equal(g.dead, true)
+  assert.equal(g.hitOrb, 0)
+  const deadAt = g.t
+  stepDodge(g, 0.1, dodgeRng(99))
+  assert.equal(g.t, deadAt, 'a halál után már nem nő a túlélési idő')
+  // Bemutató: a gépi játékos mozog, de a pályán marad
+  const demo = newDodge('normal', dodgeRng(11))
+  for (let i = 0; i < 600; i++) {
+    steerDodgeBot(demo, 1 / 60)
+    stepDodge(demo, 1 / 60, dodgeRng(2000 + i))
+    assert.ok(demo.px >= DODGE_PLAYER_R && demo.px <= DODGE_W - DODGE_PLAYER_R)
+    assert.ok(demo.py >= DODGE_PLAYER_R && demo.py <= DODGE_H - DODGE_PLAYER_R)
+    if (demo.dead) break
+  }
+  assert.equal(demo.running, false)
+  assert.equal(demo.t, 0, 'bemutatóban nem fut az éles idő')
+})
+ok('dodge: tanórán tiltott, szünetben a közös szüneti limit érvényes, a rekord szinkronizálható', () => {
+  const lesson = computeArenaPlayAllowance({ mode: 'dodge', phase: 'lesson', periodKey: '2026-12-14-lesson-3', playMap: {} })
+  assert.equal(lesson.locked, true)
+  assert.equal(lesson.maxPlays, 0)
+  const brk = computeArenaPlayAllowance({ mode: 'dodge', phase: 'break', periodKey: '2026-12-14-break-2', breakTotalSec: 600, playMap: { '2026-12-14-break-2:snake': 2 } })
+  assert.equal(brk.locked, false, 'a Snake szüneti köre nem fogyasztja a Kitérőét')
+  assert.equal(brk.storageKey, '2026-12-14-break-2:dodge')
+  assert.equal(brk.left, 2)
+  assert.deepEqual(mergeBestScores({ dodge: 420 }, { dodge: 380, snake: 15 }), { dodge: 420, snake: 15 })
+})
+
 console.log(`TZ=${process.env.TZ ?? '(rendszer)'}: ${n} teszt OK`)
