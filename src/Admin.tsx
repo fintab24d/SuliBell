@@ -2210,7 +2210,7 @@ function Panel() {
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {arenaBoard.map((entry, idx) => {
-                    const modeShort = entry.mode === 'quiz' ? 'Kvíz' : entry.mode === 'snake' ? 'Snake' : 'Reflex'
+                    const modeShort = entry.mode === 'quiz' ? 'Kvíz' : entry.mode === 'snake' ? 'Snake' : entry.mode === 'dodge' ? 'Kitérő' : 'Reflex'
                     return (
                       <div className="row" key={`${entry.playerId}-${entry.mode}-${idx}`} style={{ justifyContent: 'space-between', borderBottom: '1px solid var(--adm-border)', paddingBottom: 6 }}>
                         <div>

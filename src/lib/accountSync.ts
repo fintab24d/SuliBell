@@ -47,6 +47,7 @@ const DEFAULT_FLAGS: ProfileFlags = {
 
 const SCORE_STORAGE_MAP: Record<string, string> = {
   snake: 'snake-best',
+  dodge: 'dodge-best',
   weekend_dino: 'weekend-best-dino',
   weekend_flappy: 'weekend-best-flappy',
   weekend_breakout: 'weekend-best-breakout',

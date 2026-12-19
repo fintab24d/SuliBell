@@ -7939,3 +7939,261 @@ html[data-admin-simple="1"][data-theme="light"] .adm-badge.err { color: #b91c1c;
   text-decoration: none;
   font-size: 0.9rem;
 }
+
+/* ==================== 🌀 NEON KITÉRŐ (Mini-Aréna, béta: dodge-game) ==================== */
+.dodge {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.arena-dodge-wrap .dodge {
+  margin-top: 4px;
+}
+.dodgehud {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font: 600 0.85rem var(--f);
+  color: var(--mut);
+}
+.dodgehud b {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+.dodgescreen {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, #ff4fc3 34%, var(--line));
+  box-shadow: 0 0 34px -10px #ff4fc3;
+  /* A vászon átlátszó: a 600×450-es pálya 30 egységes rácsát (20×15 cella) a háttér adja */
+  background:
+    radial-gradient(circle at 50% 50%, rgba(45, 226, 255, 0.07), rgba(0, 0, 0, 0.28) 72%),
+    linear-gradient(rgba(120, 140, 255, 0.075) 1px, transparent 1px) 0 0 / 100% calc(100% / 15),
+    linear-gradient(90deg, rgba(120, 140, 255, 0.075) 1px, transparent 1px) 0 0 / calc(100% / 20) 100%,
+    linear-gradient(#070a1d, #0b0e29);
+}
+.dodgescreen canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  touch-action: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Játék közben a világító pötty maga a kurzor (az egyedi neon kurzort is elrejtjük) */
+.dodgescreen.is-play canvas,
+html.cursor-on .dodgescreen.is-play canvas {
+  cursor: none !important;
+}
+.dodgeover {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 26px 14px 12px;
+  text-align: center;
+  color: #fff;
+  background: linear-gradient(transparent, rgba(8, 10, 28, 0.9) 36%);
+}
+.dodgeover-title {
+  font: 700 1.3rem var(--f);
+}
+.dodgeover-intro {
+  margin: 0;
+  max-width: 48ch;
+  font-size: 0.88rem;
+  color: #d7defa;
+}
+.dodge-cyan {
+  color: #5cf0ff;
+}
+.dodge-pink {
+  color: #ff7ad4;
+}
+.dodgeover-record {
+  color: #ffe7a8;
+  font-size: 0.84rem;
+}
+.dodgeover-record b {
+  color: #ffd166;
+}
+.dodgeover-help {
+  opacity: 0.7;
+  font-size: 0.76rem;
+}
+.dodgeover-name {
+  margin: 4px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.dodgeover-warn {
+  color: #ffb02e;
+}
+.dodgeover-err {
+  display: block;
+  margin: 2px 0;
+  color: #ff3b5c;
+}
+.dodgeover-hint {
+  margin: 2px 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #4ade80;
+}
+.dodgeover-hint.is-locked {
+  color: #facc15;
+}
+
+/* Fekete-fehér kinézet kapcsoló a nehézségi sor végén */
+.snakediff button.dodge-theme-btn {
+  margin-left: 6px;
+}
+.snakediff button.dodge-theme-btn.on {
+  background: #f4f4f4;
+  border-color: #ffffff;
+  color: #111111;
+  box-shadow: 0 3px 0 var(--edge);
+}
+
+/* ◐ Fekete-fehér mód: fehér pálya, szürke gömbök, fekete pötty, ragyogás és rács nélkül */
+.dodgescreen.is-classic {
+  border-color: #cfcfcf;
+  box-shadow: 0 8px 26px -14px rgba(0, 0, 0, 0.7);
+  background: #ffffff;
+}
+.dodgescreen.is-classic .dodgeover {
+  color: #111111;
+  background: linear-gradient(rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.95) 36%);
+}
+.dodgescreen.is-classic .dodgeover-intro {
+  color: #333333;
+}
+.dodgescreen.is-classic .dodge-cyan {
+  color: #111111;
+}
+.dodgescreen.is-classic .dodge-pink {
+  color: #6b6b6b;
+}
+.dodgescreen.is-classic .dodgeover-record {
+  color: #444444;
+}
+.dodgescreen.is-classic .dodgeover-record b {
+  color: #111111;
+}
+.dodgescreen.is-classic .dodgeover-warn {
+  color: #8a5300;
+}
+.dodgescreen.is-classic .dodgeover-err {
+  color: #b4123a;
+}
+.dodgescreen.is-classic .dodgeover-hint {
+  color: #333333;
+}
+.dodgescreen.is-classic .dodgeover-hint.is-locked {
+  color: #111111;
+}
+.dodgescreen.is-classic .dodge-badge.day,
+.dodgescreen.is-classic .dodge-badge.best {
+  background: #f2f2f2;
+  border-color: #bdbdbd;
+  color: #111111;
+}
+.dodgescreen.is-classic .game-exit-btn {
+  border-color: #b5b5b5;
+  background: #f2f2f2;
+  color: #111111;
+}
+.dodgeover-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.dodge-badge {
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  animation: dodgeBadgeIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.dodge-badge.day {
+  background: rgba(57, 255, 122, 0.14);
+  border: 1px solid rgba(57, 255, 122, 0.5);
+  color: #b9ffd0;
+}
+.dodge-badge.best {
+  background: rgba(255, 209, 102, 0.16);
+  border: 1px solid rgba(255, 209, 102, 0.55);
+  color: #ffe7a8;
+}
+@keyframes dodgeBadgeIn {
+  from { opacity: 0; transform: scale(0.8); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dodge-badge {
+    animation: none;
+  }
+}
+.game-focus-shell .dodge {
+  gap: 10px;
+}
+.game-focus-shell .dodgehud {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto;
+  font-size: clamp(0.88rem, 1.8vmin, 1.08rem);
+}
+.game-focus-shell .dodgescreen {
+  width: 100%;
+  max-width: min(100%, calc((94dvh - 200px) * 4 / 3));
+  margin: 0 auto;
+}
+.game-focus-wrap.is-open.is-compact .dodgescreen {
+  max-width: 100%;
+}
+@media (max-width: 640px) {
+  .game-focus-shell .dodgescreen {
+    max-width: min(100%, calc((95dvh - 185px) * 4 / 3));
+  }
+  .dodgeover {
+    padding: 18px 10px 10px;
+    gap: 4px;
+  }
+  .dodgeover-title {
+    font-size: 1.1rem;
+  }
+  .dodgeover-intro,
+  .dodgeover-help {
+    font-size: 0.76rem;
+  }
+}
+
+/* Napi toplista: saját sor kiemelése és a teljes lista lenyitása (minden Aréna játékban) */
+.arena-lb li.me:not(.gold) {
+  border-color: color-mix(in srgb, var(--n-cyan, var(--break)) 60%, transparent);
+}
+.arena-lb .arena-lb-you {
+  color: var(--mut);
+  font-weight: 600;
+}
+.arena-lb-mine {
+  margin-top: 6px;
+}
+.arena-lb-mine li {
+  border-style: dashed;
+}
+.arena-lb-more {
+  margin-top: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  font-size: 0.82rem;
+  border-radius: 10px;
+}

@@ -4,6 +4,7 @@ import { fxSound } from './lib/sound'
 import { voterId } from './lib/voter'
 import { checkProfanity, isAnonymousName, validatePlayerName } from './lib/moderation'
 import SnakeGame from './SnakeGame'
+import DodgeGame from './DodgeGame'
 import { getChampionBadge, useChampions } from './lib/useChampions'
 import { normalizePlayerNameKey } from './lib/playerProfile'
 import { useAnimatedGameFocus, useBetaFeature } from './lib/gameFocus'
@@ -12,7 +13,18 @@ import { RoleBadges, usePlayerDirectory } from './lib/usePlayerDirectory'
 import { sanitizeArenaScore } from './lib/arenaScore'
 import { computeArenaPlayAllowance } from './lib/arenaLimits'
 
-export type ArenaMode = 'reflex' | 'quiz' | 'snake'
+export type ArenaMode = 'reflex' | 'quiz' | 'snake' | 'dodge'
+
+const ARENA_MODES: readonly ArenaMode[] = ['reflex', 'quiz', 'snake', 'dodge']
+
+/** Ismert Aréna játékmód, vagy null (az ismeretlen módú sorokat kihagyjuk, nem soroljuk be Reflexnek). */
+function parseArenaMode(raw: unknown): ArenaMode | null {
+  return typeof raw === 'string' && (ARENA_MODES as readonly string[]).includes(raw) ? (raw as ArenaMode) : null
+}
+
+/** Csak fejlesztői szerveren (npm run dev): a ?kitero=1 paraméterrel a Neon Kitérő béta élesítés nélkül is kipróbálható. */
+const DEV_DODGE_PREVIEW = import.meta.env.DEV && typeof location !== 'undefined' && /[?&]kitero=1\b/.test(location.search)
+
 export type ReflexDiff = 'easy' | 'normal' | 'hard' | 'extreme'
 export type QuizDiff = 'easy' | 'normal' | 'hard' | 'extreme'
 
@@ -300,7 +312,7 @@ const LB_PREFIX = 'csengeto-arena-lb-'
 function loadLocalLb(day: string): LeaderEntry[] {
   try {
     const raw = JSON.parse(localStorage.getItem(LB_PREFIX + day) ?? '[]') || []
-    return Array.isArray(raw) ? raw.filter(item => item && item.name && !isAnonymousName(item.name) && checkProfanity(item.name).clean) : []
+    return Array.isArray(raw) ? raw.filter(item => item && item.name && parseArenaMode(item.mode) && !isAnonymousName(item.name) && checkProfanity(item.name).clean) : []
   } catch {
     return []
   }
@@ -316,7 +328,7 @@ function saveLocalLb(day: string, list: LeaderEntry[]) {
 function mergeLeaderboard(existing: LeaderEntry[], incoming: LeaderEntry): LeaderEntry[] {
   const byId = new Map<string, LeaderEntry>()
   for (const item of [...existing, incoming]) {
-    if (!item || !item.name || isAnonymousName(item.name) || !checkProfanity(item.name).clean || item.score <= 0) continue
+    if (!item || !item.name || !parseArenaMode(item.mode) || isAnonymousName(item.name) || !checkProfanity(item.name).clean || item.score <= 0) continue
     const key = `${item.playerId || normalizePlayerNameKey(item.name)}-${item.mode}`
     const prev = byId.get(key)
     if (!prev || item.score > prev.score || (item.score === prev.score && item.at >= prev.at)) {
@@ -332,7 +344,7 @@ function mergeLeaderboard(existing: LeaderEntry[], incoming: LeaderEntry): Leade
     }
   }
   const sorted = Array.from(byName.values()).sort((a, b) => b.score - a.score || a.at - b.at)
-  const counts: Record<ArenaMode, number> = { reflex: 0, quiz: 0, snake: 0 }
+  const counts: Record<ArenaMode, number> = { reflex: 0, quiz: 0, snake: 0, dodge: 0 }
   const out: LeaderEntry[] = []
   for (const item of sorted) {
     if (counts[item.mode] >= 15) continue
@@ -346,6 +358,8 @@ export function useArenaLeaderboard(schoolId: string | undefined, day: string) {
   const [board, setBoard] = useState<LeaderEntry[]>(() => loadLocalLb(day))
   const chanRef = useRef<any>(null)
   const bcRef = useRef<BroadcastChannel | null>(null)
+  /** Csak ezen az eszközön látszó eredmények (fejlesztői előnézet): se a szerverre, se a többi kliensnek nem mennek ki. */
+  const localOnlyRef = useRef<LeaderEntry[]>([])
 
   useEffect(() => {
     setBoard(loadLocalLb(day))
@@ -366,14 +380,17 @@ export function useArenaLeaderboard(schoolId: string | undefined, day: string) {
           if (!alive || error || !Array.isArray(data)) return
           let next: LeaderEntry[] = []
           for (const r of data as any[]) {
+            const mode = parseArenaMode(r.mode)
+            if (!mode) continue
             next = mergeLeaderboard(next, {
               playerId: r.player_id,
               name: r.player_name,
-              mode: r.mode === 'quiz' ? 'quiz' : r.mode === 'snake' ? 'snake' : 'reflex',
+              mode,
               score: r.score,
               at: Date.parse(r.created_at) || Date.now(),
             })
           }
+          for (const e of localOnlyRef.current) next = mergeLeaderboard(next, e)
           setBoard(next)
           saveLocalLb(day, next)
         } finally {
@@ -491,7 +508,7 @@ export function useArenaLeaderboard(schoolId: string | undefined, day: string) {
     }
   }, [schoolId, day])
 
-  const submitScore = useCallback((name: string, mode: ArenaMode, score: number) => {
+  const submitScore = useCallback((name: string, mode: ArenaMode, score: number, opts?: { localOnly?: boolean }) => {
     const cleanScore = sanitizeArenaScore(score)
     if (cleanScore <= 0) return
     const validation = validatePlayerName(name, true)
@@ -514,6 +531,11 @@ export function useArenaLeaderboard(schoolId: string | undefined, day: string) {
       }
       return next
     })
+
+    if (opts?.localOnly) {
+      localOnlyRef.current = mergeLeaderboard(localOnlyRef.current, entry)
+      return
+    }
 
     chanRef.current?.send({
       type: 'broadcast',
@@ -666,6 +688,12 @@ export default memo(function Arena({
   const { board, submitScore } = useArenaLeaderboard(schoolId, day)
   const { champions, myTier, frameEnabled, toggleFrame, justWon, refresh: refreshChampions } = useChampions(schoolId, day)
   const [tab, setTab] = useState<ArenaMode>('reflex')
+  const [lbExpanded, setLbExpanded] = useState(false)
+  // 🌀 Neon Kitérő: béta funkció, élesítésig csak a /teszteles oldalon (és fejlesztői szerveren ?kitero=1-gyel) látszik
+  const dodgeBeta = useBetaFeature('dodge-game')
+  const dodgeEnabled = dodgeBeta || DEV_DODGE_PREVIEW
+  // A ?kitero=1 előnézetben (béta nélkül) az eredmény csak helyben látszik: az éles toplistára és a többi kliensnek nem megy ki
+  const dodgeLocalOnly = !dodgeBeta
   const [raceTab, setRaceTab] = useState<'week' | 'month'>('week')
   const profile = usePlayerProfile(schoolId)
   const { getRolesById } = usePlayerDirectory(schoolId)
@@ -697,6 +725,17 @@ export default memo(function Arena({
     breakTotalSec,
     playMap: breakPlays,
   })
+  const dodgeAllowance = computeArenaPlayAllowance({
+    mode: 'dodge',
+    phase,
+    periodKey: breakKey,
+    breakTotalSec,
+    playMap: breakPlays,
+  })
+
+  useEffect(() => {
+    if (!dodgeEnabled && tab === 'dodge') setTab('reflex')
+  }, [dodgeEnabled, tab])
 
   const markPeriodPlayed = useCallback((storageKey: string | null) => {
     if (!storageKey) return
@@ -957,7 +996,7 @@ export default memo(function Arena({
     setQIdx(i => i + 1)
   }
 
-  const modeChip = (m: ArenaMode) => (m === 'quiz' ? '🧠 Kvíz' : m === 'snake' ? '🐍 Snake' : '⚡ Reflex')
+  const modeChip = (m: ArenaMode) => (m === 'quiz' ? '🧠 Kvíz' : m === 'snake' ? '🐍 Snake' : m === 'dodge' ? '🌀 Kitérő' : '⚡ Reflex')
   const renderChampBadge = (pid: string) => {
     const tier = getChampionBadge(champions, pid)
     if (!tier) return null
@@ -968,13 +1007,19 @@ export default memo(function Arena({
     )
   }
 
-  const modeBoard = board.filter(b => b.mode === tab).slice(0, 5)
+  // Élesítés előtt a tesztelők Kitérő-eredményei ne jelenjenek meg a közös (pl. TV-s) listákon
+  const visibleBoard = dodgeEnabled ? board : board.filter(b => b.mode !== 'dodge')
+  const modeAll = visibleBoard.filter(b => b.mode === tab)
+  const modeBoard = lbExpanded ? modeAll : modeAll.slice(0, 5)
+  const myId = profile.playerId
+  const myIdx = myId ? modeAll.findIndex(b => b.playerId === myId) : -1
+  const dodgeTop = board.find(b => b.mode === 'dodge') ?? null
   const curQ = makeDailyQuestion(day, qBaseIdx + qIdx, effQDiff)
 
   // TV nézet: kompakt Napi Toplista kártya + Nagy Győztes sáv
   if (tv) {
-    if (board.length === 0 && !champions.weeklyChampion && !champions.monthlyChampion) return null
-    const top4 = board.slice(0, 4)
+    if (visibleBoard.length === 0 && !champions.weeklyChampion && !champions.monthlyChampion) return null
+    const top4 = visibleBoard.slice(0, 4)
     return (
       <section className="panel arena-tv">
         <div className="tag" style={{ marginBottom: 6 }}>🏆 Szüneti Aréna — Napi Toplista</div>
@@ -1035,9 +1080,9 @@ export default memo(function Arena({
       {collapsed ? (
         <div className="arena-collapsed">
           <span>📚 Most tanóra van — óra alatt csak a 🧠 Napi Villámkvíz játszható (óránként 1×), a többi játék a szünetben nyílik!</span>
-          {board[0] && (
+          {visibleBoard[0] && (
             <span>
-              👑 Mai rekorder: <b>{board[0].name}</b> ({board[0].score} pont)
+              👑 Mai rekorder: <b>{visibleBoard[0].name}</b> ({visibleBoard[0].score} pont)
             </span>
           )}
         </div>
@@ -1067,6 +1112,16 @@ export default memo(function Arena({
                 >
                   🐍 Neon Snake
                 </button>
+                {dodgeEnabled && (
+                  <button
+                    type="button"
+                    className={tab === 'dodge' ? 'on' : ''}
+                    onClick={() => setTab('dodge')}
+                    title="Neon Kitérő: kerüld a gömböket az egérrel vagy az ujjaddal!"
+                  >
+                    🌀 Neon Kitérő
+                  </button>
+                )}
               </div>
               <div className="arena-name-wrap">
                 {profile.valid ? (
@@ -1352,6 +1407,30 @@ export default memo(function Arena({
                   </div>
                 </div>
               </>
+            ) : tab === 'dodge' ? (
+              <div className="arena-dodge-wrap">
+                <DodgeGame
+                  schoolId={schoolId}
+                  day={day}
+                  forbidPlay={inLesson}
+                  locked={dodgeAllowance.locked}
+                  lockMessage={dodgeAllowance.lockError}
+                  lockButtonLabel={dodgeAllowance.lockButtonLabel}
+                  playsHint={dodgeAllowance.statusHint}
+                  playsLeftLabel={
+                    dodgeAllowance.left !== null && dodgeAllowance.maxPlays !== null
+                      ? `${dodgeAllowance.left}/${dodgeAllowance.maxPlays}`
+                      : null
+                  }
+                  sound={!!sound}
+                  schoolBest={dodgeTop ? { name: dodgeTop.name, score: dodgeTop.score } : null}
+                  onStartPlay={() => markPeriodPlayed(dodgeAllowance.storageKey)}
+                  onGameOver={pts => {
+                    submitScore(name, 'dodge', pts, { localOnly: dodgeLocalOnly })
+                    if (!dodgeLocalOnly) window.setTimeout(() => void refreshChampions(), 400)
+                  }}
+                />
+              </div>
             ) : (
               <div className="arena-snake-wrap">
                 <SnakeGame
@@ -1386,25 +1465,42 @@ export default memo(function Arena({
             {modeBoard.length === 0 ? (
               <p className="meta">Még senki nem szerzett pontot ma ebben a módban. Legyél te az első!</p>
             ) : (
-              <ol className="arena-lb">
-                {modeBoard.map((b, i) => (
-                  <li key={`${b.playerId}-${i}`} className={i === 0 ? 'gold' : ''}>
-                    <span className="rk">{i === 0 ? '👑' : `${i + 1}.`}</span>
-                    <b>
-                      {b.name}
-                      <RoleBadges roles={getRolesById(b.playerId)} compact max={2} />
-                      {renderChampBadge(b.playerId)}
-                    </b>
-                    <strong className="pts">{b.score} p</strong>
-                  </li>
-                ))}
-              </ol>
+              <>
+                <ol className="arena-lb">
+                  {modeBoard.map((b, i) => (
+                    <li key={`${b.playerId}-${i}`} className={`${i === 0 ? 'gold' : ''}${i === myIdx ? ' me' : ''}`.trim()}>
+                      <span className="rk">{i === 0 ? '👑' : `${i + 1}.`}</span>
+                      <b>
+                        {b.name}
+                        {i === myIdx && <small className="arena-lb-you"> (te)</small>}
+                        <RoleBadges roles={getRolesById(b.playerId)} compact max={2} />
+                        {renderChampBadge(b.playerId)}
+                      </b>
+                      <strong className="pts">{b.score} p</strong>
+                    </li>
+                  ))}
+                </ol>
+                {!lbExpanded && myIdx >= modeBoard.length && (
+                  <ol className="arena-lb arena-lb-mine" aria-label="Saját helyezésed">
+                    <li className="me">
+                      <span className="rk">{myIdx + 1}.</span>
+                      <b>{modeAll[myIdx].name} <small className="arena-lb-you">(te)</small></b>
+                      <strong className="pts">{modeAll[myIdx].score} p</strong>
+                    </li>
+                  </ol>
+                )}
+                {modeAll.length > 5 && (
+                  <button type="button" className="arena-lb-more" onClick={() => setLbExpanded(v => !v)}>
+                    {lbExpanded ? '▴ Csak a top 5' : `▾ Teljes napi toplista (${modeAll.length} játékos)`}
+                  </button>
+                )}
+              </>
             )}
 
             <div className="champ-box">
               <div className="champ-head">
                 <div className="tag" style={{ margin: 0 }}>👑 Heti &amp; Havi Nagy Győztesek</div>
-                <small className="champ-sub">Minden napi #1 helyezés (Reflex, Kvíz, Snake) 1 győzelmet ér!</small>
+                <small className="champ-sub">Minden napi #1 helyezés ({dodgeEnabled ? 'Reflex, Kvíz, Snake, Kitérő' : 'Reflex, Kvíz, Snake'}) 1 győzelmet ér!</small>
               </div>
 
               {myTier && (
