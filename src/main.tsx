@@ -9,12 +9,17 @@ const TestLab = lazy(() => import('./TestLab'))
 const Install = lazy(() => import('./Install'))
 const Vote = lazy(() => import('./VotePage'))
 const Extras = lazy(() => import('./ExtrasPage'))
+const Study = lazy(() => import('./StudyPage'))
 
 if (location.pathname === '/teszt' || location.pathname === '/teszt/') {
   history.replaceState(null, '', '/teszteles' + location.search + location.hash)
 }
-if (decodeURIComponent(location.pathname).toLowerCase().startsWith('/extrák')) {
+const decodedPath = decodeURIComponent(location.pathname).toLowerCase()
+if (decodedPath.startsWith('/extrák')) {
   history.replaceState(null, '', '/extrak' + location.search + location.hash)
+}
+if (decodedPath.startsWith('/kotelezok') || decodedPath.startsWith('/kötelezők') || decodedPath === '/tananyag' || decodedPath === '/tananyag/') {
+  history.replaceState(null, '', '/tananyagok' + location.search + location.hash)
 }
 
 const page = location.pathname.startsWith('/admin')
@@ -27,7 +32,9 @@ const page = location.pathname.startsWith('/admin')
         ? <Vote />
         : location.pathname.startsWith('/extrak')
           ? <Extras />
-          : <App />
+          : location.pathname.startsWith('/tananyag')
+            ? <Study />
+            : <App />
 
 class ErrorBoundary extends Component<{ children: ReactNode; fallbackNull?: boolean }, { error: Error | null }> {
   state: { error: Error | null } = { error: null }

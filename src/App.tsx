@@ -2220,6 +2220,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               </a>
             )}
             <a href="/extrak">Extrák</a>
+            <a href="/tananyagok">Tananyagok</a>
             <a href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer">
               Discord
             </a>

@@ -481,7 +481,7 @@ export function validatePlayerName(name: string, requireClass = false): { valid:
   if (isAnonymousName(clean)) {
     return {
       valid: false,
-      error: 'A „Névtelen” azonosító nem engedélyezett. Kérjük, add meg a valódi neved és osztályodat!',
+      error: '„Névtelen” névvel nem lehet játszani vagy beküldeni. Írd be az osztályodat és a neved!',
     }
   }
 
@@ -496,7 +496,7 @@ export function validatePlayerName(name: string, requireClass = false): { valid:
   if (!check.clean) {
     return {
       valid: false,
-      error: 'A megadott név nem felel meg az iskolai szabályzatnak.',
+      error: 'Ez a név nem használható, adj meg másikat!',
     }
   }
 
@@ -524,7 +524,7 @@ export async function validateMediaSubmission(params: {
   if (!nameVal.valid || !nameVal.cleanName) {
     return {
       valid: false,
-      error: nameVal.error || 'A név megadása kötelező! Névtelen beküldés nem engedélyezett.',
+      error: nameVal.error || 'Add meg a neved a beküldéshez!',
     }
   }
   const cleanBy = nameVal.cleanName

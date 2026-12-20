@@ -18,6 +18,9 @@ import { checkProfanity, fetchYouTubeTitle, isBannedWordsAnnouncement, parseBann
 import { useAdminBroadcaster } from './lib/useSchool'
 import Members from './Members'
 import AdminAi from './AdminAi'
+import AdminStudy from './AdminStudy'
+import { loadStudyCatalog, STUDY_CHANGE_EVENT } from './lib/studyStore'
+import type { StudyMaterialItem } from './lib/studyMaterials'
 import { KIND, type Countdown } from './lib/kinds'
 import { CORE_RADIO_TRACKS, DEFAULT_RADIO_TRACKS, ROTATING_RADIO_TRACKS, XMAS_RADIO_TRACKS, getDailyRadioPlaylist, isDjNowAnnouncement, isRadioAnnouncement, isTrackInRadio, parseCustomRadioFromAnnouncements, saveCustomRadioTracksToDb, type RadioTrack } from './lib/radio'
 import { DISCORD_INVITE_URL, postToDiscord } from './lib/discord'
@@ -418,7 +421,7 @@ function Login() {
   )
 }
 
-type AdminMenuId = 'overview' | 'daily' | 'schedules' | 'music' | 'users' | 'community' | 'app' | 'settings' | 'system'
+type AdminMenuId = 'overview' | 'daily' | 'schedules' | 'music' | 'users' | 'study' | 'community' | 'app' | 'settings' | 'system'
 const ADMIN_TAB_KEY = 'sulibell-admin-tab'
 
 function Panel() {
@@ -473,6 +476,18 @@ function Panel() {
   const [appDraft, setAppDraft] = useState<AppRemoteConfig | null>(null)
   const [appBusy, setAppBusy] = useState(false)
   const [appPush, setAppPush] = useState({ title: 'SuliBell frissítés', body: '' })
+  const [studyState, setStudyState] = useState<{ items: StudyMaterialItem[]; dbReady: boolean }>({ items: [], dbReady: true })
+  const loadStudy = useCallback(async () => {
+    if (!d?.id) return
+    setStudyState(await loadStudyCatalog(d.id))
+  }, [d?.id])
+  useEffect(() => {
+    void loadStudy()
+    const onStudyLocal = () => void loadStudy()
+    window.addEventListener(STUDY_CHANGE_EVENT, onStudyLocal)
+    return () => window.removeEventListener(STUDY_CHANGE_EVENT, onStudyLocal)
+  }, [loadStudy])
+  const pendingStudyCount = studyState.items.filter(i => !i.approved).length
   const loadProfiles = useCallback(async () => {
     if (!d?.id) return
     const [profRes, reqRes, linkRes] = await Promise.all([
@@ -805,6 +820,7 @@ function Panel() {
     { id: 'schedules', label: 'Órarend és naptár', visible: can('schedules') || can('calendar') || can('settings') },
     { id: 'music', label: 'Zenegép és rádió', visible: can('videos') || can('music_mod'), badge: pendingWishes.length },
     { id: 'users', label: 'Profilok és moderáció', visible: can('videos') || can('settings'), badge: pinResetRequests.length },
+    { id: 'study', label: 'Tananyagok', visible: can('announcements') || can('settings'), badge: pendingStudyCount },
     { id: 'community', label: 'Támogatók és linkek', visible: can('announcements') },
     { id: 'app', label: 'Applikáció', visible: can('settings') },
     { id: 'settings', label: 'Beállítások és kiadás', visible: can('settings') },
@@ -911,7 +927,7 @@ function Panel() {
                     </>
                   )}
                 </div>
-                {(pendingWishes.length > 0 || pinResetRequests.length > 0 || pendingExtrasCount > 0 || maint.main || maint.tv) && (
+                {(pendingWishes.length > 0 || pinResetRequests.length > 0 || pendingExtrasCount > 0 || pendingStudyCount > 0 || maint.main || maint.tv) && (
                   <div className="row" style={{ gap: 8 }}>
                     {pendingWishes.length > 0 && (
                       <button type="button" onClick={() => selectMenu('music')}>
@@ -921,6 +937,11 @@ function Panel() {
                     {pinResetRequests.length > 0 && (
                       <button type="button" onClick={() => selectMenu('users')}>
                         Függőben lévő PIN-kérelmek: {pinResetRequests.length} db
+                      </button>
+                    )}
+                    {pendingStudyCount > 0 && (
+                      <button type="button" onClick={() => selectMenu('study')}>
+                        Jóváhagyásra váró tananyagok: {pendingStudyCount} db
                       </button>
                     )}
                     {pendingExtrasCount > 0 && (
@@ -2296,6 +2317,16 @@ function Panel() {
               )
             })()}
           </>
+        )}
+
+        {curMenuId === 'study' && (can('announcements') || can('settings')) && (
+          <AdminStudy
+            schoolId={d.id}
+            items={studyState.items}
+            dbReady={studyState.dbReady}
+            onRefresh={loadStudy}
+            setMsg={setMsg}
+          />
         )}
 
         {curMenuId === 'community' && can('announcements') && (

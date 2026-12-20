@@ -969,4 +969,71 @@ ok('dodge: tanórán tiltott, szünetben a közös szüneti limit érvényes, a 
   assert.deepEqual(mergeBestScores({ dodge: 420 }, { dodge: 380, snake: 15 }), { dodge: 420, snake: 15 })
 })
 
+ok('ranks: Segítő (helper) diák presztízs rang 2FA és admin jog nélkül', () => {
+  const helperOnly = normalizeRoles(['helper'])
+  assert.deepEqual(helperOnly, ['helper'])
+  assert.equal(hasAdminRole(helperOnly), false)
+  assert.equal(hasStaffQuickRole(helperOnly), false)
+  assert.equal(hasAllUnlockRole(helperOnly), false)
+  assert.equal(hasTestLabRole(helperOnly), false)
+  assert.equal(has2faRole(helperOnly), false)
+  const meta = getRoleMeta('helper')
+  assert.equal(meta.label, 'Segítő')
+  assert.equal(meta.icon, '📚')
+})
+
+const {
+  BUILT_IN_STUDY_ITEMS,
+  STUDY_GRADES,
+  STUDY_SUBJECTS,
+  buildPrintableStudyHtml,
+  extractYoutubeEmbedId,
+  filterStudyMaterials,
+  normalizeSafeStudyUrl,
+} = await import('../src/lib/studyMaterials.ts')
+
+ok('studyMaterials: URL-védelem, YouTube embed kinyerés, szűrés és HTML-escape', () => {
+  assert.equal(normalizeSafeStudyUrl('javascript:alert(1)'), '')
+  assert.equal(normalizeSafeStudyUrl('http://nem-https.hu/a.pdf'), '')
+  assert.equal(normalizeSafeStudyUrl('//evil.com/x'), '')
+  assert.equal(normalizeSafeStudyUrl('/extrak-fajlok/a.html'), '/extrak-fajlok/a.html')
+  assert.equal(normalizeSafeStudyUrl('https://mek.oszk.hu/00600/00656/00656.pdf'), 'https://mek.oszk.hu/00600/00656/00656.pdf')
+
+  assert.equal(extractYoutubeEmbedId('https://www.youtube.com/watch?v=dQw4w9WgXcQ'), 'dQw4w9WgXcQ')
+  assert.equal(extractYoutubeEmbedId('https://youtu.be/dQw4w9WgXcQ?t=12'), 'dQw4w9WgXcQ')
+  assert.equal(extractYoutubeEmbedId('https://zanza.tv/irodalom/okor/szophoklesz-antigone'), null)
+
+  assert.ok(BUILT_IN_STUDY_ITEMS.length >= 24)
+  for (const it of BUILT_IN_STUDY_ITEMS) {
+    assert.ok(it.title.length > 0 && it.quiz.length >= 4)
+  }
+  for (const s of STUDY_SUBJECTS) {
+    assert.ok(BUILT_IN_STUDY_ITEMS.some(it => it.subject === s.id), `hiányzó tantárgy: ${s.id}`)
+  }
+  for (const g of STUDY_GRADES) {
+    assert.ok(BUILT_IN_STUDY_ITEMS.some(it => it.grades.includes(g.id)), `hiányzó évfolyam: ${g.id}`)
+  }
+
+  // Ékezetmentes keresés + évfolyam + tantárgy + offline szűrés
+  const bySearch = filterStudyMaterials(BUILT_IN_STUDY_ITEMS, { query: 'egri csillagok' })
+  assert.equal(bySearch.length, 1)
+  assert.equal(bySearch[0].slug, 'egri-csillagok')
+
+  const byGradeAndSubj = filterStudyMaterials(BUILT_IN_STUDY_ITEMS, { grade: '11', subject: 'history' })
+  assert.ok(byGradeAndSubj.some(x => x.slug === 'tori-erettsegi-evszamok'))
+
+  const bySaved = filterStudyMaterials(BUILT_IN_STUDY_ITEMS, {
+    grade: 'saved',
+    savedIds: new Set(['builtin-antigone']),
+  })
+  assert.deepEqual(bySaved.map(x => x.id), ['builtin-antigone'])
+
+  const html = buildPrintableStudyHtml({
+    ...BUILT_IN_STUDY_ITEMS[0],
+    title: '<script>alert(1)</script>',
+  })
+  assert.equal(html.includes('<script>alert(1)</script>'), false)
+  assert.equal(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'), true)
+})
+
 console.log(`TZ=${process.env.TZ ?? '(rendszer)'}: ${n} teszt OK`)

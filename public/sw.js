@@ -12,8 +12,9 @@ self.addEventListener('install', e => {
   )
   self.skipWaiting()
 })
+const KEEP_CACHES = new Set([CACHE, 'sulibell-study-files-v1'])
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()))
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => !KEEP_CACHES.has(k)).map(k => caches.delete(k)))).then(() => self.clients.claim()))
 })
 self.addEventListener('fetch', e => {
   const r = e.request, u = new URL(r.url)

@@ -61,10 +61,10 @@ export function computeArenaPlayAllowance(opts: {
       left,
       locked,
       statusHint: locked
-        ? '⏸️ Ezen a tanórán már lejátszottad az 1 engedélyezett Villámkvízt! A szünetben újra játszhatsz.'
+        ? '⏸️ Ezen a tanórán már lejátszottad a Villámkvízt! A szünetben újra játszhatsz.'
         : '📚 Tanóra közben a Napi Villámkvíz ezen az órán 1 alkalommal indítható (még 1/1)!',
       lockError:
-        'Ezen a tanórán már játszottál a Villámkvízzel! Óránként 1 játék engedélyezett.',
+        'Ezen a tanórán már játszottál a Villámkvízzel! Óránként 1 kör indítható.',
       lockButtonLabel: '⏸️ Órai limit elérve (1/1)',
     }
   }
@@ -87,7 +87,7 @@ export function computeArenaPlayAllowance(opts: {
       left,
       locked,
       statusHint: locked
-        ? `⏸️ Ebben a szünetben már lejátszottad mind a(z) ${maxPlays} engedélyezett kört! A következő szünetben újra játszhatsz.`
+        ? `⏸️ Ebben a szünetben már lejátszottad mind a(z) ${maxPlays} kört! A következő szünetben újra játszhatsz.`
         : `⏱️ ${breakLabel}: ebben a szünetben még ${left} / ${maxPlays} kör indítható!`,
       lockError: `Ebben a szünetben már elérted a(z) ${maxPlays} játékos limitet!`,
       lockButtonLabel: `⏸️ Szüneti limit elérve (${maxPlays}/${maxPlays})`,

@@ -8197,3 +8197,337 @@ html.cursor-on .dodgescreen.is-play canvas {
   font-size: 0.82rem;
   border-radius: 10px;
 }
+
+/* ==================== 📚 TANANYAGOK & KÖTELEZŐK (/tananyagok) ==================== */
+.study-page {
+  min-height: 100dvh;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px 18px 48px;
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}
+.study-hdr-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.study-hero {
+  display: grid;
+  gap: 16px;
+  padding: 22px;
+}
+.study-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+}
+.study-hero h1 {
+  margin: 8px 0 6px;
+  font-size: clamp(1.35rem, 2.5vw, 1.9rem);
+}
+.study-lead {
+  margin: 0;
+  max-width: 66ch;
+  color: var(--mut);
+  line-height: 1.5;
+}
+.study-hero-actions {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+}
+.study-helper-note {
+  color: var(--mut);
+  font-size: 0.8rem;
+}
+.study-filters {
+  display: grid;
+  gap: 10px;
+}
+.study-search {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  color: var(--fg);
+  font: inherit;
+}
+.study-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.study-chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  color: var(--mut);
+  font: 600 0.82rem var(--f);
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+.study-chip:hover {
+  color: var(--fg);
+  border-color: var(--break);
+}
+.study-chip.on {
+  background: color-mix(in srgb, var(--break) 18%, var(--bg2));
+  border-color: var(--break);
+  color: var(--fg);
+}
+.study-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.study-card {
+  display: grid;
+  gap: 10px;
+  padding: 18px;
+  min-width: 0;
+}
+.study-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.study-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.study-tag-subj,
+.study-tag-grade {
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+}
+.study-tag-subj {
+  color: var(--break);
+  border-color: color-mix(in srgb, var(--break) 40%, var(--line));
+}
+.study-save-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  color: var(--mut);
+  font: 600 0.76rem var(--f);
+  cursor: pointer;
+}
+.study-save-btn.saved {
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.5);
+  background: rgba(74, 222, 128, 0.12);
+}
+.study-card h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+.study-author {
+  color: var(--mut);
+  font-size: 0.84rem;
+}
+.study-summary {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--fg);
+  opacity: 0.92;
+}
+.study-points {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.84rem;
+  color: var(--mut);
+}
+.study-chars-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.study-char-pill {
+  font-size: 0.75rem;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  color: var(--fg);
+}
+.study-char-pill.more {
+  color: var(--mut);
+}
+.study-credit {
+  font-size: 0.78rem;
+  color: #60a5fa;
+}
+.study-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  padding-top: 4px;
+}
+.study-card-actions .btn,
+.study-card-actions .cta {
+  padding: 7px 11px;
+  font-size: 0.82rem;
+  text-decoration: none;
+}
+.study-quiz-btn {
+  border-color: color-mix(in srgb, #a855f7 48%, var(--line));
+}
+.study-empty {
+  padding: 28px;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+.study-modal-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 100600;
+  background: rgba(4, 7, 18, 0.82);
+  backdrop-filter: blur(8px);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.study-modal {
+  width: min(740px, 100%);
+  max-height: 90dvh;
+  overflow-y: auto;
+  padding: 22px;
+  display: grid;
+  gap: 14px;
+}
+.study-modal-video {
+  width: min(920px, 100%);
+}
+.study-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.study-video-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #000;
+}
+.study-video-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.study-modal-list {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+  line-height: 1.5;
+}
+.study-char-table {
+  display: grid;
+  gap: 6px;
+}
+.study-char-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 180px) 1fr;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  font-size: 0.88rem;
+}
+.study-modal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 6px;
+}
+.study-quiz-opts {
+  display: grid;
+  gap: 8px;
+}
+.study-quiz-opt {
+  text-align: left;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  color: var(--fg);
+  font: 600 0.92rem var(--f);
+  cursor: pointer;
+}
+.study-quiz-opt:hover:not(:disabled) {
+  border-color: var(--break);
+}
+.study-quiz-opt.ok {
+  border-color: #4ade80;
+  background: rgba(74, 222, 128, 0.16);
+}
+.study-quiz-opt.bad {
+  border-color: #ff4f6a;
+  background: rgba(255, 79, 106, 0.16);
+}
+.study-quiz-done {
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 10px 0;
+}
+.study-quiz-score {
+  font: 800 2.2rem var(--f);
+  color: var(--break);
+}
+.study-submit-form {
+  display: grid;
+  gap: 10px;
+}
+.study-submit-form input,
+.study-submit-form select,
+.study-submit-form textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg2);
+  color: var(--fg);
+  font: inherit;
+}
+.study-submit-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+@media (max-width: 640px) {
+  .study-hero-actions {
+    justify-items: start;
+  }
+  .study-char-row,
+  .study-submit-row {
+    grid-template-columns: 1fr;
+  }
+}

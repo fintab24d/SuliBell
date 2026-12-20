@@ -1,6 +1,6 @@
 /** Discord-stílusú profilrangok és jogosultsági segédfüggvények (Node tesztekből is importálható). */
 
-export type ProfileRoleId = 'owner' | 'dev' | 'admin' | 'mod' | 'dj' | 'og' | 'tester'
+export type ProfileRoleId = 'owner' | 'dev' | 'admin' | 'mod' | 'dj' | 'og' | 'helper' | 'tester'
 
 export interface ProfileRoleMeta {
   id: ProfileRoleId
@@ -84,6 +84,16 @@ export const PROFILE_ROLES: readonly ProfileRoleMeta[] = [
     bg: 'rgba(251, 146, 60, 0.16)',
     border: 'rgba(251, 146, 60, 0.44)',
     hint: 'OG: kozmetikai presztízs jelvény a profilon és a toplistákon.',
+  },
+  {
+    id: 'helper',
+    icon: '📚',
+    label: 'Segítő',
+    shortLabel: 'Segítő',
+    color: '#60a5fa',
+    bg: 'rgba(96, 165, 250, 0.16)',
+    border: 'rgba(96, 165, 250, 0.44)',
+    hint: 'Segítő: jóváhagyott tananyagot vagy jegyzetet beküldő diák presztízs jelvénye.',
   },
   {
     id: 'tester',
