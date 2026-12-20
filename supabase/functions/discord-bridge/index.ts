@@ -862,6 +862,206 @@ async function discordApi(path: string, method = 'GET', body?: unknown) {
   return res.json()
 }
 
+async function getChannelPins(channelId: string): Promise<any[]> {
+  const tryRead = async (path: string) => {
+    const res: any = await discordApi(path)
+    if (Array.isArray(res)) return res
+    if (Array.isArray(res?.items)) return res.items.map((i: any) => i?.message).filter(Boolean)
+    return []
+  }
+  try {
+    return await tryRead(`/channels/${channelId}/messages/pins`)
+  } catch {
+    return await tryRead(`/channels/${channelId}/pins`).catch(() => [])
+  }
+}
+
+async function pinChannelMessage(channelId: string, messageId: string): Promise<boolean> {
+  try {
+    await discordApi(`/channels/${channelId}/messages/pins/${messageId}`, 'PUT')
+    return true
+  } catch {
+    try {
+      await discordApi(`/channels/${channelId}/pins/${messageId}`, 'PUT')
+      return true
+    } catch {
+      return false
+    }
+  }
+}
+
+async function upsertBotGuideEmbed(
+  channelId: string,
+  matchFn: (m: any) => boolean,
+  embed: Record<string, unknown>,
+  shouldPin = true,
+) {
+  const [pins, latest, oldest]: [any[], any[], any[]] = await Promise.all([
+    getChannelPins(channelId),
+    discordApi(`/channels/${channelId}/messages?limit=25`).catch(() => []),
+    discordApi(`/channels/${channelId}/messages?after=0&limit=15`).catch(() => []),
+  ])
+
+  const seen = new Set<string>()
+  const allMsgs: any[] = []
+  for (const m of [...pins, ...(Array.isArray(latest) ? latest : []), ...(Array.isArray(oldest) ? oldest : [])]) {
+    if (!m?.id || seen.has(m.id)) continue
+    seen.add(m.id)
+    allMsgs.push(m)
+  }
+
+  const nonBotPins = pins
+    .filter(m => !m.author?.bot)
+    .map(m => ({ id: m.id, content: String(m.content || '').slice(0, 120) }))
+
+  const existing = allMsgs.find(m => m.author?.bot && matchFn(m))
+  let messageId = existing?.id as string | undefined
+  let updated = false
+  let created = false
+
+  if (messageId) {
+    await discordApi(`/channels/${channelId}/messages/${messageId}`, 'PATCH', {
+      content: '',
+      embeds: [embed],
+    })
+    updated = true
+  } else {
+    const posted = await discordApi(`/channels/${channelId}/messages`, 'POST', {
+      embeds: [embed],
+    })
+    messageId = posted?.id
+    created = Boolean(messageId)
+  }
+
+  const pinned = shouldPin && messageId ? await pinChannelMessage(channelId, messageId) : false
+  return { messageId, updated, created, pinned, nonBotPins }
+}
+
+function buildWelcomeEmbed(map: ChannelMap) {
+  return {
+    title: '🔔 Üdvözlünk a SuliBell Discord szerverén!',
+    description:
+      'Üdv a **SuliBell** közösségében! 🚀\nEz a Discord szerver **élőben össze van kötve a SuliBell weboldallal** (`www.sulibell.com`) — az iskolai csengővel, visszaszámlálóval és a szüneti zenegéppel!',
+    color: 0x2de2ff,
+    fields: [
+      {
+        name: '⏱️ Mi mindent tud a SuliBell?',
+        value:
+          'Másodperc-pontos csengetési visszaszámláló, saját órarend-szűrő, **Fókusz mód és Zen óra** (teljes és húzható kis ablakban), **Mini-Aréna** játékok, **Tananyagok** (`/tananyagok`) és nyomtatható **Extrák** (`/extrak`).',
+      },
+      {
+        name: '🎵 Élő Zenekérés a Szünetekre (07:40–15:30)',
+        value: `Írj be egy zenecímet vagy YouTube-linket a <#${map.music || ''}> szobába, és a **SuliBell Bot** továbbítja a weboldal zenegépébe — **admin jóváhagyás után** érkezési sorrendben szólal meg mindenkinél a szünetben!`,
+      },
+      {
+        name: '📢 Órarend-változások, Menza & Közlemények',
+        value: `A <#${map.announcements || ''}> csatornában azonnal megjelenik minden új iskolai közlemény, elmaradó óra, helyettesítés, napi étlap és szavazás.`,
+      },
+      {
+        name: '💡 Ötletek & 🐛 Hibajelentés',
+        value: `Van egy jó ötleted a SuliBellhez, vagy hibát találtál? Írd meg a ${map.ideas ? `<#${map.ideas}>` : '**💡-ötletek-javaslatok**'} vagy ${map.bugs ? `<#${map.bugs}>` : '**🐛-hibajelentés**'} csatornába közvetlenül a fejlesztőknek!`,
+      },
+      {
+        name: '🚪 Belépések és Kilépések',
+        value: `A <#${map.joins || ''}> szobában követheted, ki csatlakozott a SuliBell közösséghez vagy ki lépett ki.`,
+      },
+    ],
+    footer: { text: 'SuliBell • A te iskolád, a te ritmusod! 🔔' },
+    timestamp: new Date().toISOString(),
+  }
+}
+
+function buildRulesEmbed(map: ChannelMap) {
+  return {
+    title: '📜 SuliBell Szerver Szabályzat',
+    description: 'Kérünk minden diákot és tanárt, hogy a jó közösségi hangulat érdekében tartsa be az alábbi alapvető szabályokat:',
+    color: 0xff4fc3,
+    fields: [
+      {
+        name: '1. Tisztelet & Közösség',
+        value: 'Legyél tisztelettudó a diáktársaiddal, tanárokkal és a készítőkkel szemben. Tilos a zaklatás, gúnyolódás és személyeskedés.',
+      },
+      {
+        name: '2. Nincs névtelen beküldés',
+        value: 'Minden zenekéréshez és beküldéshez név tartozik. A Discordon küldött kérések automatikusan a felhasználóneveddel kerülnek át az oldalra.',
+      },
+      {
+        name: '3. Káromkodás & 18+ tartalom tilalma',
+        value: 'Ne küldj 18+ korhatáros, vulgáris vagy sértő szövegű dalt, képet és linket. Az oldalon automatikus szűrő fut; a szabályszegés kitiltással járhat.',
+      },
+      {
+        name: '4. Megfelelő csatornahasználat',
+        value: `• Zenét kizárólag a <#${map.music || ''}> (vagy VIP-ként a <#${map.vipMusic || ''}>) szobába küldj!\n• Ötleteket a ${map.ideas ? `<#${map.ideas}>` : '**💡-ötletek-javaslatok**'}, hibákat a ${map.bugs ? `<#${map.bugs}>` : '**🐛-hibajelentés**'} fórumba írj!`,
+      },
+      {
+        name: '5. Nincs Spam / Flood',
+        value: 'Ne spammeld tele a csatornákat értelmetlen üzenetekkel vagy kéretlen promócióval.',
+      },
+    ],
+    footer: { text: 'A szabályok megszegése némítással vagy kitiltással járhat.' },
+    timestamp: new Date().toISOString(),
+  }
+}
+
+function buildMusicGuideEmbed(map: ChannelMap) {
+  return {
+    title: '🎵 Szüneti Zenekérés — Hogyan működik?',
+    description:
+      'Ebben a szobában tudsz zenét kérni az iskolai szünetekre! A **SuliBell Bot** figyeli az üzeneteidet, és automatikusan továbbítja a weboldal zenegépébe (`www.sulibell.com`).',
+    color: 0xff4fc3,
+    fields: [
+      {
+        name: '✍️ Hogyan küldj be zenét?',
+        value: 'Írd be a **dal előadóját és címét** (pl. `Azahriah - Introvertált dal`) vagy illessz be egy **YouTube-linket**! Ha a bot 🎵 reakciót tesz rá, máris átkerült a weboldalra.',
+      },
+      {
+        name: '⏱️ Mikor és milyen sorrendben szól?',
+        value: '• A zenegép **07:40 és 15:30 között** működik a szünetekben.\n• A beküldött számok **admin jóváhagyás után**, érkezési sorrendben szólalnak meg (a **VIP** kérések soron kívül előre kerülnek).\n• A weboldalon egy ember egy szünetben **1 zenét** küldhet be (VIP-ként **2-t**).',
+      },
+      {
+        name: '🚫 Mire figyelj?',
+        value: `• Káromkodós, 18+ korhatáros vagy beágyazást tiltó dalokat a szűrő automatikusan kiszűri.\n• Ha **💎 VIP Támogató** vagy, használd a ${map.vipMusic ? `<#${map.vipMusic}>` : '**#👑-vip-zenekérés**'} szobát elsőbbségi lejátszásért!`,
+      },
+    ],
+    footer: { text: 'SuliBell Zenegép • 07:40–15:30 • A te iskolád, a te ritmusod!' },
+    timestamp: new Date().toISOString(),
+  }
+}
+
+function buildVipInfoEmbed() {
+  return {
+    title: '💎 SuliBell VIP Zóna & Ko-fi Támogatás',
+    description:
+      'Köszönjük mindenkinek, aki támogatja a **SuliBell** fejlesztését és fenntartását! ☕💖\n\nA támogatók felkerülnek a **weboldal Támogatói Toplistájára**, valamint itt a Discordon megkapják az exkluzív **💎 VIP Támogató** rangot!',
+    color: 0xfacc15,
+    fields: [
+      {
+        name: '🎁 Mit ad a 💎 VIP Támogató rang?',
+        value:
+          '• **Kiemelt arany név** és külön kategória a taglistában\n• Hozzáférés a privát **#💎-vip-társalgó** és **🔊 VIP Társalgó** szobákhoz\n• Hozzáférés a **#👑-vip-zenekérés** szobához — az ide beküldött zenék **👑 VIP jelvénnyel és soron kívüli elsőbbséggel** szólnak a SuliBell zenegépében (admin jóváhagyás után), és a weboldalon szünetenként **2 zenét** is kérhetsz!\n• Megjelenés a SuliBell főoldali **🏆 Támogatói Toplistáján**',
+      },
+      {
+        name: '⚡ Hogyan kapod meg automatikusan a rangot?',
+        value:
+          '1. Kattints a weboldalon a **„☕ Támogatás Ko-fi-n”** gombra.\n2. A támogatási üzenetbe (**Message**) írd bele a Discord felhasználónevedet (pl. `@felhasznalonev` vagy `discord: felhasznalonev`).\n3. A SuliBell bot a támogatás pillanatában **automatikusan ráteszi a 💎 VIP Támogató rangot** a fiókodra és kiírja a nevedet ide a dicsőségfalra!',
+      },
+    ],
+    footer: { text: 'SuliBell • Ko-fi & Discord VIP rendszer' },
+    timestamp: new Date().toISOString(),
+  }
+}
+
+function buildVipMusicEmbed() {
+  return {
+    title: '👑 VIP Zenekérés (Elsőbbségi Lejátszás!)',
+    description:
+      'Küldj be ide egy **YouTube**, **Spotify** vagy **SoundCloud** linket (vagy előadó + dalcímet)! A SuliBell automatikusan szinkronizálja a weboldalra **👑 VIP KÍVÁNSÁG** jelvénnyel, és admin jóváhagyás után **soron kívül, a sima kérések előtt** szólal meg a szünetben (07:40–15:30)!',
+    color: 0xfacc15,
+    footer: { text: 'SuliBell VIP Zenegép • Szünetenként 2 kívánság a weboldalon is' },
+    timestamp: new Date().toISOString(),
+  }
+}
+
 async function runWelcomeAndJoinSetup(map: ChannelMap) {
   const guildId = getGuild()
 
@@ -885,61 +1085,15 @@ async function runWelcomeAndJoinSetup(map: ChannelMap) {
 
   if (map.welcome) {
     await discordApi(`/channels/${map.welcome}`, 'PATCH', {
-      topic: '🔔 Üdvözlünk a SuliBell hivatalos Discord szerverén! A te iskolád, a te ritmusod.',
+      topic: '🔔 Üdvözlünk a SuliBell Discord szerverén! A te iskolád, a te ritmusod.',
     }).catch(() => {})
 
-    const oldMsgs: any[] = await discordApi(`/channels/${map.welcome}/messages?limit=10`).catch(() => [])
-    const existingSuliBell = oldMsgs.find(
-      m => m.author?.bot && m.embeds?.[0]?.title?.includes('SuliBell')
+    await upsertBotGuideEmbed(
+      map.welcome,
+      m => Boolean(m.embeds?.[0]?.title?.includes('SuliBell')),
+      buildWelcomeEmbed(map),
+      true,
     )
-
-    const welcomeEmbed = {
-      title: '🔔 Üdvözlünk a SuliBell hivatalos Discord szerverén!',
-      description:
-        'Üdv a **SuliBell** közösségében! 🚀\nEz a Discord szerver **élőben össze van kötve a SuliBell weboldallal** — az iskolai csengővel, visszaszámlálóval és szüneti zenegéppel!',
-      color: 0x2de2ff,
-      fields: [
-        {
-          name: '⏱️ Mi az a SuliBell?',
-          value:
-            'Másodperc-pontos csengetési visszaszámláló, saját órarend-szűrő, szüneti zenelejátszó, közhangulat-mérő és AI-asszisztens a sulidhoz.',
-        },
-        {
-          name: '🎵 Élő Zenekérés a Szünetekre',
-          value: `Írj be egy zenecímet vagy YouTube-linket a <#${map.music || ''}> szobába, és a **SuliBell Bot** továbbítja a weboldal zenegépébe (admin jóváhagyás után mindenkinél egyszerre szólal meg a szünetben)!`,
-        },
-        {
-          name: '📢 Órarend-változások, Menza & Közlemények',
-          value: `A <#${map.announcements || ''}> csatornában azonnal megjelenik minden új iskolai közlemény, elmaradó óra, helyettesítés, napi étlap és szavazás.`,
-        },
-        {
-          name: '💡 Ötletek & 🐛 Hibajelentés',
-          value: `Van egy jó ötleted a SuliBellhez, vagy hibát találtál? Írd meg a ${map.ideas ? `<#${map.ideas}>` : '**💡-ötletek-javaslatok**'} vagy ${map.bugs ? `<#${map.bugs}>` : '**🐛-hibajelentés**'} csatornába közvetlenül a fejlesztőknek!`,
-        },
-        {
-          name: '🚪 Belépések és Kilépések',
-          value: `A <#${map.joins || ''}> szobában követheted, ki csatlakozott a SuliBell közösséghez vagy ki lépett ki.`,
-        },
-      ],
-      footer: { text: 'SuliBell • A te iskolád, a te ritmusod! 🔔' },
-      timestamp: new Date().toISOString(),
-    }
-
-    if (existingSuliBell?.id) {
-      await discordApi(`/channels/${map.welcome}/messages/${existingSuliBell.id}`, 'PATCH', {
-        embeds: [welcomeEmbed],
-      })
-    } else {
-      for (const om of oldMsgs) {
-        if (om.author?.bot) {
-          await discordApi(`/channels/${map.welcome}/messages/${om.id}`, 'DELETE').catch(() => {})
-        }
-      }
-
-      await discordApi(`/channels/${map.welcome}/messages`, 'POST', {
-        embeds: [welcomeEmbed],
-      })
-    }
   }
 
   if (map.joins) {
@@ -958,6 +1112,136 @@ async function runWelcomeAndJoinSetup(map: ChannelMap) {
       }).catch(() => {})
     }
   }
+}
+
+async function refreshAllDiscordGuides(map: ChannelMap) {
+  const guildId = getGuild()
+  const results: Record<string, unknown> = {}
+
+  if (map.welcome) {
+    await discordApi(`/channels/${map.welcome}`, 'PATCH', {
+      topic: '🔔 Üdvözlünk a SuliBell Discord szerverén! A te iskolád, a te ritmusod.',
+    }).catch(() => {})
+    results.welcome = await upsertBotGuideEmbed(
+      map.welcome,
+      m => Boolean(m.embeds?.[0]?.title?.includes('SuliBell')),
+      buildWelcomeEmbed(map),
+      true,
+    )
+  }
+
+  if (map.rules) {
+    await discordApi(`/channels/${map.rules}`, 'PATCH', {
+      topic: '📜 A SuliBell szerver szabályzata — kérjük tartsd be!',
+    }).catch(() => {})
+    results.rules = await upsertBotGuideEmbed(
+      map.rules,
+      m => Boolean(m.embeds?.[0]?.title?.includes('Szabályzat')),
+      buildRulesEmbed(map),
+      true,
+    )
+  }
+
+  if (map.announcements) {
+    await discordApi(`/channels/${map.announcements}`, 'PATCH', {
+      topic: '📢 Iskolai bejelentések, közlemények, újdonságok és órarend-információk — az ide írt képes közlemények az oldalon is megjelennek!',
+    }).catch(() => {})
+    results.announcements = { topicUpdated: true }
+  }
+
+  if (map.updates) {
+    await discordApi(`/channels/${map.updates}`, 'PATCH', {
+      topic: '🆕 A SuliBell weboldal legújabb fejlesztései és verziófrissítései.',
+    }).catch(() => {})
+    results.updates = { topicUpdated: true }
+  }
+
+  if (map.music) {
+    await discordApi(`/channels/${map.music}`, 'PATCH', {
+      topic: '🎵 Kérj zenét a szünetekre (07:40–15:30)! Írd be a dal címét vagy YouTube-linkjét — admin jóváhagyás után szól az oldalon!',
+    }).catch(() => {})
+    results.music = await upsertBotGuideEmbed(
+      map.music,
+      m => Boolean(m.embeds?.[0]?.title?.includes('Hogyan működik')),
+      buildMusicGuideEmbed(map),
+      true,
+    )
+  }
+
+  if (map.vipInfo) {
+    await discordApi(`/channels/${map.vipInfo}`, 'PATCH', {
+      topic: '☕ SuliBell Ko-fi támogatók dicsőségfala és VIP rang információk! Támogasd az oldalt, írd be a Discord neved, és automatikusan megkapod a 💎 VIP Támogató rangot!',
+    }).catch(() => {})
+    results.vipInfo = await upsertBotGuideEmbed(
+      map.vipInfo,
+      m => Boolean(m.embeds?.[0]?.title?.includes('VIP Zóna')),
+      buildVipInfoEmbed(),
+      true,
+    )
+  }
+
+  if (map.vipMusic) {
+    await discordApi(`/channels/${map.vipMusic}`, 'PATCH', {
+      topic: '👑 VIP Zenekérés — az ide beküldött zenék 👑 VIP jelvénnyel és soron kívüli elsőbbséggel szólalnak meg jóváhagyás után!',
+    }).catch(() => {})
+    results.vipMusic = await upsertBotGuideEmbed(
+      map.vipMusic,
+      m => Boolean(m.embeds?.[0]?.title?.includes('VIP Zenekérés')),
+      buildVipMusicEmbed(),
+      true,
+    )
+  }
+
+  // Fórum csatornák (💡-ötletek-javaslatok és 🐛-hibajelentés)
+  const activeRes: any = await discordApi(`/guilds/${guildId}/threads/active`).catch(() => ({ threads: [] }))
+  const activeThreads: any[] = Array.isArray(activeRes?.threads) ? activeRes.threads : []
+
+  if (map.ideas) {
+    await discordApi(`/channels/${map.ideas}`, 'PATCH', {
+      topic: '💡 Oszd meg az ötleteidet a SuliBell oldalhoz! Nyiss egy új bejegyzést a megfelelő címkével, támogasd mások ötletét 👍 reakcióval!',
+    }).catch(() => {})
+    const archived: any = await discordApi(`/channels/${map.ideas}/threads/archived/public`).catch(() => ({ threads: [] }))
+    const allIdeaThreads = [...activeThreads.filter(t => t.parent_id === map.ideas), ...(Array.isArray(archived?.threads) ? archived.threads : [])]
+    const guideThread = allIdeaThreads.find(t => /útmutató|beküldés/i.test(String(t.name || '')))
+    const ideasGuideText = `👋 **Üdvözlünk a SuliBell Ötletbörzéjén!**\n\nEz a csatorna egy **Fórum**, ahol minden ötlet külön bejegyzésként jelenik meg, így könnyen áttekinthető és megbeszélhető!\n\n### 💡 Hogyan küldhetsz be új ötletet?\n1. Kattints az **Új bejegyzés** gombra a tetején.\n2. Adj egy rövid, kifejező **címet** az ötletednek (pl. *„Sötét/Világos téma kapcsoló”* vagy *„Új kvízkérdések”*).\n3. Válaszd ki a megfelelő **címkét** (✨ *Új funkció*, 🎵 *Zenegép*, 🎮 *Játék*, 🎨 *Design*, 📱 *Mobil*).\n4. Írd le részletesen az elképzelésedet!\n\n### 👍 Támogatás:\n- Ha tetszik egy diáktársad ötlete, reagálj a bejegyzésre 👍 vagy 🔥 emojival!\n- A legnépszerűbb ötleteket a fejlesztői csapat átnézi, és beépíti a következő frissítésbe a [www.sulibell.com](https://www.sulibell.com) oldalon!`
+    if (guideThread?.id) {
+      await discordApi(`/channels/${guideThread.id}/messages/${guideThread.id}`, 'PATCH', {
+        content: ideasGuideText,
+      }).catch(() => {})
+      await discordApi(`/channels/${guideThread.id}`, 'PATCH', { flags: 1 << 1 }).catch(() => {})
+      results.ideas = { topicUpdated: true, threadId: guideThread.id, updated: true }
+    } else {
+      results.ideas = { topicUpdated: true, updated: false }
+    }
+  }
+
+  if (map.bugs) {
+    const chObj: any = await discordApi(`/channels/${map.bugs}`).catch(() => null)
+    const archived: any = await discordApi(`/channels/${map.bugs}/threads/archived/public`).catch(() => ({ threads: [] }))
+    const allBugThreads = [...activeThreads.filter(t => t.parent_id === map.bugs), ...(Array.isArray(archived?.threads) ? archived.threads : [])]
+    const guideThread = allBugThreads.find(t => /útmutató|hibajelent/i.test(String(t.name || '')))
+    const bugGuideText = `🐛 **Üdvözlünk a SuliBell Hibajelentő Fórumán!**\n\nHa valami nem jól működik a **SuliBell** weboldalon (\`www.sulibell.com\`), itt tudod jelezni közvetlenül a fejlesztőknek!\n\n### ✍️ Mit érdemes beleírni?\n1. **Hol történt?** (pl. Főoldal, Zenegép, Saját órarend, TV kijelző)\n2. **Mit csináltál éppen**, és mit láttál helyette?\n3. **Eszköz:** telefon vagy számítógép (ha tudsz, csatolj képernyőképet is)!\n\nA fejlesztők a címkékkel jelzik, ha vizsgálják (🔍) vagy már kijavították (✅) a hibát.`
+    if (guideThread?.id) {
+      await discordApi(`/channels/${guideThread.id}/messages/${guideThread.id}`, 'PATCH', {
+        content: bugGuideText,
+      }).catch(() => {})
+      await discordApi(`/channels/${guideThread.id}`, 'PATCH', { flags: 1 << 1 }).catch(() => {})
+      results.bugs = { threadId: guideThread.id, updated: true }
+    } else {
+      const firstTag = Array.isArray(chObj?.available_tags) ? chObj.available_tags[0]?.id : undefined
+      const created = await discordApi(`/channels/${map.bugs}/threads`, 'POST', {
+        name: '📌 Útmutató a hibajelentéshez',
+        message: { content: bugGuideText },
+        ...(firstTag ? { applied_tags: [firstTag] } : {}),
+      }).catch(() => null)
+      if (created?.id) {
+        await discordApi(`/channels/${created.id}`, 'PATCH', { flags: 1 << 1 }).catch(() => {})
+      }
+      results.bugs = { threadId: created?.id, created: Boolean(created?.id) }
+    }
+  }
+
+  return results
 }
 
 async function ensureIntentAndChannels(forceRefresh = false): Promise<ChannelMap> {
@@ -2323,6 +2607,53 @@ Deno.serve(async (req: Request) => {
       return reply({ ok: true, chMap })
     }
 
+    if (action === 'inspect_info_messages') {
+      const targets: Record<string, string | undefined> = {
+        welcome: chMap.welcome,
+        rules: chMap.rules,
+        announcements: chMap.announcements,
+        updates: chMap.updates,
+        music: chMap.music,
+        joins: chMap.joins,
+        vipInfo: chMap.vipInfo,
+        vipChat: chMap.vipChat,
+        vipMusic: chMap.vipMusic,
+      }
+      const out: Record<string, unknown> = {}
+      for (const [key, id] of Object.entries(targets)) {
+        if (!id) continue
+        const [ch, pinList, recent]: [any, any[], any] = await Promise.all([
+          discordApi(`/channels/${id}`).catch(() => null),
+          getChannelPins(id),
+          discordApi(`/channels/${id}/messages?limit=10`).catch(() => []),
+        ])
+        const brief = (m: any) => ({
+          id: m.id,
+          bot: Boolean(m.author?.bot),
+          pinned: Boolean(m.pinned),
+          content: String(m.content || '').slice(0, 400),
+          embeds: (m.embeds || []).map((e: any) => ({
+            title: e.title,
+            description: String(e.description || '').slice(0, 700),
+            fields: (e.fields || []).map((f: any) => `${f.name}: ${String(f.value).slice(0, 300)}`),
+          })),
+        })
+        out[key] = {
+          id,
+          name: ch?.name,
+          topic: ch?.topic,
+          pinned: pinList.map(brief),
+          recent: (Array.isArray(recent) ? recent : []).map(brief),
+        }
+      }
+      return reply({ ok: true, rooms: out })
+    }
+
+    if (action === 'refresh_all_guides') {
+      const results = await refreshAllDiscordGuides(chMap)
+      return reply({ ok: true, results })
+    }
+
     if (action === 'lock_channels') {
       const res = await runChannelVisibilitySetup(chMap)
       chMap = await ensureIntentAndChannels(true)
@@ -2405,16 +2736,12 @@ Deno.serve(async (req: Request) => {
           const expCheck = await checkMediaExplicit({ ytId, title: cleanTitle, url: rawContent })
           if (!expCheck.ok) continue
 
-          let extraVotes = 0
           let botReacted = false
           if (Array.isArray(m.reactions)) {
             for (const rc of m.reactions) {
-              const cnt = Number(rc.count) || 0
               if (rc.me) {
                 botReacted = true
-                extraVotes += Math.max(0, cnt - 1)
-              } else {
-                extraVotes += cnt
+                break
               }
             }
           }

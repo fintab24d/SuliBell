@@ -216,7 +216,7 @@ async function main() {
     name: '👋-üdvözlő',
     type: 0,
     parent_id: infoCat.id,
-    topic: 'Üdvözlünk a Számláló hivatalos Discord szerverén!',
+    topic: 'Üdvözlünk a SuliBell Discord szerverén!',
   })
 
   const rulesCh = await api(`/guilds/${GUILD_ID}/channels`, 'POST', {
@@ -230,14 +230,14 @@ async function main() {
     name: '📢-közlemények',
     type: 0,
     parent_id: infoCat.id,
-    topic: 'Hivatalos bejelentések, újdonságok és órarend-információk.',
+    topic: 'Iskolai bejelentések, újdonságok és órarend-információk.',
   })
 
   await api(`/guilds/${GUILD_ID}/channels`, 'POST', {
     name: '🆕-frissítések',
     type: 0,
     parent_id: infoCat.id,
-    topic: 'A Számláló weboldal legújabb fejlesztései és változásai.',
+    topic: 'A SuliBell weboldal legújabb fejlesztései és változásai.',
   })
 
   // --- II. DIÁK KÖZÖSSÉG ---
@@ -423,9 +423,9 @@ async function main() {
   await api(`/channels/${welcomeCh.id}/messages`, 'POST', {
     embeds: [
       {
-        title: '🔔 Üdvözlünk a Számláló hivatalos Discord szerverén!',
+        title: '🔔 Üdvözlünk a SuliBell Discord szerverén!',
         description:
-          'Ez a közösségi tér az iskolai **Csengetési Számláló** oldalhoz készült, ahol a diákok beszélgethetnek, zenéket javasolhatnak, ötleteket küldhetnek be, és elsőként értesülhetnek az újdonságokról!',
+          'Ez a közösségi tér a **SuliBell** (`www.sulibell.com`) oldalhoz készült, ahol a diákok beszélgethetnek, zenéket kérhetnek, ötleteket küldhetnek be, és elsőként értesülhetnek az újdonságokról!',
         color: 0x2de2ff,
         fields: [
           {
@@ -437,11 +437,11 @@ async function main() {
             value: 'Ha van ötleted, mit tegyünk még az oldalra, írd meg az `💡-ötletek-javaslatok` szobába!',
           },
           {
-            name: '🎵 Szüneti Zenekérés',
-            value: 'Dobd be a kedvenc számaidat a `🎵-zenekérés-ötletek` csatornába!',
+            name: '🎵 Szüneti Zenekérés (07:40–15:30)',
+            value: 'Dobd be a kedvenc számaidat a `🎵-zenekérés-ötletek` csatornába — admin jóváhagyás után szól az oldalon!',
           },
         ],
-        footer: { text: 'Számláló Közösség • Érezd jól magad!' },
+        footer: { text: 'SuliBell Közösség • Érezd jól magad!' },
       },
     ],
   })

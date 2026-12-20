@@ -54,7 +54,7 @@ async function run() {
     name: '💡-ötletek-javaslatok',
     type: 15, // GUILD_FORUM
     parent_id: COMM_CAT_ID,
-    topic: 'Oszd meg az ötleteidet a Számláló oldalhoz! Nyiss egy új bejegyzést a megfelelő címkével, szavazzatok és vitassátok meg!',
+    topic: 'Oszd meg az ötleteidet a SuliBell oldalhoz! Nyiss egy új bejegyzést a megfelelő címkével, és támogasd mások ötletét 👍 reakcióval!',
     available_tags: [
       { name: '✨ Új funkció', emoji_name: '✨' },
       { name: '🎵 Zenegép', emoji_name: '🎵' },
@@ -76,9 +76,9 @@ async function run() {
 
   // 3. Bevezető útmutató bejegyzés (thread) létrehozása a fórum csatornában
   console.log('📝 Bevezető tájékoztató poszt létrehozása...')
-  const guideContent = `👋 **Üdvözlünk a Számláló Ötletbörzéjén!**
+  const guideContent = `👋 **Üdvözlünk a SuliBell Ötletbörzéjén!**
 
-Ez a csatorna egy **Fórum**, ahol minden ötlet külön bejegyzésként jelenik meg, így könnyen áttekinthető, megszavazható és megbeszélhető!
+Ez a csatorna egy **Fórum**, ahol minden ötlet külön bejegyzésként jelenik meg, így könnyen áttekinthető és megbeszélhető!
 
 ### 💡 Hogyan küldhetsz be új ötletet?
 1. Kattints az **Új bejegyzés** gombra a tetején.
@@ -86,9 +86,9 @@ Ez a csatorna egy **Fórum**, ahol minden ötlet külön bejegyzésként jelenik
 3. Válaszd ki a megfelelő **címkét** (✨ *Új funkció*, 🎵 *Zenegép*, 🎮 *Játék*, 🎨 *Design*, 📱 *Mobil*).
 4. Fejtsd ki részletesen az elképzelésedet!
 
-### 👍 Szavazás és támogatás:
+### 👍 Támogatás:
 - Ha tetszik egy diáktársad ötlete, reagálj a bejegyzésre 👍 vagy 🔥 emojival!
-- A legtöbb szavazatot kapott ötleteket a fejlesztői csapat (**Lead Dev** & **Fejlesztők**) átnézi, és beépíti a következő weboldal-frissítésbe a [www.sulibell.com](https://www.sulibell.com) oldalon!
+- A legnépszerűbb ötleteket a fejlesztői csapat átnézi, és beépíti a következő frissítésbe a [www.sulibell.com](https://www.sulibell.com) oldalon!
 
 *Köszönjük, hogy segítesz jobbá tenni a sulit! 🚀*`
 
