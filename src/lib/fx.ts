@@ -364,7 +364,7 @@ export class FxEngine {
 
   private syncPerfAttr() {
     if (typeof document === 'undefined') return
-    if (this.lowSpec || this.perfScale <= 0.68) {
+    if (this.lowSpec || this.level >= 3 || this.perfScale <= 0.68) {
       document.documentElement.dataset.perf = 'lite'
     } else {
       delete document.documentElement.dataset.perf
@@ -400,11 +400,13 @@ export class FxEngine {
     window.addEventListener('pageshow', this.onVis)
     this.last = performance.now()
     this.raf = requestAnimationFrame(this.tick)
+    this.scheduleProbe(4500) // betöltés közben ne ítéljen
   }
 
   stop() {
     this.running = false
-    cancelAnimationFrame(this.raf)
+    window.clearTimeout(this.probeTimer); cancelAnimationFrame(this.probeRaf)
+    cancelAnimationFrame(this.raf); window.clearTimeout(this.wake)
     this.resizeObs?.disconnect()
     this.resizeObs = null
     window.removeEventListener('resize', this.onResize)
@@ -1109,20 +1111,22 @@ export class FxEngine {
 
   private onVis = () => {
     if (document.hidden) {
-      cancelAnimationFrame(this.raf)
+      cancelAnimationFrame(this.raf); window.clearTimeout(this.wake)
       if (!this.hiddenAt) this.hiddenAt = performance.now()
       this.queue.length = 0
     } else if (this.running) {
-      cancelAnimationFrame(this.raf)
+      cancelAnimationFrame(this.raf); window.clearTimeout(this.wake)
       const now = performance.now()
       const awaySec = this.hiddenAt ? Math.max(0, (now - this.hiddenAt) / 1000) : 0
       this.hiddenAt = 0
       if (awaySec > 0.25) this.expireTransient(awaySec)
       this.last = now
       this.raf = requestAnimationFrame(this.tick)
+      this.slow = 0; this.good = 0
+      this.scheduleProbe(2500)
     }
   }
-  private onDown = (e: PointerEvent) => this.burst(e.clientX, e.clientY, 16, 1)
+  private onDown = (e: PointerEvent) => { this.burst(e.clientX, e.clientY, 16, 1); if (this.running) { window.clearTimeout(this.wake); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this.tick) } }
   private pick(focusWeight: number) { return Math.random() < focusWeight ? this.focus : (Math.random() * this.pal.length) | 0 }
   private capSparks() {
     const maxSparks = this.lowSpec ? 180 : 420
@@ -1135,6 +1139,7 @@ export class FxEngine {
     this.dpr = this.tv || this.lowSpec || this.isTouch ? 1 : this.midSpec ? Math.min(rawDpr, 1.1) : Math.min(rawDpr, 1.15)
     this.ledgeDpr = this.tv || this.lowSpec || this.isTouch ? 1 : Math.min(rawDpr, 1.15)
 
+    if (this.level >= 1) this.dpr *= 0.5
     this.canvasBg.width = Math.round(w * this.dpr)
     this.canvasBg.height = Math.round(h * this.dpr)
     if (this.canvasFg) {
@@ -1168,9 +1173,74 @@ export class FxEngine {
     return { x: rnd(0, this.w), y: rnd(0, this.h), vx: rnd(-6, 6), vy: rnd(-26, -6), r: rnd(2, 6), a: rnd(0.25, 0.8), ci: this.pick(0.4), ph: rnd(0, TAU), sp: rnd(0.8, 2.6) }
   }
 
+  /**
+   * Gyenge gép felismerése a képkockák valódi üteméből (a rajzolás grafikai része a JS-időben nem látszik).
+   * 0: teljes minőség • 1: félfelbontású részecske-vászon (elmosódott fények, alig látszik) • 2: a lebegő részecskék pihennek (a csengetés, szikrák stb. megmaradnak) • 3: „lite” stílus
+   */
+  private level = 0
+  private slow = 0
+  private good = 0
+  private probeTimer = 0
+  private probeRaf = 0
+  private fastDisplay = false
+  private retryAt = 0
+  private retryWait = 600_000
+  private setLevel(level: number) {
+    this.level = level
+    this.slow = 0
+    this.good = 0
+    this.retryAt = performance.now() + this.retryWait
+    this.syncPerfAttr()
+    this.resize()
+  }
+  /**
+   * Pár másodpercenként 24 képkockányi mintát vesz; két egymást követő lassú minta után lép eggyel könnyebbre. Négy jó minta után abbahagyja.
+   * Ha egyszerűsített, tíz perc múlva újra kipróbálja a teljes minőséget (lehet, hogy csak átmenetileg volt lassú a gép), utána mindig kétszer annyit vár.
+   */
+  private scheduleProbe(delay: number) {
+    window.clearTimeout(this.probeTimer)
+    cancelAnimationFrame(this.probeRaf)
+    if (this.level >= 3 || this.good >= 4) {
+      if (this.level) this.probeTimer = window.setTimeout(() => {
+        this.retryWait *= 2
+        this.setLevel(0)
+        this.scheduleProbe(2500)
+      }, Math.max(0, this.retryAt - performance.now()))
+      return
+    }
+    this.probeTimer = window.setTimeout(() => {
+      let first = 0, prev = 0, n = 0, min = 1e9
+      const frame = (ts: number) => {
+        if (!this.running || document.hidden) return
+        if (!first) first = ts
+        else { n += 1; min = Math.min(min, ts - prev) }
+        if (n && min > 2) this.vsync = Math.min(this.vsync, min)
+        prev = ts
+        if (n < 24) { this.probeRaf = requestAnimationFrame(frame); return }
+        const avg = (prev - first) / n
+        // 50 kép/mp alatt lassú. Amíg 26 ms-nál rövidebb közt nem láttunk, a kijelző 30 Hz-es is lehet: ott csak 25 kép/mp alatt az.
+        if (min < 26) this.fastDisplay = true
+        if (avg > (this.fastDisplay ? 20 : 40)) { this.slow += 1; this.good = 0 } else { this.slow = 0; this.good += 1 }
+        if (this.slow >= 2) this.setLevel(this.level + 1)
+        this.scheduleProbe(2500)
+      }
+      this.probeRaf = requestAnimationFrame(frame)
+    }, delay)
+  }
+  /** A kijelző képkockaköze (ms), a legrövidebb mért közből (60 Hz: 16,7 • 240 Hz: 4,2). */
+  private vsync = 16.7
+  private wake = 0
+  /** A következő rajzolásig alszik: két rajzolás közt nem ébreszti fel feleslegesen az egész oldalt. */
+  private sleepUntilNext(targetFps: number) {
+    window.clearTimeout(this.wake)
+    const wait = this.last + 1000 / targetFps - 1 - performance.now()
+    const lead = this.vsync * 0.5 + 0.5 // fél képkockával a rajzolás előtt ébred, így egyetlen felesleges képkockát sem kér
+    if (wait <= lead + 1) { this.raf = requestAnimationFrame(this.tick); return }
+    this.wake = window.setTimeout(() => { if (this.running) this.raf = requestAnimationFrame(this.tick) }, wait - lead)
+  }
+
   private tick = (now: number) => {
     if (!this.running || document.hidden) return
-    this.raf = requestAnimationFrame(this.tick)
     const hasBurst =
       this.rockets.length > 0 ||
       this.sparks.length > 0 ||
@@ -1181,8 +1251,17 @@ export class FxEngine {
       this.stickers.length > 0 ||
       this.matrixCols.length > 0 ||
       this.flash > 0.02
+    if (this.level >= 2 && !hasBurst && !this.queue.length) {
+      // Pihenő részecskék: a vásznak eltűnnek, és csak ötödmásodpercenként nézünk rá, van-e új (vagy időzített) effekt
+      this.canvasBg.style.visibility = 'hidden'
+      if (this.canvasFg) this.canvasFg.style.visibility = 'hidden'
+      this.last = now
+      this.wake = window.setTimeout(() => this.tick(performance.now()), 200)
+      return
+    }
+    if (this.canvasBg.style.visibility) this.canvasBg.style.visibility = ''
     const targetFps = hasBurst ? this.currentMaxFps : Math.min(this.currentMaxFps, this.ambientMaxFps)
-    if (now - this.last < 1000 / targetFps - 1) return
+    if (now - this.last < 1000 / targetFps - 1) { this.raf = requestAnimationFrame(this.tick); return }
     const dt = Math.min(0.05, (now - this.last) / 1000 || 0.016)
     this.last = now
     this.time += dt
@@ -1192,6 +1271,7 @@ export class FxEngine {
     this.step(dt)
     this.draw()
     const workMs = performance.now() - t0
+    this.sleepUntilNext(targetFps)
     this.avgWorkMs = this.avgWorkMs * 0.92 + workMs * 0.08
 
     // Adaptív teljesítmény-figyelő: ha gyengébb PC-n megugrik a kirajzolási idő, simán visszaveszünk sűrűséget/FPS-t (feature-vesztés nélkül)

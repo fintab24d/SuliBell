@@ -119,6 +119,13 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
 
   useEffect(() => {
     let raf = 0, last = performance.now()
+    // Képernyőn kívül a bemutató pihen (kör közben mindig fut)
+    let visible = true, parked = false, nap = 0
+    const io = typeof IntersectionObserver !== 'undefined' && cv.current ? new IntersectionObserver(en => {
+      visible = en.some(x => x.isIntersecting)
+      if (visible && parked) { parked = false; last = performance.now(); raf = requestAnimationFrame(loop) }
+    }) : null
+    if (cv.current) io?.observe(cv.current)
     const draw = () => {
       const el = cv.current; if (!el) return
       const w = el.clientWidth || 440, dpr = Math.min(window.devicePixelRatio || 1, 1.35)
@@ -142,7 +149,9 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
       if (C.flash > 0) { x.fillStyle = `rgba(255,50,80,${C.flash * .35})`; x.fillRect(0, 0, el.width, el.height) }
     }
     const loop = (now: number) => {
-      raf = requestAnimationFrame(loop)
+      if (m.current === 'demo' && !visible) { parked = true; return }
+      if (m.current === 'demo') nap = window.setTimeout(() => { raf = requestAnimationFrame(loop) }, 12) // bemutató: legfeljebb 60 kép/mp
+      else raf = requestAnimationFrame(loop)
       const dt = Math.min(.05, (now - last) / 1000); last = now
       if (document.hidden) return
       const C = c.current
@@ -158,7 +167,7 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
       draw()
     }
     raf = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(raf)
+    return () => { cancelAnimationFrame(raf); window.clearTimeout(nap); io?.disconnect() }
   }, [theme])
 
   useEffect(() => {

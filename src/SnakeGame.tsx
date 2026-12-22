@@ -174,6 +174,15 @@ export default function SnakeGame({
   const onOverRef = useRef(onGameOver)
   onOverRef.current = onGameOver
   const deadSentRef = useRef(false)
+  /** Forduláskor előrehozza a következő lépést (legfeljebb az ütem feléig), hogy a gombnyomás azonnalinak érződjön. */
+  const nudgeRef = useRef<() => void>(() => {})
+  /** Csak a valódi kanyart veszi fel: a nyomva tartott vagy a haladással egy tengelyen lévő irány nem foglalja a helyet a következő elől. */
+  const pushTurn = (d: P) => {
+    const last = q.current[q.current.length - 1] ?? g.current.dir
+    if (q.current.length >= 2 || (last.x === 0) === (d.x === 0)) return
+    q.current.push(d)
+    if (q.current.length === 1) nudgeRef.current()
+  }
   const {
     focusOpen,
     isCompactFocus,
@@ -287,10 +296,29 @@ export default function SnakeGame({
     }
     draw()
     const speedMs = tv ? 85 : (SNAKE_DIFFS.find(d => d.id === diff)?.ms ?? 95)
-    const t = setInterval(tick, speedMs)
+    let last = performance.now()
+    let due = last + speedMs
+    let t = 0
+    const run = () => {
+      const now = performance.now()
+      last = now
+      due = Math.max(now, due + speedMs) // tartja az ütemet, nem csúszik el
+      tick()
+      t = window.setTimeout(run, Math.max(0, due - performance.now()))
+    }
+    t = window.setTimeout(run, speedMs)
+    nudgeRef.current = () => {
+      const now = performance.now()
+      const early = Math.max(now, last + speedMs * 0.5)
+      if (early >= due) return
+      window.clearTimeout(t)
+      due = early
+      t = window.setTimeout(run, early - now)
+    }
     window.addEventListener('resize', draw)
     return () => {
-      clearInterval(t)
+      window.clearTimeout(t)
+      nudgeRef.current = () => {}
       window.removeEventListener('resize', draw)
     }
   }, [tv, diff])
@@ -301,7 +329,7 @@ export default function SnakeGame({
       const d = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key]
       if (m.current === 'play' && d) {
         e.preventDefault()
-        if (q.current.length < 2) q.current.push(d)
+        pushTurn(d)
       }
     }
     window.addEventListener('keydown', on)
@@ -322,8 +350,8 @@ export default function SnakeGame({
       if (m.current !== 'play') start()
       return
     }
-    if (m.current === 'play' && q.current.length < 2) {
-      q.current.push(Math.abs(dx) > Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) })
+    if (m.current === 'play') {
+      pushTurn(Math.abs(dx) > Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) })
     }
   }
 

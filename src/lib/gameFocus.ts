@@ -185,6 +185,53 @@ export function useGameFocusModal(
   }, [open, kind, size])
 }
 
+/** Eseménynév: a nagy játékablak eltakarta, illetve szabaddá tette az oldalt. */
+export const PAGE_COVER_EVENT = 'sulibell:page-cover'
+let pageCovered = false
+/** Igaz, ha egy nagy játékablak teljesen eltakarja az oldalt. (Ha a Zen Óra is nyitva van, akkor nem: azon látszik az idő.) */
+export const isPageCovered = () => pageCovered && !document.documentElement.dataset.zenFocus
+function setPageCovered(on: boolean) {
+  if (pageCovered === on) return
+  pageCovered = on
+  window.dispatchEvent(new Event(PAGE_COVER_EVENT))
+}
+
+/**
+ * A nagy Fókusz ablak mögötti, nem látszó oldalrészek pihentetése: a böngésző nem számolja, nem tördeli és nem festi őket.
+ * A méretüket megjegyzi, így bezáráskor minden ugyanott van, a görgetés sem ugrik el.
+ * Beágyazott lejátszóhoz nem nyúl (a zene szól tovább), és másik nyitott fókuszablakhoz sem (pl. a játék mellett nyitva hagyott kis Zen Óra).
+ */
+function restPageBehind(wrap: HTMLElement): () => void {
+  if (typeof CSS === 'undefined' || !CSS.supports('content-visibility', 'hidden')) return () => {}
+  const touched: HTMLElement[] = []
+  const plan: { el: HTMLElement; w: number; h: number }[] = []
+  for (let n: HTMLElement | null = wrap; n && n !== document.body; n = n.parentElement) {
+    for (const sib of Array.from(n.parentElement?.children ?? [])) {
+      if (sib === n || !(sib instanceof HTMLElement) || /^(SCRIPT|STYLE|LINK|CANVAS|TEMPLATE)$/.test(sib.tagName)) continue
+      if (sib.matches('.game-focus-wrap.is-open') || sib.querySelector('iframe, .game-focus-wrap.is-open')) continue
+      if (!sib.offsetHeight) continue
+      const cs = getComputedStyle(sib)
+      const sum = (...p: string[]) => p.reduce((n, k) => n + (parseFloat(cs.getPropertyValue(k)) || 0), 0)
+      plan.push({
+        el: sib,
+        w: sib.offsetWidth - sum('padding-left', 'padding-right', 'border-left-width', 'border-right-width'),
+        h: sib.offsetHeight - sum('padding-top', 'padding-bottom', 'border-top-width', 'border-bottom-width'),
+      })
+    }
+  }
+  for (const { el, w, h } of plan) {
+    el.style.setProperty('contain-intrinsic-size', `${w}px ${h}px`)
+    el.dataset.gfRest = '1'
+    touched.push(el)
+  }
+  return () => {
+    for (const el of touched) {
+      delete el.dataset.gfRest
+      el.style.removeProperty('contain-intrinsic-size')
+    }
+  }
+}
+
 export function useAnimatedGameFocus(
   enabled: boolean,
   onAbortPlay?: () => void,
@@ -275,6 +322,24 @@ export function useAnimatedGameFocus(
   const isCompactFocus = focusSize === 'compact'
 
   useGameFocusModal(focusOpen, closeFocus, kind, focusSize)
+
+  // Nagy nézetben, a nyitó animáció után: a takart oldal pihen; bezáráskor (még a kiúszás előtt) visszajön
+  const restBehind = focusOpen && !focusClosing && !isCompactFocus
+  useEffect(() => {
+    if (!restBehind) return
+    let undo: (() => void) | null = null
+    const t = window.setTimeout(() => {
+      const wrap = shellRef.current?.closest('.game-focus-wrap') as HTMLElement | null
+      if (!wrap) return
+      undo = restPageBehind(wrap)
+      if (kind === 'game') setPageCovered(true)
+    }, 320)
+    return () => {
+      window.clearTimeout(t)
+      undo?.()
+      if (kind === 'game') setPageCovered(false)
+    }
+  }, [restBehind, kind])
 
   const handleToggleSize = useCallback(() => {
     toggleFocusSize(kind)

@@ -162,6 +162,15 @@ export default function DodgeGame({
   const [mode, setMode] = useState<'demo' | 'play' | 'over'>('demo')
   const modeRef = useRef(mode)
   const [hudMs, setHudMs] = useState(0)
+  const hudTimeRef = useRef<HTMLElement>(null)
+  const hudPtsRef = useRef<HTMLElement>(null)
+  /** A pálya helye a képernyőn: negyed másodpercig megjegyezzük, hogy ne minden egérmozdulatnál kelljen újramérni. */
+  const rectRef = useRef<{ box: DOMRect; at: number } | null>(null)
+  const fieldRect = () => {
+    const now = performance.now()
+    if (cv.current && (!rectRef.current || now - rectRef.current.at > 250)) rectRef.current = { box: cv.current.getBoundingClientRect(), at: now }
+    return rectRef.current?.box ?? null
+  }
   const [result, setResult] = useState<RunResult | null>(null)
   const [best, setBest] = useState<number>(loadBest)
   const bestRef = useRef(best)
@@ -302,9 +311,8 @@ export default function DodgeGame({
   }
 
   const fieldPos = (clientX: number, clientY: number) => {
-    const c = cv.current
-    if (!c) return clampDodgePoint(DODGE_W / 2, DODGE_H / 2)
-    const rect = c.getBoundingClientRect()
+    const rect = fieldRect()
+    if (!rect) return clampDodgePoint(DODGE_W / 2, DODGE_H / 2)
     if (rect.width <= 0 || rect.height <= 0) return clampDodgePoint(DODGE_W / 2, DODGE_H / 2)
     return clampDodgePoint(((clientX - rect.left) / rect.width) * DODGE_W, ((clientY - rect.top) / rect.height) * DODGE_H)
   }
@@ -382,10 +390,8 @@ export default function DodgeGame({
   const onCanvasMove = (e: PE<HTMLCanvasElement>) => {
     const a = touchAnchor.current
     if (!a || a.id !== e.pointerId || modeRef.current !== 'play' || g.current.dead) return
-    const c = cv.current
-    if (!c) return
-    const rect = c.getBoundingClientRect()
-    if (rect.width <= 0 || rect.height <= 0) return
+    const rect = fieldRect()
+    if (!rect || rect.width <= 0 || rect.height <= 0) return
     const dx = ((e.clientX - a.cx) / rect.width) * DODGE_W * TOUCH_SENS
     const dy = ((e.clientY - a.cy) / rect.height) * DODGE_H * TOUCH_SENS
     const p = clampDodgePoint(a.px + dx, a.py + dy)
@@ -402,11 +408,21 @@ export default function DodgeGame({
     let raf = 0
     let last = performance.now()
     let lastHud = 0
-    let visible = true
+    let visible = true, parked = false, nap = 0
     let io: IntersectionObserver | null = null
+    let cssW = 0
+    const forgetRect = () => { rectRef.current = null }
+    const measure = () => { forgetRect(); cssW = cv.current?.clientWidth || 600 }
+    measure()
+    const ro = typeof ResizeObserver !== 'undefined' && cv.current ? new ResizeObserver(measure) : null
+    if (cv.current) ro?.observe(cv.current)
+    window.addEventListener('resize', measure)
+    window.addEventListener('scroll', forgetRect, { passive: true, capture: true })
+    const ctx = cv.current?.getContext('2d') ?? null
     if (typeof IntersectionObserver !== 'undefined' && cv.current) {
       io = new IntersectionObserver(entries => {
         visible = entries.some(en => en.isIntersecting)
+        if (visible && parked) { parked = false; last = performance.now(); raf = requestAnimationFrame(frame) }
       })
       io.observe(cv.current)
     }
@@ -473,7 +489,6 @@ export default function DodgeGame({
     const draw = (now: number) => {
       const c = cv.current
       if (!c) return
-      const cssW = c.clientWidth || 600
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
       const tw = Math.max(1, Math.round(cssW * dpr))
       const th = Math.max(1, Math.round(((cssW * DODGE_H) / DODGE_W) * dpr))
@@ -482,7 +497,6 @@ export default function DodgeGame({
         c.height = th
       }
       const k = c.width / DODGE_W
-      const ctx = c.getContext('2d')
       if (!ctx) return
       const G = g.current
       const m = modeRef.current
@@ -658,12 +672,14 @@ export default function DodgeGame({
     }
 
     const frame = (now: number) => {
-      raf = requestAnimationFrame(frame)
+      // Képernyőn kívül a bemutató tényleg megáll (nem csak a rajzolást hagyja ki), és nem ébreszti fel az oldalt
+      if (modeRef.current !== 'play' && !visible && !focusRef.current) { parked = true; return }
+      if (modeRef.current === 'demo') nap = window.setTimeout(() => { raf = requestAnimationFrame(frame) }, 12) // bemutató: legfeljebb 60 kép/mp
+      else raf = requestAnimationFrame(frame)
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000))
       last = now
       if (document.hidden) return
       const m = modeRef.current
-      if (m !== 'play' && !visible && !focusRef.current) return
       const G = g.current
 
       if (m === 'demo') {
@@ -718,7 +734,9 @@ export default function DodgeGame({
         }
         if (now - lastHud > 100) {
           lastHud = now
-          setHudMs(Math.round(G.t * 1000))
+          const ms = Math.round(G.t * 1000)
+          if (hudTimeRef.current) hudTimeRef.current.textContent = `${fmtSec(ms)} mp`
+          if (hudPtsRef.current) hudPtsRef.current.textContent = String(calcDodgePoints(ms, G.diff))
         }
       }
 
@@ -728,7 +746,11 @@ export default function DodgeGame({
     raf = requestAnimationFrame(frame)
     return () => {
       cancelAnimationFrame(raf)
+      window.clearTimeout(nap)
       io?.disconnect()
+      ro?.disconnect()
+      window.removeEventListener('resize', measure)
+      window.removeEventListener('scroll', forgetRect, { capture: true })
     }
     // A ciklus refeken keresztül olvassa a friss állapotot, ezért csak egyszer indul el.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -780,8 +802,8 @@ export default function DodgeGame({
           )}
           <div className="dodge">
             <div className="dodgehud">
-              <span>⏱ Idő: <b>{mode === 'demo' ? '–' : `${fmtSec(hudMs)} mp`}</b></span>
-              <span>Pont: <b>{liveScore}</b></span>
+              <span>⏱ Idő: <b key={mode} ref={hudTimeRef}>{mode === 'demo' ? '–' : `${fmtSec(hudMs)} mp`}</b></span>
+              <span>Pont: <b key={mode} ref={hudPtsRef}>{liveScore}</b></span>
               <span title="A mai napon elért legjobb eredményed ebben a játékban">📅 Mai legjobbad: <b>{dayBest} p</b></span>
               <span title="Minden idők legjobb eredményed ebben a játékban">🏆 Rekord: <b>{best} p</b></span>
             </div>

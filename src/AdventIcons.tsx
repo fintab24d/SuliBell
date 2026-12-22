@@ -12,6 +12,7 @@ export const AdventWreathIcon = memo(function AdventWreathIcon({
 }) {
   const w = size === 'lg' ? 88 : 34
   const h = size === 'lg' ? 42 : 20
+  const k = Math.min(w / 84, h / 40), ox = (w - 84 * k) / 2, oy = (h - 40 * k) / 2
   const candles = [
     { x: 18, color: '#a855f7' }, // 1. Nov. 29. (lila)
     { x: 34, color: '#9333ea' }, // 2. Dec. 6. (lila)
@@ -19,59 +20,68 @@ export const AdventWreathIcon = memo(function AdventWreathIcon({
     { x: 66, color: '#a855f7' }, // 4. Dec. 20. (lila)
   ]
   return (
-    <svg
-      className={`adv-wreath-svg adv-wreath-${size}`}
-      width={w}
-      height={h}
-      viewBox="0 0 84 40"
+    <span
+      className={`adv-wreath adv-wreath-${size}`}
+      style={{ width: w, height: h }}
       aria-label={`Adventi koszorú: ${litCount} / 4 gyertya ég`}
       role="img"
     >
-      {/* Fenyőkoszorú alap */}
-      <ellipse cx="42" cy="31" rx="37" ry="7.5" fill="#0f5132" stroke="#22c55e" strokeWidth="1.4" />
-      <ellipse cx="42" cy="31" rx="28" ry="3.8" fill="#083320" />
-      {/* Apró piros bogyók és arany díszek */}
-      <circle cx="11" cy="31" r="2.2" fill="#e63946" />
-      <circle cx="26" cy="34.5" r="1.9" fill="#ffd166" />
-      <circle cx="42" cy="35.5" r="2.2" fill="#e63946" />
-      <circle cx="58" cy="34.5" r="1.9" fill="#ffd166" />
-      <circle cx="73" cy="31" r="2.2" fill="#e63946" />
+      <svg className="adv-wreath-svg" width={w} height={h} viewBox="0 0 84 40" aria-hidden="true">
+        {/* Fenyőkoszorú alap */}
+        <ellipse cx="42" cy="31" rx="37" ry="7.5" fill="#0f5132" stroke="#22c55e" strokeWidth="1.4" />
+        <ellipse cx="42" cy="31" rx="28" ry="3.8" fill="#083320" />
+        {/* Apró piros bogyók és arany díszek */}
+        <circle cx="11" cy="31" r="2.2" fill="#e63946" />
+        <circle cx="26" cy="34.5" r="1.9" fill="#ffd166" />
+        <circle cx="42" cy="35.5" r="2.2" fill="#e63946" />
+        <circle cx="58" cy="34.5" r="1.9" fill="#ffd166" />
+        <circle cx="73" cy="31" r="2.2" fill="#e63946" />
 
-      {/* 4 Adventi gyertya */}
-      {candles.map((c, idx) => {
-        const lit = idx < litCount
-        return (
-          <g key={c.x}>
-            <rect
-              x={c.x - 3.6}
-              y="13"
-              width="7.2"
-              height="17"
-              rx="2"
-              fill={c.color}
-              stroke="rgba(255,255,255,0.28)"
-              strokeWidth="0.7"
-              opacity={lit ? 1 : 0.48}
-            />
-            {/* Kanóc */}
-            <line x1={c.x} y1="13" x2={c.x} y2="10.2" stroke="#1e293b" strokeWidth="1.2" />
-            {lit && (
-              <g className="adv-flame" style={{ transformOrigin: `${c.x}px 10px` }}>
-                <ellipse cx={c.x} cy="6.8" rx="4.6" ry="5.4" fill="rgba(255,209,102,0.34)" />
-                <path
-                  d={`M ${c.x} 2 C ${c.x + 2.8} 6.2, ${c.x + 2.2} 10.2, ${c.x} 10.6 C ${c.x - 2.2} 10.2, ${c.x - 2.8} 6.2, ${c.x} 2 Z`}
-                  fill="#ffb703"
-                />
-                <path
-                  d={`M ${c.x} 4.6 C ${c.x + 1.3} 7.1, ${c.x + 1.0} 9.4, ${c.x} 9.8 C ${c.x - 1.0} 9.4, ${c.x - 1.3} 7.1, ${c.x} 4.6 Z`}
-                  fill="#fff7cc"
-                />
-              </g>
-            )}
-          </g>
-        )
-      })}
-    </svg>
+        {/* 4 Adventi gyertya */}
+        {candles.map((c, idx) => {
+          const lit = idx < litCount
+          return (
+            <g key={c.x}>
+              <rect
+                x={c.x - 3.6}
+                y="13"
+                width="7.2"
+                height="17"
+                rx="2"
+                fill={c.color}
+                stroke="rgba(255,255,255,0.28)"
+                strokeWidth="0.7"
+                opacity={lit ? 1 : 0.48}
+              />
+              {/* Kanóc */}
+              <line x1={c.x} y1="13" x2={c.x} y2="10.2" stroke="#1e293b" strokeWidth="1.2" />
+            </g>
+          )
+        })}
+      </svg>
+      {/* A lángok külön, a videokártyán mozgatott rétegek: az SVG-n belül lobogtatva minden képkockán újra kellett tördelni a fejlécet. */}
+      {candles.map((c, idx) => idx < litCount && (
+        <svg
+          key={c.x}
+          className="adv-flame"
+          width={w}
+          height={h}
+          viewBox="0 0 84 40"
+          aria-hidden="true"
+          style={{ transformOrigin: `${ox + c.x * k}px ${oy + 10 * k}px` }}
+        >
+          <ellipse cx={c.x} cy="6.8" rx="4.6" ry="5.4" fill="rgba(255,209,102,0.34)" />
+          <path
+            d={`M ${c.x} 2 C ${c.x + 2.8} 6.2, ${c.x + 2.2} 10.2, ${c.x} 10.6 C ${c.x - 2.2} 10.2, ${c.x - 2.8} 6.2, ${c.x} 2 Z`}
+            fill="#ffb703"
+          />
+          <path
+            d={`M ${c.x} 4.6 C ${c.x + 1.3} 7.1, ${c.x + 1.0} 9.4, ${c.x} 9.8 C ${c.x - 1.0} 9.4, ${c.x - 1.3} 7.1, ${c.x} 4.6 Z`}
+            fill="#fff7cc"
+          />
+        </svg>
+      ))}
+    </span>
   )
 })
 
