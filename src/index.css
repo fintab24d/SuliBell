@@ -12,7 +12,7 @@
 *{box-sizing:border-box}
 body{margin:0;color:var(--fg);font-family:var(--f);font-variant-numeric:tabular-nums;background-color:var(--bg);
 background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:28px 28px}
-body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(55% 50% at 28% 30%,var(--glow),transparent 70%);transition:background .6s}
+body::before{content:"";position:fixed;left:-10.5vw;top:-5vh;width:77vw;height:70vh;z-index:-1;background:radial-gradient(closest-side,var(--glow),transparent);transform-origin:60.5vw 55vh;transition:background .6s}
 main{max-width:1460px;margin:auto;padding:18px 22px;min-height:100svh;display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-content:start}
 
 /* Fejléc: név, óra, eszközök */
@@ -47,9 +47,10 @@ button:focus-visible{outline:2px solid var(--next);outline-offset:3px}
 .now{display:grid;justify-items:center}.now .tag{justify-self:start}
 .ring{position:relative;width:min(100%,350px);aspect-ratio:1;container-type:inline-size}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring-ticks{margin-right:-100%;animation:ringTicks 120s linear infinite}@keyframes ringTicks{from{transform:rotate(-90deg)}to{transform:rotate(270deg)}}
 .ticks{fill:none;stroke-width:7;stroke-dasharray:1.8 8.25;opacity:.5}
 .track{fill:none;stroke:var(--line);stroke-width:6}.ring.closed .track{stroke-dasharray:2 7;stroke-linecap:round}
-.arc{fill:none;stroke:var(--lesson);stroke-width:6;stroke-linecap:round;transition:stroke-dashoffset 1s linear,stroke .4s}
+.arc{fill:none;stroke:var(--lesson);stroke-width:6;stroke-linecap:round;transition:stroke .4s}.arc.sweep{transition:stroke-dashoffset 1s linear,stroke .4s}
 .ring.break .arc{stroke:var(--break)}.ring.before .arc{stroke:var(--next)}
 .inner{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:3px;padding:12cqw;text-align:center}
 .title{font:600 clamp(1.4rem,9cqw,2.8rem)/1.1 var(--f)}.ring.lesson .title{color:var(--lesson)}.ring.break .title{color:var(--break)}.ring.before .title{color:var(--next)}
@@ -141,7 +142,7 @@ button:focus-visible{outline:2px solid var(--next);outline-offset:3px}
 .strip .bar{position:relative;height:38px;border-radius:10px;background:color-mix(in srgb,var(--break) 18%,transparent)}
 .seg{position:absolute;top:0;bottom:0;display:grid;place-items:center;font:600 .95rem var(--f);font-style:normal;background:color-mix(in srgb,var(--lesson) 32%,transparent);border-radius:6px}
 .seg.past{opacity:.35}.seg.on{background:var(--lesson);color:#000}
-.mark{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1px;background:var(--fg);border-radius:2px;transition:left 1s linear}
+.mark{position:absolute;top:-5px;bottom:-5px;width:3px;margin-left:-1px;background:var(--fg);border-radius:2px}
 .ends{display:flex;justify-content:space-between;margin-top:5px;color:var(--mut);font:500 .85rem var(--f)}
 .bells{width:100%;margin-top:14px}.bells .tag{margin-bottom:8px}
 .bells ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
@@ -401,7 +402,7 @@ main.tv{
 .ticker span{flex-shrink:0;font:800 clamp(1.05rem,calc(var(--tvs,1)*min(2.25vh,1.58vw)),1.85rem) var(--f);letter-spacing:.14em;text-transform:uppercase;color:var(--next)}
 .ticker p{margin:0;min-width:0;font:700 clamp(1.3rem,calc(var(--tvs,1)*min(3vh,2.1vw)),2.45rem)/1.2 var(--f);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-@media(prefers-reduced-motion:reduce){.flash,.count.soon .tile{animation:none}.arc,body::before{transition:none}}
+@media(prefers-reduced-motion:reduce){.flash,.count.soon .tile{animation:none}.arc,.arc.sweep,body::before{transition:none}}
 
 /* Animációk */
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
@@ -412,8 +413,7 @@ main>:nth-child(2){animation-delay:.07s}main>:nth-child(3){animation-delay:.14s}
 .bell-fx{position:absolute;inset:4%;border:2px solid var(--mut);border-radius:50%;pointer-events:none;animation:ripple 1.5s ease-out both}
 .ring.lesson .bell-fx{border-color:var(--lesson)}.ring.break .bell-fx{border-color:var(--break)}.ring.before .bell-fx{border-color:var(--next)}
 @keyframes ripple{from{transform:scale(.7);opacity:.9}to{transform:scale(1.12);opacity:0}}
-.ticks{transform-box:fill-box;transform-origin:center;animation:spin 120s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
-body::before{animation:drift 20s ease-in-out infinite alternate}@keyframes drift{to{transform:translate3d(4%,3%,0) scale(1.06)}}
+body::before{animation:drift 20s ease-in-out infinite alternate}@keyframes drift{to{transform:translate3d(4vw,3vh,0) scale(1.06)}}
 .l.now .chip{animation:breathe 2s ease-in-out infinite}@keyframes breathe{50%{opacity:.4}}
 .mark{animation:markglow 2s ease-in-out infinite}@keyframes markglow{50%{opacity:.55;transform:scale3d(1.08,1.08,1)}}
 .stat,.wd,.ev,.bells li{transition:transform .25s,border-color .25s,background-color .4s}
@@ -426,7 +426,7 @@ body,.panel{transition:background-color .4s,color .4s,border-color .4s}
 .foot-meta{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:center;align-items:center;text-align:center}
 .ver{padding:1px 10px;border:1px solid var(--line);border-radius:99px}
 .foot .copy{opacity:.85;font-weight:500}
-@media(prefers-reduced-motion:reduce){main>*,.tile,.bell-fx,.ticks,body::before,.l.now .chip,.mark,.cta{animation:none!important}button{transition:none}}
+@media(prefers-reduced-motion:reduce){main>*,.tile,.bell-fx,.ring-ticks,body::before,.l.now .chip,.mark,.cta{animation:none!important}button{transition:none}}
 
 /* Neonzöld hatások */
 .tile{width:.66em;text-shadow:0 0 .35em color-mix(in srgb,var(--tilefg) 65%,transparent)}
@@ -482,13 +482,14 @@ button:hover:not(:disabled){border-color:var(--brand);box-shadow:0 5px 0 var(--e
 .k-cancel{color:#ff6b6b}.k-substitute{color:var(--next)}.k-room{color:var(--break)}.k-info{color:var(--mut)}
 .lunch p{margin:0;font-size:1.15rem}
 .yearbar{height:12px;border-radius:99px;background:var(--line);overflow:hidden}
-.yearbar i{display:block;height:100%;border-radius:99px;background:var(--ledgrad);background-size:200% 100%;animation:ledflow 9s linear infinite}
+.yearbar i{display:block;position:relative;height:100%;border-radius:99px;overflow:hidden}
+.yearbar i::before{content:"";position:absolute;inset:0 auto 0 0;width:400%;background:var(--ledgrad);background-size:50% 100%;animation:ledSlide 9s linear infinite}@keyframes ledSlide{to{transform:translate3d(-50%,0,0)}}
 .alertfs{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:24px;background:rgba(5,6,13,.92);animation:fadein .3s ease-out}
 .alertbox{max-width:960px;text-align:center;padding:32px;border:3px solid var(--next);border-radius:20px;background:var(--panel);box-shadow:0 0 60px -10px var(--next);animation:pulseb 1.6s ease-in-out infinite}
 .alertbox p{margin:12px 0 22px;font:700 clamp(2rem,6vw,4.5rem)/1.15 var(--f)}
 @keyframes fadein{from{opacity:0}}@keyframes pulseb{50%{box-shadow:0 0 90px -4px var(--next)}}
 .tv .alertbox p{font-size:7vh}
-@media(prefers-reduced-motion:reduce){.alertbox,.alertfs,.yearbar i{animation:none}}
+@media(prefers-reduced-motion:reduce){.alertbox,.alertfs,.yearbar i::before{animation:none}}
 .wx{display:flex;flex-wrap:wrap;gap:2px 8px;justify-content:center;align-items:baseline}.wx b{font-weight:600}.wx small{color:var(--mut);font-size:.86rem}
 
 /* Telepítési oldal (/telepites) */
@@ -502,6 +503,7 @@ label.btn{display:inline-block;padding:8px 16px;border:1px solid var(--edge);bor
 label.btn:hover{border-color:var(--brand)}
 
 /* ===== 3.0: neon részecskék, fényfolt, csengetési effektek, szavazás ===== */
+@property --mx{syntax:'<length-percentage>';inherits:false;initial-value:50%}@property --my{syntax:'<length-percentage>';inherits:false;initial-value:50%}
 :root{--spot:rgba(255,255,255,.08)}
 [data-theme=light]{--spot:rgba(196,21,127,.08)}
 .fxcanvas,.fxcanvas-bg{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
@@ -887,17 +889,13 @@ main.is-updating{filter:blur(14px) saturate(.8);pointer-events:none;user-select:
 .count.soon .digits.neon{--dc:var(--n-pink,#ff4fc3)}
 .count.soon .dg{animation:dgIn .35s ease-out,pulse 1s ease-in-out infinite}
 [data-theme=light] .digits.neon .dg{color:color-mix(in srgb,var(--dc) 55%,#000);text-shadow:0 0 .2em color-mix(in srgb,var(--dc) 45%,transparent)}
-/* Központi óra a fejlécben: színváltó neon "üvegcső" keret */
+/* Központi óra a fejlécben: színváltó neon "üvegcső" keret (a színt, vagyis a --dc értékét a HeaderClock lépteti) */
 @property --dc{syntax:'<color>';inherits:true;initial-value:#2de2ff}
-@keyframes neonHue{
-  0%{--dc:#2de2ff}20%{--dc:#8a5cff}40%{--dc:#ff3fb8}60%{--dc:#ffb02e}80%{--dc:#39ff7a}100%{--dc:#2de2ff}
-}
 .timebox{position:relative}
 .timebox .digits.neon{--dc:#2de2ff;padding:.12em .35em .14em;border-radius:.28em;
   background:radial-gradient(120% 140% at 50% 0%,color-mix(in srgb,var(--dc) 14%,transparent),transparent 70%);
   border:1px solid color-mix(in srgb,var(--dc) 55%,transparent);
-  box-shadow:0 0 .35em -.08em var(--dc),inset 0 0 .4em -.12em var(--dc);
-  animation:neonHue 12s linear infinite}
+  box-shadow:0 0 .35em -.08em var(--dc),inset 0 0 .4em -.12em var(--dc)}
 .bento-hdr .timebox .digits{font-size:clamp(1.65rem,3.6vw,3.45rem)}
 [data-theme=light] .timebox .digits.neon{background:color-mix(in srgb,var(--dc) 8%,#fff)}
 
@@ -1092,9 +1090,8 @@ main.tv{padding:clamp(6px,.9vh,14px) clamp(10px,1.2vw,20px);gap:clamp(7px,1vh,13
 .viz-disc.spin,.xmas-sleigh-runner,.xmas-peek-actor{will-change:transform}
 @media (pointer:coarse){body::before{animation:none}}
 [data-perf=lite] .panel,[data-perf=lite] .bento-hdr,[data-perf=lite] .ev,[data-perf=lite] .ticker,[data-perf=lite] .admin{-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--panel) 86%,var(--bg, #0b0e1f))}
-[data-perf=lite] .ticks{filter:none;animation:none}
+[data-perf=lite] .ring-ticks{animation:none}
 [data-perf=lite] body::before,[data-perf=lite] .mark,[data-perf=lite] .l.now .chip,[data-perf=lite] .cta{animation:none}
-[data-perf=lite] .timebox .digits.neon{animation:none}
 [data-perf=lite] .kofi-panel::before,[data-perf=lite] .kofi-panel::after{animation:none}
 
 @media(prefers-reduced-motion:reduce){.vibe-fly{animation:none;display:none}.rcell.active,.eq i,.maint-spinner,.maint-bar i,.digits.neon .dg,.digits.neon .dg-sep,.timebox .digits.neon,.viz-disc.spin,.viz-ring,.viz-bar{animation:none}}
@@ -2855,10 +2852,15 @@ html.egg-warp #root main {
   0%, 100% { transform: scaleY(1) rotate(-2deg); opacity: 0.95; }
   50% { transform: scaleY(1.12) rotate(2.5deg); opacity: 1; }
 }
-.adv-wreath-svg {
+.adv-wreath {
+  position: relative;
   display: inline-block;
   vertical-align: middle;
   flex-shrink: 0;
+}
+.adv-wreath > svg {
+  position: absolute;
+  inset: 0;
 }
 .adv-flame {
   animation: candleFlicker 1.4s ease-in-out infinite;
@@ -6599,7 +6601,7 @@ html[data-game-focus="1"][data-game-focus-size="large"] .bellbanner {
   pointer-events: none !important;
 }
 html[data-game-focus="1"] body::before,
-html[data-game-focus="1"] .ticks,
+html[data-game-focus="1"] .ring-ticks,
 html[data-game-focus="1"] .tile,
 html[data-game-focus="1"] .mark,
 html[data-game-focus="1"] .l.now .chip,
@@ -6616,6 +6618,16 @@ html[data-game-focus="1"] :not(.game-focus-shell) .cta {
   animation: none !important;
 }
 
+/* Nagy nézetben a takart oldal minden animációja megáll (nem csak a felsoroltak), és onnan folytatódik, ahol tartott.
+   Kis ablaknál az oldal látszik és használható, ott ez nem érvényes; az egérkurzor kattintás-effektje (.cur) pedig az ablak felett fut. */
+html[data-game-focus-size="large"] body *:not(.game-focus-wrap, .game-focus-wrap *, .cur *),
+html[data-game-focus-size="large"] body *:not(.game-focus-wrap, .game-focus-wrap *, .cur *)::before,
+html[data-game-focus-size="large"] body *:not(.game-focus-wrap, .game-focus-wrap *, .cur *)::after {
+  animation-play-state: paused !important;
+}
+[data-gf-rest] {
+  content-visibility: hidden !important;
+}
 .game-focus-placeholder {
   min-height: 240px;
   border-radius: 14px;

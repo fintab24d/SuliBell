@@ -102,7 +102,18 @@ window.addEventListener('vite:preloadError', ev => {
 
 const isAdminRoute = location.pathname.startsWith('/admin')
 
-createRoot(document.getElementById('root')!).render(
+// A React minden létező eseményre feliratkozik, az „animationiteration”-re is. Emiatt a böngésző minden végtelenített
+// CSS-animáció minden ismétlésénél felébreszti (és újraszámolja) az egész oldalt – az animációk maguk a videokártyán futnának.
+// Az oldal sehol nem használja ezt az eseményt, ezért a feliratkozást kihagyjuk (a gyökérnél és a portálok tárolójánál).
+const rootEl = document.getElementById('root')!
+for (const el of [rootEl, document.body]) {
+  const add = el.addEventListener
+  el.addEventListener = function (this: HTMLElement, ...args: any[]) {
+    if (args[0] !== 'animationiteration') (add as (...a: any[]) => void).apply(this, args)
+  } as typeof el.addEventListener
+}
+
+createRoot(rootEl).render(
   <>
     {!isAdminRoute && (
       <ErrorBoundary fallbackNull>

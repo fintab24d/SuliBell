@@ -1283,6 +1283,13 @@ export default function WeekendArcade({
     let raf = 0
     let last = performance.now()
     let wait = 0
+    // Képernyőn kívül a bemutató pihen (kör közben mindig fut)
+    let visible = true, parked = false, nap = 0
+    const io = typeof IntersectionObserver !== 'undefined' && cv.current ? new IntersectionObserver(en => {
+      visible = en.some(x => x.isIntersecting)
+      if (visible && parked) { parked = false; last = performance.now(); raf = requestAnimationFrame(loop) }
+    }) : null
+    if (cv.current) io?.observe(cv.current)
 
     const renderFrame = () => {
       const el = cv.current
@@ -1304,7 +1311,9 @@ export default function WeekendArcade({
     }
 
     const loop = (now: number) => {
-      raf = requestAnimationFrame(loop)
+      if (modeRef.current === 'demo' && !visible) { parked = true; return }
+      if (modeRef.current === 'demo') nap = window.setTimeout(() => { raf = requestAnimationFrame(loop) }, 12) // bemutató: legfeljebb 60 kép/mp
+      else raf = requestAnimationFrame(loop)
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
       if (document.hidden) return
@@ -1341,7 +1350,7 @@ export default function WeekendArcade({
     }
 
     raf = requestAnimationFrame(loop)
-    return () => cancelAnimationFrame(raf)
+    return () => { cancelAnimationFrame(raf); window.clearTimeout(nap); io?.disconnect() }
   }, [gameId, effDiff, startLivesForMode])
 
   useEffect(() => {

@@ -1224,7 +1224,9 @@ export default memo(function Arena({
                               key={idx}
                               type="button"
                               className={`rcell ${t ? `active ${t.kind}` : ''}`}
-                              onClick={() => hitCell(idx)}
+                              // A lenyomás számít, nem a felengedés; az onClick csak a billentyűzetes (Enter / szóköz) indításé
+                              onPointerDown={e => { if (e.pointerType !== 'mouse' || e.button === 0) hitCell(idx) }}
+                              onClick={e => { if (e.detail === 0) hitCell(idx) }}
                               aria-label={`Mező ${idx + 1}`}
                             >
                               {t?.kind === 'gold' ? '⭐' : t?.kind === 'bomb' ? '💣' : t ? '⚡' : ''}
