@@ -933,70 +933,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     }
   }, [data, curDate, curWeekday, curPhase, ovMap, schedule, cancelledIds, tv, getEntry, discordNotes])
 
-  if (!data || !dayDerived) return <main><div className="panel"><div className="title">{offline ? 'Nincs kapcsolat és nincs mentett adat.' : 'Betöltés…'}</div></div></main>
-  const s: BellState = state
-  const lastMinuteGlow = !tv && vip.status.active && vip.prefs.lastMinuteEffect && s.phase === 'lesson' && s.remaining > 0 && s.remaining <= 60 && !effectivePotato
-  const isNewYearWindow = nyePreviewActive || z.date.endsWith('-12-31') || z.date.endsWith('-01-01')
-  const {
-    pv,
-    tl,
-    L,
-    boardWeekday,
-    first,
-    pvStartInstant,
-    pvWeekdayLabel,
-    pvFullLabel,
-    awayDays,
-    dateText,
-    T_all,
-    T,
-    allBellPoints,
-    notes,
-    winterEndMs,
-    winterIsLastDayCandidate,
-    winterSchoolDaysLeft,
-    countdownMeta,
-    chgs,
-    menu,
-    lunchTime,
-    yp,
-    yearDaysLeft,
-  } = dayDerived
-  const myCur = !tv ? getEntry(z.weekday, s.current?.position) : undefined
-  const myNext = !tv ? getEntry(z.weekday, s.next?.position) : undefined
-  const until = pv && first ? Math.round((pvStartInstant - now.getTime()) / 1000) : 0
-  const dayName = formatHuDate
-  const nowMs = now.getTime()
-  const events = countdownMeta
-    .map(c => ({ ...c, left: Math.round((c.targetMs - nowMs) / 1000) }))
-    .filter(c => c.left > 0)
-    .sort((x, y) => x.left - y.left)
-    .slice(0, 4)
-
-  const p = (on: boolean) => (on ? ({ '--p': `${s.progress * 100}%` } as CSSProperties) : undefined)
-
-  // ---- A mai nap adatai (csak tanítási napon, az elmaradó órákat kihagyva a számolóból) ----
-  const hm = (t: number) => `${pad(Math.floor(t / 3600))}:${pad(Math.floor(t / 60) % 60)}`
-  const away = (t: number) => { const m = Math.ceil((t - z.secs) / 60); return m < 120 ? `${m} perc múlva` : `${Math.floor(m / 60)} óra ${m % 60} perc múlva` }
-  const bellList = allBellPoints.filter((b: any) => b.t > z.secs).slice(0, tv ? 3 : 4)
-  const leftSecs = T.reduce((n: number, l: any) => n + Math.max(0, toSec(l.end_time) - Math.max(toSec(l.start_time), z.secs)), 0)
-  const dayPct = T.length ? Math.round(Math.min(1, Math.max(0, (z.secs - toSec(T[0].start_time)) / (toSec(T[T.length - 1].end_time) - toSec(T[0].start_time)))) * 100) : 0
-  const nb = T.findIndex((l: any, i: number) => toSec(l.end_time) > z.secs && T[i + 1])
-  const stats = T.length > 0 && <div className="stats">
-    <div className="stat"><b>{T.filter((l: any) => toSec(l.end_time) <= z.secs).length}/{T.length}</b><span>óra kész</span></div>
-    <div className="stat"><b>{Math.floor(leftSecs / 3600) ? `${Math.floor(leftSecs / 3600)} ó ` : ''}{Math.floor(leftSecs / 60) % 60} p</b><span>tanítás van hátra</span></div>
-    <div className="stat"><b>{dayPct}%</b><span>a napból</span></div>
-    {nb >= 0 && <div className="stat"><b>{Math.round((toSec(T[nb + 1].start_time) - toSec(T[nb].end_time)) / 60)} perc</b><span>köv. szünet ({fmtHM(T[nb].end_time)})</span></div>}
-  </div>
-  const strip = T_all.length > 0 && <DayStrip L={T_all} secs={z.secs} phase={s.phase} cancelledIds={cancelledIds} />
-  const bells = bellList.length > 0 && <div className="bells"><div className="tag">Következő csengetések</div>
-    <ul>{bellList.map((b: any) => <li key={b.t + b.txt}><b>{hm(b.t)}</b><span>{b.txt}</span><span>{away(b.t)}</span></li>)}</ul></div>
-
-  // ---- E heti rend (hétfő–péntek, plusz a hétvége, ha van rendje) ----
-  const week: { date: string; i: number; dim: boolean; info: string }[] = weekFromBell ?? []
-
-  const partnersBox = !tv && partners.length > 0 && <section className="panel partners-panel"><div className="tag">🤝 Társoldalak és hasznos linkek</div><div className="partners-grid">{partners.map(p => <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" className="partner-card"><span className="p-ico" aria-hidden="true">{p.icon || '🌐'}</span><div className="p-info"><b>{p.name}</b>{p.desc && <small>{p.desc}</small>}</div><span className="p-arr" aria-hidden="true">↗</span></a>)}</div></section>
-
+  // Ezek a horgok a korai visszatérés előtt vannak: különben az első (gyorsítótár nélküli) látogatáskor React #310 hibával leáll az oldal.
   const kofiHref = kofi.url && !/^https?:\/\/(www\.)?ko-fi\.com\/?$/i.test(kofi.url) ? kofi.url : 'https://ko-fi.com/sulibell'
   const kofiBox = useMemo(() => !tv && kofi.enabled !== false && (
     <section className="panel kofi-panel">
@@ -1083,6 +1020,95 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       </div>
     </section>
   ), [tv, kofi, kofiHref, sup.supporters, sup.topClass, vip.status.active, openSupporterWall, openVipCode])
+  const offCard = useMemo(() => upcoming.length > 0 && <article key="off" className="ev" style={{ '--k': 'var(--mut)' } as CSSProperties}>
+    <div className="ev-top"><span className="ico" aria-hidden="true">📅</span><h3>Tanítás nélküli napok</h3></div>
+    <ul className="offl">{upcoming.map(c => {
+      const st = resolveEventStyle(c.reason, 'other')
+      return (
+        <li
+          key={c.day}
+          className={st.isHoliday ? `offl-holiday ${st.themeClass}` : undefined}
+          style={st.isHoliday ? ({ '--k': st.color, '--k2': st.color2 } as CSSProperties) : undefined}
+        >
+          <b>
+            {st.isHoliday && <span className="offl-ico" aria-hidden="true">{st.icon}</span>}
+            {formatHuDate(c.day, { month: 'long', day: 'numeric' })}
+            {st.isHoliday && st.badge && <em className="offl-badge">{st.badge}</em>}
+          </b>
+          <span>{formatHuDate(c.day, { weekday: 'long' })}, {c.reason}</span>
+        </li>
+      )
+    })}</ul>
+  </article>, [upcoming])
+  const maintTargetOn = tv ? maint.tv : maint.main
+  useEffect(() => {
+    if (!maintTargetOn) setTesterMaintBypass(false)
+  }, [maintTargetOn])
+
+  if (!data || !dayDerived) return <main><div className="panel"><div className="title">{offline ? 'Nincs kapcsolat és nincs mentett adat.' : 'Betöltés…'}</div></div></main>
+  const s: BellState = state
+  const lastMinuteGlow = !tv && vip.status.active && vip.prefs.lastMinuteEffect && s.phase === 'lesson' && s.remaining > 0 && s.remaining <= 60 && !effectivePotato
+  const isNewYearWindow = nyePreviewActive || z.date.endsWith('-12-31') || z.date.endsWith('-01-01')
+  const {
+    pv,
+    tl,
+    L,
+    boardWeekday,
+    first,
+    pvStartInstant,
+    pvWeekdayLabel,
+    pvFullLabel,
+    awayDays,
+    dateText,
+    T_all,
+    T,
+    allBellPoints,
+    notes,
+    winterEndMs,
+    winterIsLastDayCandidate,
+    winterSchoolDaysLeft,
+    countdownMeta,
+    chgs,
+    menu,
+    lunchTime,
+    yp,
+    yearDaysLeft,
+  } = dayDerived
+  const myCur = !tv ? getEntry(z.weekday, s.current?.position) : undefined
+  const myNext = !tv ? getEntry(z.weekday, s.next?.position) : undefined
+  const until = pv && first ? Math.round((pvStartInstant - now.getTime()) / 1000) : 0
+  const dayName = formatHuDate
+  const nowMs = now.getTime()
+  const events = countdownMeta
+    .map(c => ({ ...c, left: Math.round((c.targetMs - nowMs) / 1000) }))
+    .filter(c => c.left > 0)
+    .sort((x, y) => x.left - y.left)
+    .slice(0, 4)
+
+  const p = (on: boolean) => (on ? ({ '--p': `${s.progress * 100}%` } as CSSProperties) : undefined)
+
+  // ---- A mai nap adatai (csak tanítási napon, az elmaradó órákat kihagyva a számolóból) ----
+  const hm = (t: number) => `${pad(Math.floor(t / 3600))}:${pad(Math.floor(t / 60) % 60)}`
+  const away = (t: number) => { const m = Math.ceil((t - z.secs) / 60); return m < 120 ? `${m} perc múlva` : `${Math.floor(m / 60)} óra ${m % 60} perc múlva` }
+  const bellList = allBellPoints.filter((b: any) => b.t > z.secs).slice(0, tv ? 3 : 4)
+  const leftSecs = T.reduce((n: number, l: any) => n + Math.max(0, toSec(l.end_time) - Math.max(toSec(l.start_time), z.secs)), 0)
+  const dayPct = T.length ? Math.round(Math.min(1, Math.max(0, (z.secs - toSec(T[0].start_time)) / (toSec(T[T.length - 1].end_time) - toSec(T[0].start_time)))) * 100) : 0
+  const nb = T.findIndex((l: any, i: number) => toSec(l.end_time) > z.secs && T[i + 1])
+  const stats = T.length > 0 && <div className="stats">
+    <div className="stat"><b>{T.filter((l: any) => toSec(l.end_time) <= z.secs).length}/{T.length}</b><span>óra kész</span></div>
+    <div className="stat"><b>{Math.floor(leftSecs / 3600) ? `${Math.floor(leftSecs / 3600)} ó ` : ''}{Math.floor(leftSecs / 60) % 60} p</b><span>tanítás van hátra</span></div>
+    <div className="stat"><b>{dayPct}%</b><span>a napból</span></div>
+    {nb >= 0 && <div className="stat"><b>{Math.round((toSec(T[nb + 1].start_time) - toSec(T[nb].end_time)) / 60)} perc</b><span>köv. szünet ({fmtHM(T[nb].end_time)})</span></div>}
+  </div>
+  const strip = T_all.length > 0 && <DayStrip L={T_all} secs={z.secs} phase={s.phase} cancelledIds={cancelledIds} />
+  const bells = bellList.length > 0 && <div className="bells"><div className="tag">Következő csengetések</div>
+    <ul>{bellList.map((b: any) => <li key={b.t + b.txt}><b>{hm(b.t)}</b><span>{b.txt}</span><span>{away(b.t)}</span></li>)}</ul></div>
+
+  // ---- E heti rend (hétfő–péntek, plusz a hétvége, ha van rendje) ----
+  const week: { date: string; i: number; dim: boolean; info: string }[] = weekFromBell ?? []
+
+  const partnersBox = !tv && partners.length > 0 && <section className="panel partners-panel"><div className="tag">🤝 Társoldalak és hasznos linkek</div><div className="partners-grid">{partners.map(p => <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" className="partner-card"><span className="p-ico" aria-hidden="true">{p.icon || '🌐'}</span><div className="p-info"><b>{p.name}</b>{p.desc && <small>{p.desc}</small>}</div><span className="p-arr" aria-hidden="true">↗</span></a>)}</div></section>
+
   const note = tv
     ? pickActiveTvNote(notes, nowMs)
     : (notes.length ? notes[Math.floor(nowMs / 10000) % notes.length] : null)
@@ -1119,26 +1145,6 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       </article>
     )
   }
-  const offCard = useMemo(() => upcoming.length > 0 && <article key="off" className="ev" style={{ '--k': 'var(--mut)' } as CSSProperties}>
-    <div className="ev-top"><span className="ico" aria-hidden="true">📅</span><h3>Tanítás nélküli napok</h3></div>
-    <ul className="offl">{upcoming.map(c => {
-      const st = resolveEventStyle(c.reason, 'other')
-      return (
-        <li
-          key={c.day}
-          className={st.isHoliday ? `offl-holiday ${st.themeClass}` : undefined}
-          style={st.isHoliday ? ({ '--k': st.color, '--k2': st.color2 } as CSSProperties) : undefined}
-        >
-          <b>
-            {st.isHoliday && <span className="offl-ico" aria-hidden="true">{st.icon}</span>}
-            {dayName(c.day, { month: 'long', day: 'numeric' })}
-            {st.isHoliday && st.badge && <em className="offl-badge">{st.badge}</em>}
-          </b>
-          <span>{dayName(c.day, { weekday: 'long' })}, {c.reason}</span>
-        </li>
-      )
-    })}</ul>
-  </article>, [upcoming])
 
   // ---- Mai változások, ebéd, tanév haladása, kiemelt közlemény ----
   const sett = data.settings
@@ -1208,10 +1214,6 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   const overlay = sett.alert_active && sett.alert_text && dismissed !== sett.alert_text && <div className="alertfs" role="alertdialog" aria-live="assertive">
     <div className="alertbox"><div className="tag">Fontos közlemény</div><p>{sett.alert_text}</p>{!tv && <button onClick={() => setDismissed(sett.alert_text)}>Értettem</button>}</div></div>
 
-  const maintTargetOn = tv ? maint.tv : maint.main
-  useEffect(() => {
-    if (!maintTargetOn) setTesterMaintBypass(false)
-  }, [maintTargetOn])
   const effectiveMaintBypass = !sandbox && testerMaintBypass && profile.canTestLab && maintTargetOn
   const rawStartsAt = tv ? maint.tvStartsAt : maint.mainStartsAt
   const maintDlKey = 'csengeto-maint-dl-' + (tv ? 'tv' : 'main')
