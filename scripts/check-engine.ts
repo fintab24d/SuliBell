@@ -1036,4 +1036,17 @@ ok('studyMaterials: URL-védelem, YouTube embed kinyerés, szűrés és HTML-esc
   assert.equal(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'), true)
 })
 
+const { DEFAULT_LOGO_URL, isLegacyDefaultLogoUrl, resolveBrandLogoUrl } = await import('../src/lib/brand.ts')
+
+ok('brand: alapértelmezett HD SVG logó és régi logók felülbírálása', () => {
+  assert.equal(DEFAULT_LOGO_URL, '/logo.svg')
+  assert.equal(isLegacyDefaultLogoUrl(null), true)
+  assert.equal(isLegacyDefaultLogoUrl('/logo.png'), true)
+  assert.equal(isLegacyDefaultLogoUrl('https://rqetnqxlkwqrrhoqlptc.supabase.co/storage/v1/object/public/logos/71df6881-6575-4598-bdc6-1876babf1083/logo-1791313863682.png'), true)
+  assert.equal(isLegacyDefaultLogoUrl('https://example.com/custom-school-logo.png'), false)
+  assert.equal(resolveBrandLogoUrl(null), '/logo.svg')
+  assert.equal(resolveBrandLogoUrl('https://rqetnqxlkwqrrhoqlptc.supabase.co/storage/v1/object/public/logos/71df6881-6575-4598-bdc6-1876babf1083/logo-1791313863682.png'), '/logo.svg')
+  assert.equal(resolveBrandLogoUrl('https://example.com/custom-school-logo.png'), 'https://example.com/custom-school-logo.png')
+})
+
 console.log(`TZ=${process.env.TZ ?? '(rendszer)'}: ${n} teszt OK`)

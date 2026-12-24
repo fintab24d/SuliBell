@@ -78,7 +78,7 @@ import { updateSandbox, useSandbox, type SandboxConfig } from './lib/sandbox'
 import { useSchool } from './lib/useSchool'
 import { serverNowMs, startServerTimeSync, subscribeServerTime } from './lib/serverTime'
 import { resolveEventStyle } from './lib/kinds'
-import { APP_NAME } from './lib/brand'
+import { APP_NAME, resolveBrandLogoUrl } from './lib/brand'
 import { computeState, fmtCount, fmtHM, addDays, instantOf, isLessonCancelled, nextSchoolDay, scheduleFor, schoolDaysBetween, toSec, weekdayOf, zoned, type BellState, type Lesson } from './lib/engine'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -1407,7 +1407,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       <span className="brand-logo-wrap">
         <img
           className="logo"
-          src={data.settings.logo_url || '/logo.png'}
+          src={resolveBrandLogoUrl(data.settings.logo_url)}
           alt=""
           decoding="async"
           onError={e => {

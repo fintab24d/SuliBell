@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { APP_NAME } from './lib/brand'
+import { APP_NAME, DEFAULT_LOGO_URL } from './lib/brand'
 import { DISCORD_INVITE_URL } from './lib/discord'
 import { DEFAULT_EXTRAS_CONFIG, normalizeExtrasConfig, parseExtrasFromAnnouncements, type ExtrasConfig } from './lib/extras'
 import { SCHOOL_SLUG, supabase } from './lib/supabase'
@@ -90,7 +90,7 @@ export default function ExtrasPage() {
     <main className="extras-page">
       <header className="extras-hdr">
         <a className="brand" href="/" style={{ textDecoration: 'none', color: 'inherit' }}>
-          <img src="/logo.png" alt="" className="brand-logo" />
+          <img src={DEFAULT_LOGO_URL} alt="" className="brand-logo" />
           <span>{APP_NAME}</span>
         </a>
         <a className="btn" href="/">← Vissza a főoldalra</a>

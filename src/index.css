@@ -7818,9 +7818,9 @@ html[data-admin-simple="1"][data-theme="light"] .adm-badge.err { color: #b91c1c;
   font-size: 1.25rem;
 }
 .extras-hdr .brand-logo {
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
+  width: auto;
+  height: 34px;
+  object-fit: contain;
 }
 .extras-card {
   display: flex;

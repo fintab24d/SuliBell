@@ -30,6 +30,7 @@ import { isEffectiveTestLab, readSessionToken, refreshAdminStatusNow } from './l
 import { sanitizePinInput } from './lib/playerProfile'
 import { resend2faCode, startAdminLogin2fa, startAdminSession2fa, verifyAdmin2fa } from './lib/twoFactorClient'
 import { invalidateDirectoryCache } from './lib/usePlayerDirectory'
+import { isLegacyDefaultLogoUrl, resolveBrandLogoUrl } from './lib/brand'
 import { voterId } from './lib/voter'
 
 interface Full {
@@ -2781,9 +2782,9 @@ function Panel() {
                 {d.settings.bell_sound_url && <button onClick={() => { dropOldSound(); setS({ bell_sound_url: null }) }}>Alapértelmezett hang</button>}
               </div>
               <div className="row">
-                Logó {d.settings.logo_url && <img className="logo" src={d.settings.logo_url} alt="" />}
-                <input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => e.target.files?.[0] && upload(e.target.files[0])} />
-                {d.settings.logo_url && <button onClick={() => setS({ logo_url: null })}>Alapértelmezett logó</button>}
+                Logó <img className="logo" src={resolveBrandLogoUrl(d.settings.logo_url)} alt="" />
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.svg" onChange={e => e.target.files?.[0] && upload(e.target.files[0])} />
+                {d.settings.logo_url && !isLegacyDefaultLogoUrl(d.settings.logo_url) && <button onClick={() => setS({ logo_url: null })}>Alapértelmezett logó</button>}
               </div>
               <div className="row">
                 TV-mód:

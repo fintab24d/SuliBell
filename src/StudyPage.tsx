@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { APP_NAME } from './lib/brand'
+import { APP_NAME, DEFAULT_LOGO_URL } from './lib/brand'
 import {
   STUDY_GRADES,
   STUDY_SUBJECTS,
@@ -128,7 +128,7 @@ export default function StudyPage() {
     <main className="study-page">
       <header className="extras-hdr">
         <a className="brand" href="/" style={{ textDecoration: 'none', color: 'inherit' }}>
-          <img src="/logo.png" alt="" className="brand-logo" />
+          <img src={DEFAULT_LOGO_URL} alt="" className="brand-logo" />
           <span>{APP_NAME}</span>
         </a>
         <a className="btn" href="/">← Vissza a főoldalra</a>
