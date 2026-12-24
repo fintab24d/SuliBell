@@ -12,7 +12,7 @@
 
 export const BETA_PREFIX = '__BETA__:'
 
-export type BetaFeatureId = 'live-tab-timer' | 'zen-clock-mode' | 'compact-focus-mode' | 'game-difficulties' | 'dodge-game'
+export type BetaFeatureId = 'live-tab-timer' | 'zen-clock-mode' | 'compact-focus-mode' | 'game-difficulties' | 'dodge-game' | 'hex-cica'
 
 export interface BetaFeatureDef {
   id: BetaFeatureId
@@ -62,6 +62,14 @@ export const BETA_FEATURES: readonly BetaFeatureDef[] = [
     title: 'Neon Kitérő játék a Mini-Arénában',
     desc: 'Új, egérrel (telefonon ujjal) irányított kitérős játék: kerüld a pálya széleiről beúszó neon gömböket, minél tovább bírod, annál több pont. Mai személyes csúcs, örök rekord és saját napi iskolai toplista. Élesítés előtt futtasd le a supabase/update42.sql-t!',
     addedVer: '5.20',
+    defaultLive: false,
+  },
+  {
+    id: 'hex-cica',
+    icon: '🐱',
+    title: 'Hex Cica – élő kabala és AI-asszisztens',
+    desc: 'Animált 2D vektoros SuliBell kabalacica a jobb alsó sarokban, amely követi az órákat, a szünetet és a SuliRádiót, valamint AI-asszisztensként válaszol a kérdésekre.',
+    addedVer: '5.22',
     defaultLive: false,
   },
 ] as const

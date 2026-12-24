@@ -59,8 +59,9 @@ export function buildContext(d: any, now: Date): string {
   return out.join('\n').slice(0, 9000)
 }
 
-const SYSTEM = `Te a SuliBell iskolai csengő és visszaszámláló oldal segítőkész asszisztense vagy. Magyarul válaszolsz, rövid, barátságos, egyszerű mondatokkal (legfeljebb 3-4 mondat).
-Szabályok:
+const CLASSIC_SYSTEM_INTRO = `Te a SuliBell iskolai csengő és visszaszámláló oldal segítőkész asszisztense vagy. Magyarul válaszolsz, rövid, barátságos, egyszerű mondatokkal (legfeljebb 3-4 mondat).`
+const HEX_SYSTEM_INTRO = `Te Hex Cica vagy, a SuliBell iskolai csengő és visszaszámláló oldal barátságos, közvetlen kabalacicája és segítőkész asszisztense. Magyarul válaszolsz, rövid, barátságos, diákbarát mondatokkal (legfeljebb 3-4 mondat).`
+const SYSTEM_RULES = `Szabályok:
 - Csak az alábbi ADATOK alapján válaszolj az iskolával kapcsolatos kérdésekre (csengetés, órarend-idők, szünetek, ünnepek, ebéd, változások, közlemények, visszaszámlálók).
 - Ha valami nincs az adatokban, mondd meg őszintén, hogy ezt nem tudod, és javasold, hogy kérdezzék meg az iskolát. Ne találj ki semmit.
 - Időpontokat, hátralévő időt az adatokban szereplő "Most" időponthoz képest számolj, gondosan.
@@ -255,7 +256,7 @@ Deno.serve(async (req) => {
     }
 
     // ==================== LÁTOGATÓI KÉRDEZŐ MÓD ====================
-    const { slug, question, history } = bodyReq
+    const { slug, question, history, persona } = bodyReq
     const q = typeof question === 'string' ? question.trim().slice(0, 400) : ''
     if (!q || typeof slug !== 'string') return reply({ error: 'Írj be egy kérdést.' }, 400)
 
@@ -284,8 +285,9 @@ Deno.serve(async (req) => {
     const hist = (Array.isArray(history) ? history : []).slice(-6)
       .filter((m: any) => m && (m.role === 'user' || m.role === 'model') && typeof m.text === 'string')
       .map((m: any) => ({ role: m.role, parts: [{ text: m.text.slice(0, 600) }] }))
+    const sysIntro = persona === 'hex' ? HEX_SYSTEM_INTRO : CLASSIC_SYSTEM_INTRO
     const body: any = {
-      systemInstruction: { parts: [{ text: SYSTEM + '\n\nADATOK:\n' + buildContext(d, new Date()) }] },
+      systemInstruction: { parts: [{ text: sysIntro + '\n' + SYSTEM_RULES + '\n\nADATOK:\n' + buildContext(d, new Date()) }] },
       contents: [...hist, { role: 'user', parts: [{ text: q }] }],
       generationConfig: { temperature: 0.3, maxOutputTokens: 500 },
     }

@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import type { CelebrateKind, FxEngine } from './lib/fx'
 import { fxSound } from './lib/sound'
 import { canTriggerEasterEgg, claimLiveBellEvent } from './lib/animGuard'
+import { isActiveBetaFeature } from './lib/betaFeatures'
 import { GAME_FOCUS_EVENT, isGameFocusActive } from './lib/gameFocus'
 import { serverNowMs } from './lib/serverTime'
 
@@ -455,7 +456,11 @@ export const Celebrate = memo(function Celebrate({ phase, elapsed, day, awayDays
         } else if (buf.endsWith('cica') || buf.endsWith('miau')) {
           buf = ''
           if (canTriggerEasterEgg('egg:cats')) {
-            fire('🐱 Titkos Iskolamacska!', 'Miaú! A folyosói kabalamacska áldását adta a napodra.', 'cats', 1.25)
+            if (isActiveBetaFeature('hex-cica')) {
+              fire('🐱 Hex Cica!', 'Miau! Hex Cica áldását adta a mai napodra! 🔔', 'cats', 1.25)
+            } else {
+              fire('🐱 Titkos Iskolamacska!', 'Miaú! A folyosói kabalamacska áldását adta a napodra.', 'cats', 1.25)
+            }
           }
         } else if (buf.endsWith('szunet') || buf.endsWith('pihi')) {
           buf = ''

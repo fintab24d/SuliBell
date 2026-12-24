@@ -10,6 +10,7 @@ const Install = lazy(() => import('./Install'))
 const Vote = lazy(() => import('./VotePage'))
 const Extras = lazy(() => import('./ExtrasPage'))
 const Study = lazy(() => import('./StudyPage'))
+const LegalPage = lazy(() => import('./LegalPage'))
 
 if (location.pathname === '/teszt' || location.pathname === '/teszt/') {
   history.replaceState(null, '', '/teszteles' + location.search + location.hash)
@@ -20,6 +21,12 @@ if (decodedPath.startsWith('/extrák')) {
 }
 if (decodedPath.startsWith('/kotelezok') || decodedPath.startsWith('/kötelezők') || decodedPath === '/tananyag' || decodedPath === '/tananyag/') {
   history.replaceState(null, '', '/tananyagok' + location.search + location.hash)
+}
+if (decodedPath === '/ászf' || decodedPath === '/ászf/') {
+  history.replaceState(null, '', '/aszf' + location.search + location.hash)
+}
+if (decodedPath === '/adatvédelem' || decodedPath === '/adatvédelem/') {
+  history.replaceState(null, '', '/adatvedelem' + location.search + location.hash)
 }
 
 const page = location.pathname.startsWith('/admin')
@@ -34,7 +41,13 @@ const page = location.pathname.startsWith('/admin')
           ? <Extras />
           : location.pathname.startsWith('/tananyag')
             ? <Study />
-            : <App />
+            : location.pathname.startsWith('/aszf')
+              ? <LegalPage initialDoc="aszf" />
+              : location.pathname.startsWith('/adatvedelem')
+                ? <LegalPage initialDoc="adatvedelem" />
+                : location.pathname.startsWith('/impresszum')
+                  ? <LegalPage initialDoc="impresszum" />
+                  : <App />
 
 class ErrorBoundary extends Component<{ children: ReactNode; fallbackNull?: boolean }, { error: Error | null }> {
   state: { error: Error | null } = { error: null }

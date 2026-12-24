@@ -463,14 +463,18 @@ ok('betaFeatures: __BETA__ szűrés, parse és sandbox vs éles kapu', () => {
   // Új 5.16-os béta funkciók alapból csak /teszteles-en aktívak
   const compactDef = BETA_FEATURES.find(f => f.id === 'compact-focus-mode')
   const diffDef = BETA_FEATURES.find(f => f.id === 'game-difficulties')
+  const hexDef = BETA_FEATURES.find(f => f.id === 'hex-cica')
   assert.equal(compactDef?.defaultLive, false)
   assert.equal(diffDef?.defaultLive, false)
+  assert.equal(hexDef?.defaultLive, false)
   setActiveBetaContext({ sandbox: true, liveIds: parsed })
   assert.equal(isActiveBetaFeature('compact-focus-mode'), true)
   assert.equal(isActiveBetaFeature('game-difficulties'), true)
+  assert.equal(isActiveBetaFeature('hex-cica'), true)
   setActiveBetaContext({ sandbox: false, liveIds: parsed })
   assert.equal(isActiveBetaFeature('compact-focus-mode'), false)
   assert.equal(isActiveBetaFeature('game-difficulties'), false)
+  assert.equal(isActiveBetaFeature('hex-cica'), false)
 })
 
 const { newCatch, stepCatch } = await import('../src/lib/catch.ts')

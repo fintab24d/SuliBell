@@ -553,6 +553,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   const betaOpts = { sandbox: !!sandbox, sandboxOverrides: sandbox ? sb.betaOverrides : undefined, liveIds: betaLiveIds }
   const betaTabTimer = isBetaFeatureEnabled('live-tab-timer', betaOpts)
   const betaZenClock = isBetaFeatureEnabled('zen-clock-mode', betaOpts)
+  const betaHexCica = isBetaFeatureEnabled('hex-cica', betaOpts)
   useEffect(() => {
     setActiveBetaContext({
       sandbox: !!sandbox,
@@ -2274,15 +2275,28 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
             {sandbox && <a href="/">Főoldal</a>}
             {profile.isAdmin && <a href="/admin">Adminisztráció</a>}
           </nav>
+          <nav className="foot-legal" aria-label="Jogi információk">
+            <a href="/aszf">ÁSZF</a>
+            <a href="/adatvedelem">Adatkezelés</a>
+            <a href="/impresszum">Impresszum</a>
+          </nav>
           <div className="foot-meta">
             {data.settings.site_version && <span className="ver">Verzió {data.settings.site_version}</span>}
             {data.settings.version_note && <span>{data.settings.version_note}</span>}
             <span className="copy">© 2026 Finta Benjámin • SuliBell • Minden jog fenntartva (All Rights Reserved)</span>
           </div>
         </footer>
-        {data.settings.ask_enabled && (
+        {(betaHexCica || data.settings.ask_enabled) && (
           <Suspense fallback={null}>
-            <Ask />
+            <Ask
+              hexEnabled={betaHexCica}
+              askEnabled={!!data.settings.ask_enabled}
+              phase={s.phase}
+              soon={!!s.soon}
+              radioPlaying={Boolean(musicEnabled && musicSync.current)}
+              radioTitle={musicSync.current?.track.title}
+              currentLabel={s.phase === 'lesson' ? s.current?.label : undefined}
+            />
           </Suspense>
         )}
         {vipModal.open && (
