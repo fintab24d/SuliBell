@@ -1,0 +1,294 @@
+/**
+ * Tiszta (DOM-mentes) Játéktár katalógus és útvonal-segédfüggvények.
+ * Node tesztekből (`npm run check`) és böngészőből egyaránt futtatható.
+ *
+ * Mobilos játékok tervezési irányelvei:
+ * - Érinthető elemek: min. 44×44 px (Androidon ajánlott 48 dp), min. 8 px térközzel,
+ *   a fő vezérlők a képernyő alsó harmadában, hüvelykujj-közelben.
+ * - Gesztusvédelem: `overscroll-behavior: none` és `touch-action` a lehúzásos frissítés
+ *   és az oldalsó visszalépés-gesztus ellen, rendszer-gesztuszónák elkerülésével.
+ * - Magasság: `100dvh` a dinamikusan változó böngészősávok követéséhez.
+ * - Mentés: hosszabb haladásnál a `localStorage` mellett `accountSync` fiók-szinkronizáció bekötése.
+ */
+
+export type GamePlatform = 'pc' | 'mobile'
+export type GameStatus = 'live' | 'beta' | 'coming_soon'
+export type GameFilter = 'all' | 'pc' | 'mobile' | 'coming_soon'
+export type GameArtPattern = 'tactical' | 'tycoon' | 'stealth' | 'cards' | 'puzzle' | 'stairs' | 'toss'
+
+export interface GameControlHint {
+  keys: string
+  action: string
+}
+
+export interface GameCatalogItem {
+  slug: string
+  title: string
+  tagline: string
+  description: string
+  platform: GamePlatform
+  status: GameStatus
+  genre: string
+  featured?: boolean
+  accent: string
+  accentSecondary: string
+  icon: string
+  artPattern: GameArtPattern
+  coverUrl?: string
+  playUrl?: string
+  controls?: GameControlHint[]
+  features: string[]
+  playersLabel: string
+  estSession: string
+  baseHype: number
+}
+
+export const GAME_CATALOG: readonly GameCatalogItem[] = [
+  {
+    slug: 'suli-front',
+    title: 'Suli-Front',
+    tagline: 'Tervezz tanórán, indulj rohamra kicsengetéskor, és foglald el a háromszintes iskolaépület termeit!',
+    description:
+      'A SuliBell első nagyobb, számítógépre készülő taktikai-stratégiai játéka az iskola háromszintes térképén. Tanórán gyűjts energiát, erősítsd a termeidet és állítsd össze a csapataidat, a szünetben pedig irányítsd az egységeket a folyosókon és lépcsőkön át!',
+    platform: 'pc',
+    status: 'coming_soon',
+    genre: 'Valós idejű stratégia',
+    featured: true,
+    accent: '#2de2ff',
+    accentSecondary: '#ff4fc3',
+    icon: '🛡️',
+    artPattern: 'tactical',
+    coverUrl: '/suli-front-preview.png',
+    controls: [
+      { keys: 'Bal klikk / Keret', action: 'Csapatok és termek kijelölése' },
+      { keys: 'Jobb klikk', action: 'Útvonal és teremfoglalás' },
+      { keys: 'W A S D + Görgő', action: 'Térkép mozgatása és nagyítás' },
+      { keys: 'Q / E (F1–F3)', action: 'Váltás az emeletek között' },
+      { keys: 'T', action: 'Fejlesztési fa megnyitása' },
+      { keys: 'Space / P', action: 'Megállítás és menü' },
+    ],
+    features: [
+      'Háromszintes iskolaépület folyosókkal és lépcsőkkel',
+      'Tanóra–szünet ritmusra épülő taktikai összecsapások',
+      'Oktatómód, szabad játék és heti kihívás',
+    ],
+    playersLabel: '1 játékos',
+    estSession: '10–20 perc',
+    baseHype: 48,
+  },
+  {
+    slug: 'bufe-tycoon',
+    title: 'Büfé Tycoon',
+    tagline:
+      'Vedd át a 2. emeleti büfé és az előtte lévő ülőhelyes folyosó irányítását, állíts fel pultokat és automatákat, és éld túl a szünetekben rázúduló diáktömeget!',
+    description:
+      'Egy iskolai üzlet- és logisztika-szimulátor, ahol te döntesz mindenről a kakaós csiga árától a kávéautomaták helyéig. A 2. emeleti büfében, a raktárrészben és az előtte lévő asztalos folyosón szabadon rendezheted el a pultokat, sütőket, pénztárakat és ülőhelyeket, személyzetet vehetsz fel, és figyelheted a készletet meg a tisztaságot.\n\nA szünetek jelentik az igazi próbát: hirtelen kígyózó sorok alakulnak ki, és rajtad múlik, hogy mindenki időben kiszolgálva, jókedvűen induljon vissza órára. A haladásodat folyamatosan elmentheted, így napokon vagy heteken át építgetheted a saját büfé-birodalmadat, és összemérheted az eredményedet a ranglistán. Ha közben tényleg becsöngetnek, bármikor szüneteltetheted.',
+    platform: 'pc',
+    status: 'coming_soon',
+    genre: '2D menedzsment, tycoon',
+    accent: '#ffb02e',
+    accentSecondary: '#39ff7a',
+    icon: '🥐',
+    artPattern: 'tycoon',
+    controls: [
+      { keys: 'Egér (Bal / Jobb)', action: 'Pultok, sütők, automaták és ülőhelyek elrendezése' },
+      { keys: 'W A S D + Görgő', action: 'Büfé, raktár és folyosó áttekintése' },
+      { keys: '1 – 3', action: 'Idősebesség váltása' },
+      { keys: 'Space / Esc', action: 'Azonnali szüneteltetés és mentés' },
+    ],
+    features: [
+      'Szabadon berendezhető 2. emeleti büfé, raktár és ülőhelyes folyosó',
+      'Árazás, készletkezelés, személyzet és szüneti csúcsforgalom',
+      'Folyamatos mentés, ranglista és azonnali szüneteltetés becsengetéskor',
+    ],
+    playersLabel: '1 játékos (Egér + billentyűzet)',
+    estSession: 'Folyamatosan menthető',
+    baseHype: 36,
+  },
+  {
+    slug: 'csendes-folyoso',
+    title: 'Csendes Folyosó',
+    tagline:
+      'Sötétedő folyosók, járőröző tanárok, zseblámpa és feszült lopakodás. Maradj csendben, keress fedezéket, és juss ki a becsöngetés előtt!',
+    description:
+      'Egy felülnézetes, valós idejű lopakodós játék, ahol minden pálya egy különálló emeletet vagy folyosószakaszt jelent. A látókúpok, a fények és a hangterjedés miatt minden lépés számít: fuss túl gyorsan, és máris rád figyelnek; rejtőzz el szekrények mögé, vagy dobj el egy papírrepülőt és radírt, hogy eltereld a járőröző tanárok és portások figyelmét.\n\nA cél, hogy megtaláld a szükséges kulcsokat, és észrevétlenül kijuss, mielőtt lejár az idő. A napi közös pályán mindenki ugyanazzal az elrendezéssel indul, így valódi verseny alakul ki a leggyorsabb és legcsendesebb kijutásért a ranglistán. Kifejezetten billentyűzetre és egérre készült (WASD mozgás, Shift lopakodás, egérrel célzott zseblámpa, Space dobás, E interakció), azonnali szüneteltetéssel.',
+    platform: 'pc',
+    status: 'coming_soon',
+    genre: '2D lopakodós roguelite',
+    accent: '#8a5cff',
+    accentSecondary: '#ffb02e',
+    icon: '🔦',
+    artPattern: 'stealth',
+    controls: [
+      { keys: 'W A S D', action: 'Mozgás a folyosókon' },
+      { keys: 'Shift', action: 'Csendes lopakodás' },
+      { keys: 'Egér', action: 'Zseblámpa célzása és körülnézés' },
+      { keys: 'Space', action: 'Elterelés dobása (papírrepülő, radír)' },
+      { keys: 'E', action: 'Interakció, kulcsok és fedezék' },
+      { keys: 'Esc / P', action: 'Azonnali szüneteltetés' },
+    ],
+    features: [
+      'Valós idejű látókúpok, fények és lépéshang-terjedés',
+      'Elterelő eszközök (papírrepülő, radír) és szekrényes rejtekhelyek',
+      'Napi közös pálya és ranglista a leggyorsabb, legcsendesebb kijutásért',
+    ],
+    playersLabel: '1 játékos (Egér + billentyűzet)',
+    estSession: '5–15 perc',
+    baseHype: 41,
+  },
+  {
+    slug: 'pad-dontes',
+    title: 'Pad-Döntés',
+    tagline:
+      'Húzd balra vagy jobbra a kártyákat sulis szituációknál, és tartsd egyensúlyban a jegyeidet, az energiádat, a népszerűségedet meg a tanári bizalmat!',
+    description:
+      'Egy gyors, humoros, lapozós túlélőjáték szünetekre és buszozásra, amelyet egyetlen hüvelykujjal irányítasz. Minden körben új iskolai dilemma jön szembe: puskázás dolgozatnál, utolsó percben elfogyó büfékészlet, váratlan felelés, osztálykirándulás vagy egy gyanúsan halk lyukasóra. Balra vagy jobbra húzva döntesz, és minden választás elmozdítja a négy mutatót.\n\nA cél, hogy minél tovább bent maradj úgy, hogy egyik érték se üssön ki nullára vagy százra. Nincs időnyomás, és minden döntés után automatikusan ment, így gond nélkül félreteheted, ha közben megjön a busz vagy becsöngetnek.',
+    platform: 'mobile',
+    status: 'coming_soon',
+    genre: 'Egyujjas döntéshozó kártyajáték',
+    accent: '#ff4fc3',
+    accentSecondary: '#2de2ff',
+    icon: '🃏',
+    artPattern: 'cards',
+    features: [
+      'Álló nézet és egyujjas balra–jobbra kártyahúzás',
+      'Négy egyensúlyban tartandó mutató és humoros sulis dilemmák',
+      'Időnyomás nélküli játékmenet automatikus mentéssel minden döntés után',
+    ],
+    playersLabel: '1 játékos (Álló nézet, egykezes érintés)',
+    estSession: 'Bármikor félretehető',
+    baseHype: 44,
+  },
+  {
+    slug: 'taskapakolas',
+    title: 'Táskapakolás',
+    tagline:
+      'Rendezd be a 8x8-as iskolatáskádat könyvekkel, füzetekkel és uzsonnával egyetlen ujjal — ha megtelik egy sor vagy oszlop, felszabadul a hely!',
+    description:
+      'Nyugodt tempójú mobilos kirakós játék, ahol semmi nem mozog, amíg nem lépsz. Különböző alakú iskolai tárgyak érkeznek (tankönyvek, tolltartó, tornazsák, kulacs, uzsonnásdoboz), neked pedig egy 8x8-as rácsra kell őket behúznod úgy, hogy ne fogyjon el a hely. Amint kitöltesz egy teljes sort vagy oszlopot, eltűnik és kombópontot ad.\n\nA napi közös tárgy-sorozatnál mindenki ugyanazzal a kihívással indul a ranglistáért, a folyamatos mentés miatt pedig két szünet között is folytathatod onnan, ahol abbahagytad.',
+    platform: 'mobile',
+    status: 'coming_soon',
+    genre: 'Egyujjas logikai kirakós',
+    accent: '#39ff7a',
+    accentSecondary: '#2de2ff',
+    icon: '🎒',
+    artPattern: 'puzzle',
+    features: [
+      '8×8-as táskarács könyvekkel, tolltartóval, kulaccsal és uzsonnával',
+      'Nyugodt, lépésalapú tempó folyamatos mentéssel két szünet között is',
+      'Napi közös tárgy-sorozat és kombóalapú ranglista',
+    ],
+    playersLabel: '1 játékos (Álló nézet, egykezes érintés)',
+    estSession: 'Folyamatosan menthető',
+    baseHype: 38,
+  },
+  {
+    slug: 'lepcsorohanas',
+    title: 'Lépcsőrohanás',
+    tagline:
+      'Érj fel a 2. emeletre becsöngetésig! Koppints az előrelépéshez, húzz oldalra a kikerüléshez, és kerüld el a csúszós folyosókat meg az elhagyott táskákat!',
+    description:
+      'Pörgős, 1–3 perces menetekre szabott függőleges ügyességi játék, amelyben álló nézetben, egy kézzel kell átjutnod a sulis csúcsforgalmon. Koppintással ugrasz egy sorral feljebb, oldalra húzással pedig kitérsz a felmosókocsik, lelassuló csoportok, guruló labdák és pocsolyák elől.\n\nSokáig nem állhatsz egy helyben, mert szorít a becsöngetés. A végtelen módban minden megtett szint után gyorsul a tempó, így kifejezetten jó a napi rekordok kergetésére.',
+    platform: 'mobile',
+    status: 'coming_soon',
+    genre: 'Egyujjas ügyességi arcade',
+    accent: '#ffb02e',
+    accentSecondary: '#ff4fc3',
+    icon: '🏃',
+    artPattern: 'stairs',
+    features: [
+      'Álló nézetes, egykezes koppintás és oldalra kitérés',
+      'Sulis akadályok: felmosókocsik, táskák, pocsolyák és tömeg',
+      '1–3 perces gyorsuló menetek és végtelen mód napi rekordokhoz',
+    ],
+    playersLabel: '1 játékos (Álló nézet, egykezes érintés)',
+    estSession: '1–3 perc',
+    baseHype: 35,
+  },
+  {
+    slug: 'papirkosar-pro',
+    title: 'Papírkosár Pro',
+    tagline:
+      'Húzd hátra, célozz, és pökkentsd be a gyűrt papírgolyót a kukába — szélfúvással, falról pattintással és mozgó akadályokkal!',
+    description:
+      'Egyetlen húzó mozdulatra épülő dobálós játék, ahol virtuális joystick és extra gombok nélkül állítod be az irányt és az erőt. A sima tantermi dobások után hamar bejön a kereszthuzat, a forgó ventilátor, a szekrényekről való pattintás, a mozgó szemetes és az extra távoli bónuszdobások.\n\nRövid, egykezes menetekre és hibátlan dobássorozatok (kombók) gyűjtésére készült a SuliBell ranglistájához.',
+    platform: 'mobile',
+    status: 'coming_soon',
+    genre: 'Egyujjas fizikai ügyességi',
+    accent: '#2de2ff',
+    accentSecondary: '#8a5cff',
+    icon: '🗑️',
+    artPattern: 'toss',
+    features: [
+      'Egyujjas húzó-célzó irányítás virtuális gombok nélkül',
+      'Kereszthuzat, forgó ventilátor, falról pattintás és mozgó szemetes',
+      'Hibátlan dobássorozatok (kombók) és SuliBell ranglista',
+    ],
+    playersLabel: '1 játékos (Álló nézet, egykezes érintés)',
+    estSession: '1–4 perc',
+    baseHype: 42,
+  },
+]
+
+const GAME_STORE_PREFIXES = ['/jatektar', '/játéktár', '/jatekok', '/játékok'] as const
+
+/**
+ * Normalizálja a Játéktár útvonalakat (`/jatekok`, `/játéktár`, `/játékok`, `/jatektar/<slug>`).
+ * Ha nem Játéktár útvonalról van szó (pl. `/jatek` Mini-Aréna), `null`-t ad vissza.
+ */
+export function normalizeGameStorePath(pathname: string): string | null {
+  let decoded = pathname
+  try {
+    decoded = decodeURIComponent(pathname)
+  } catch {
+    /* hibás URL-kódolás esetén marad az eredeti */
+  }
+  const lower = decoded.toLowerCase()
+  for (const prefix of GAME_STORE_PREFIXES) {
+    if (lower === prefix || lower === `${prefix}/`) {
+      return '/jatektar'
+    }
+    if (lower.startsWith(`${prefix}/`)) {
+      const rest = lower.slice(prefix.length + 1).replace(/\/+$/, '')
+      return rest ? `/jatektar/${rest}` : '/jatektar'
+    }
+  }
+  return null
+}
+
+/** Kinyeri a játék slug-ját a `/jatektar/<slug>` útvonalból, vagy `null`-t ad a fő listán. */
+export function parseGameStoreSlug(pathname: string): string | null {
+  const norm = normalizeGameStorePath(pathname)
+  if (!norm || norm === '/jatektar') return null
+  const slug = norm.slice('/jatektar/'.length).split('/')[0]?.trim()
+  return slug || null
+}
+
+export function findGameBySlug(
+  slug: string | null | undefined,
+  items: readonly GameCatalogItem[] = GAME_CATALOG,
+): GameCatalogItem | undefined {
+  if (!slug) return undefined
+  const needle = slug.trim().toLowerCase()
+  return items.find(item => item.slug.toLowerCase() === needle)
+}
+
+export function getFeaturedGame(items: readonly GameCatalogItem[] = GAME_CATALOG): GameCatalogItem {
+  return items.find(item => item.featured) ?? items[0]
+}
+
+export function filterGameCatalog(
+  items: readonly GameCatalogItem[],
+  filter: GameFilter,
+  query = '',
+): GameCatalogItem[] {
+  const q = query.trim().toLowerCase()
+  return items.filter(item => {
+    if (filter === 'pc' && item.platform !== 'pc') return false
+    if (filter === 'mobile' && item.platform !== 'mobile') return false
+    if (filter === 'coming_soon' && item.status !== 'coming_soon') return false
+    if (!q) return true
+    const haystack = `${item.title} ${item.genre} ${item.tagline} ${item.platform === 'pc' ? 'pc számítógép' : 'mobil app'}`.toLowerCase()
+    return haystack.includes(q)
+  })
+}

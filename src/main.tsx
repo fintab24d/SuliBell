@@ -2,6 +2,7 @@ import { Component, Suspense, lazy, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import Cursor from './Cursor'
+import { normalizeGameStorePath } from './lib/gameCatalog'
 import './index.css'
 
 const Admin = lazy(() => import('./Admin'))
@@ -10,6 +11,7 @@ const Install = lazy(() => import('./Install'))
 const Vote = lazy(() => import('./VotePage'))
 const Extras = lazy(() => import('./ExtrasPage'))
 const Study = lazy(() => import('./StudyPage'))
+const GameStore = lazy(() => import('./GameStorePage'))
 const LegalPage = lazy(() => import('./LegalPage'))
 
 if (location.pathname === '/teszt' || location.pathname === '/teszt/') {
@@ -28,6 +30,10 @@ if (decodedPath === '/ászf' || decodedPath === '/ászf/') {
 if (decodedPath === '/adatvédelem' || decodedPath === '/adatvédelem/') {
   history.replaceState(null, '', '/adatvedelem' + location.search + location.hash)
 }
+const canonicalGameStorePath = normalizeGameStorePath(location.pathname)
+if (canonicalGameStorePath && canonicalGameStorePath !== location.pathname) {
+  history.replaceState(null, '', canonicalGameStorePath + location.search + location.hash)
+}
 
 const page = location.pathname.startsWith('/admin')
   ? <Admin />
@@ -41,7 +47,9 @@ const page = location.pathname.startsWith('/admin')
           ? <Extras />
           : location.pathname.startsWith('/tananyag')
             ? <Study />
-            : location.pathname.startsWith('/aszf')
+            : location.pathname === '/jatektar' || location.pathname.startsWith('/jatektar/')
+              ? <GameStore />
+              : location.pathname.startsWith('/aszf')
               ? <LegalPage initialDoc="aszf" />
               : location.pathname.startsWith('/adatvedelem')
                 ? <LegalPage initialDoc="adatvedelem" />

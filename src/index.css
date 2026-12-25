@@ -3601,7 +3601,8 @@ html.egg-warp #root main {
   display: grid;
   gap: 8px;
 }
-.quick-nav-btns button {
+.quick-nav-btns button,
+.quick-nav-btns .quick-nav-link {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
@@ -3610,28 +3611,40 @@ html.egg-warp #root main {
   text-align: left;
   border-radius: 13px;
   box-shadow: none;
+  text-decoration: none;
+  color: inherit;
+  border: 1px solid var(--line);
+  background: var(--bg2);
 }
-.quick-nav-btns button > span {
+.quick-nav-btns .quick-nav-link:hover {
+  border-color: var(--brand);
+}
+.quick-nav-btns button > span,
+.quick-nav-btns .quick-nav-link > span {
   font-size: 1.35rem;
   line-height: 1;
 }
-.quick-nav-btns button > div {
+.quick-nav-btns button > div,
+.quick-nav-btns .quick-nav-link > div {
   display: grid;
   gap: 1px;
   min-width: 0;
 }
-.quick-nav-btns button b {
+.quick-nav-btns button b,
+.quick-nav-btns .quick-nav-link b {
   font-size: 0.94rem;
   color: var(--fg);
 }
-.quick-nav-btns button small {
+.quick-nav-btns button small,
+.quick-nav-btns .quick-nav-link small {
   font-size: 0.78rem;
   color: var(--mut);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.quick-nav-btns button > i {
+.quick-nav-btns button > i,
+.quick-nav-btns .quick-nav-link > i {
   font-style: normal;
   font-weight: 800;
   color: var(--brand);
@@ -8788,6 +8801,609 @@ html.cursor-on .dodgescreen.is-play canvas {
 }
 @media (max-width: 640px) {
   .legal-kv > div {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==================== 🕹️ JÁTÉKTÁR (/jatektar) ==================== */
+.gamestore-home-cta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 16px;
+  text-decoration: none;
+  color: inherit;
+  border: 1px solid color-mix(in srgb, var(--brand) 38%, var(--line));
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+.gamestore-home-cta:hover {
+  transform: translateY(-1px);
+  border-color: var(--brand);
+}
+.gamestore-home-cta > span {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+.gamestore-home-cta > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.gamestore-home-cta b {
+  font-size: 0.98rem;
+  color: var(--fg);
+}
+.gamestore-home-cta small {
+  font-size: 0.8rem;
+  color: var(--mut);
+}
+
+.gamestore-page {
+  min-height: 100dvh;
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 20px 18px 56px;
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}
+.gamestore-hdr-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.gamestore-hdr-pill {
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--brand);
+  border: 1px solid color-mix(in srgb, var(--brand) 48%, transparent);
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
+}
+.gamestore-hdr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gamestore-hdr-actions a {
+  text-decoration: none;
+}
+
+.gamestore-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 22px;
+  padding: 20px;
+  align-items: center;
+  border-color: color-mix(in srgb, var(--gs-accent, var(--brand)) 42%, var(--line));
+}
+.gamestore-hero-media {
+  display: block;
+  text-decoration: none;
+}
+.gamestore-hero-info {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.gamestore-hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+}
+.gamestore-hero-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #ffe7a8;
+  background: rgba(255, 176, 46, 0.16);
+  border: 1px solid rgba(255, 176, 46, 0.52);
+}
+.gamestore-hero-info h1 {
+  margin: 0;
+  font-size: clamp(1.55rem, 3vw, 2.25rem);
+}
+.gamestore-hero-desc {
+  margin: 0;
+  color: var(--mut);
+  font-size: 1rem;
+  line-height: 1.55;
+}
+.gamestore-hero-specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--mut);
+}
+.gamestore-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 2px;
+}
+.gamestore-hero-actions a {
+  text-decoration: none;
+}
+
+.gamestore-cover {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--gs-accent, var(--brand)) 42%, var(--line));
+  background: #080c1e;
+}
+.gamestore-cover-img,
+.gamestore-art-wrap {
+  width: 100%;
+  height: 100%;
+  display: block;
+  transition: transform 0.25s ease;
+}
+.gamestore-cover-img {
+  object-fit: cover;
+}
+.gamestore-art-wrap {
+  position: relative;
+}
+.gamestore-art-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.gamestore-art-center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+  padding: 12px;
+  pointer-events: none;
+}
+.gamestore-art-icon {
+  font-size: clamp(2rem, 4.4vw, 3.1rem);
+  filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.55));
+}
+.gamestore-cover.is-large .gamestore-art-icon {
+  font-size: clamp(2.6rem, 5vw, 3.8rem);
+}
+.gamestore-art-title {
+  font-weight: 800;
+  font-size: clamp(1rem, 2.2vw, 1.45rem);
+  color: #ffffff;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.75);
+}
+.gamestore-art-sub {
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.8);
+}
+.gamestore-cover-badges {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.gamestore-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  backdrop-filter: blur(8px);
+}
+.gamestore-badge.platform {
+  background: rgba(8, 12, 28, 0.82);
+  color: #eef4ff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+.gamestore-badge.status.coming_soon {
+  background: rgba(255, 176, 46, 0.2);
+  color: #ffe3a3;
+  border: 1px solid rgba(255, 176, 46, 0.55);
+}
+.gamestore-badge.status.beta {
+  background: rgba(138, 92, 255, 0.24);
+  color: #e4d4ff;
+  border: 1px solid rgba(138, 92, 255, 0.58);
+}
+.gamestore-badge.status.live {
+  background: rgba(57, 255, 122, 0.2);
+  color: #c2ffd6;
+  border: 1px solid rgba(57, 255, 122, 0.58);
+}
+
+.gamestore-toolbar {
+  display: grid;
+  grid-template-columns: 1fr minmax(220px, 310px);
+  gap: 12px;
+  align-items: center;
+  padding: 14px 16px;
+}
+.gamestore-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.gamestore-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+  align-items: stretch;
+}
+.gamestore-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  min-width: 0;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.gamestore-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, var(--gs-accent, var(--brand)) 62%, var(--line));
+  box-shadow: 0 12px 30px -12px color-mix(in srgb, var(--gs-accent, var(--brand)) 55%, transparent);
+}
+.gamestore-card:hover .gamestore-cover-img,
+.gamestore-card:hover .gamestore-art-wrap {
+  transform: scale(1.04);
+}
+.gamestore-card-link {
+  display: grid;
+  gap: 12px;
+  text-decoration: none;
+  color: inherit;
+}
+.gamestore-card-body {
+  display: grid;
+  gap: 6px;
+}
+.gamestore-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--mut);
+}
+.gamestore-card-body h2 {
+  margin: 0;
+  font-size: 1.22rem;
+}
+.gamestore-card-body p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.48;
+  color: var(--mut);
+}
+.gamestore-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.gamestore-card-cta {
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--brand);
+}
+.gamestore-card-cta.mobile {
+  color: var(--next);
+}
+.gamestore-hype-btn {
+  padding: 5px 10px;
+  font-size: 0.82rem;
+  border-radius: 999px;
+}
+.gamestore-hype-btn.on {
+  border-color: rgba(255, 176, 46, 0.7);
+  background: rgba(255, 176, 46, 0.16);
+  color: #ffe3a3;
+}
+
+.gamestore-empty,
+.gamestore-notfound {
+  padding: 32px 20px;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+}
+.gamestore-notfound a {
+  text-decoration: none;
+}
+
+.gamestore-bottom-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+.gamestore-mini-link {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 18px;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+.gamestore-mini-link:hover {
+  transform: translateY(-2px);
+  border-color: var(--brand);
+}
+.gamestore-mini-link > span {
+  font-size: 1.7rem;
+}
+.gamestore-mini-link > div {
+  display: grid;
+  gap: 2px;
+}
+.gamestore-mini-link small {
+  color: var(--mut);
+  font-size: 0.82rem;
+}
+
+.gamestore-detail-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.gamestore-detail-nav a {
+  text-decoration: none;
+}
+.gamestore-detail-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.gamestore-stage {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border-color: color-mix(in srgb, var(--gs-accent, var(--brand)) 48%, var(--line));
+}
+.gamestore-stage:fullscreen {
+  background: var(--bg);
+  padding: 16px;
+  align-content: center;
+}
+.gamestore-stage-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.gamestore-stage-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gamestore-stage-title small {
+  color: var(--mut);
+  font-size: 0.82rem;
+}
+.gamestore-stage-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #060916;
+}
+.gamestore-iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+.gamestore-stage-overlay-wrap {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.gamestore-stage-overlay-wrap .gamestore-cover {
+  height: 100%;
+  border-radius: 0;
+  border: 0;
+}
+.gamestore-stage-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: radial-gradient(circle, rgba(6, 9, 22, 0.32), rgba(6, 9, 22, 0.72));
+  backdrop-filter: blur(1.5px);
+}
+.gamestore-stage-card {
+  max-width: 470px;
+  text-align: center;
+  padding: 20px 22px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(11, 15, 36, 0.88);
+  color: #f4f7ff;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+.gamestore-stage-card h3 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.gamestore-stage-card p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #cdd6f4;
+  line-height: 1.48;
+}
+
+.gamestore-detail-grid,
+.gamestore-mobile-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.gamestore-info-box,
+.gamestore-controls-box,
+.gamestore-app-box {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+}
+.gamestore-info-box h1,
+.gamestore-info-box h2,
+.gamestore-app-box h2 {
+  margin: 0;
+}
+.gamestore-info-desc {
+  margin: 0;
+  color: var(--mut);
+  line-height: 1.55;
+  font-size: 0.95rem;
+  white-space: pre-line;
+}
+.gamestore-spec-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gamestore-spec-row span {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+}
+.gamestore-feature-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+  color: var(--fg);
+}
+.gamestore-controls-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.gamestore-controls-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  font-size: 0.88rem;
+}
+.gamestore-kbd {
+  display: inline-block;
+  padding: 4px 9px;
+  border-radius: 8px;
+  font: 700 0.78rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--panel);
+  border: 1px solid color-mix(in srgb, var(--brand) 48%, var(--line));
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+.gamestore-qr-wrap {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 12px 0 4px;
+}
+.gamestore-qr-img {
+  width: 184px;
+  height: 184px;
+  border-radius: 14px;
+  padding: 8px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+}
+.gamestore-qr-wrap a,
+.gamestore-app-actions a {
+  text-decoration: none;
+}
+.gamestore-app-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.gamestore-app-status {
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(57, 255, 122, 0.45);
+  background: rgba(57, 255, 122, 0.1);
+  display: grid;
+  gap: 6px;
+}
+.gamestore-more {
+  display: grid;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+html[data-theme="light"] .gamestore-badge.status.coming_soon {
+  color: #7c4d00;
+  background: rgba(255, 176, 46, 0.24);
+}
+html[data-theme="light"] .gamestore-hype-btn.on {
+  color: #7c4d00;
+}
+html[data-potato="1"] .gamestore-card:hover,
+html[data-potato="1"] .gamestore-home-cta:hover,
+html[data-potato="1"] .gamestore-mini-link:hover {
+  transform: none;
+  box-shadow: none;
+}
+html[data-potato="1"] .gamestore-card:hover .gamestore-cover-img,
+html[data-potato="1"] .gamestore-card:hover .gamestore-art-wrap {
+  transform: none;
+}
+
+@media (max-width: 860px) {
+  .gamestore-hero,
+  .gamestore-toolbar,
+  .gamestore-detail-grid,
+  .gamestore-mobile-grid {
     grid-template-columns: 1fr;
   }
 }

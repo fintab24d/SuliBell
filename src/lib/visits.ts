@@ -23,6 +23,7 @@ function normalizePath(p: string): string {
   if (p.startsWith('/display')) return '/display'
   if (p.startsWith('/telepites')) return '/telepites'
   if (p.startsWith('/extrak')) return '/extrak'
+  if (p.startsWith('/jatektar') || p.startsWith('/jatekok')) return '/jatektar'
   return '/'
 }
 

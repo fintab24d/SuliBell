@@ -39,7 +39,7 @@ const TAB_PATH: Record<AppTab, string> = {
 }
 function tabFromPath(pathname: string): AppTab {
   if (pathname.startsWith('/orarend')) return 'schedule'
-  if (pathname.startsWith('/jatek')) return 'games'
+  if (pathname === '/jatek' || pathname.startsWith('/jatek/')) return 'games'
   if (pathname.startsWith('/zene')) return 'media'
   return 'home'
 }
@@ -1917,6 +1917,14 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                 <Arena schoolId={data.id} day={z.date} phase={s.phase} breakKey={curBreakKey} breakTotalSec={breakTotalSec} sound={!!data.settings.sound_enabled && audioOn} />
               </Suspense>
 
+              <a className="panel gamestore-home-cta" href="/jatektar">
+                <span>🕹️</span>
+                <div>
+                  <b>SuliBell Játéktár</b>
+                  <small>Nagyobb PC-s és mobilos játékok külön oldalakon →</small>
+                </div>
+              </a>
+
               {pollCard}
               {partnersBox}
               <FeedbackPanel />
@@ -2126,6 +2134,14 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                     </div>
                     <i>→</i>
                   </button>
+                  <a className="quick-nav-link" href="/jatektar">
+                    <span>🕹️</span>
+                    <div>
+                      <b>SuliBell Játéktár</b>
+                      <small>Nagyobb PC-s és mobilos játékok külön oldalakon</small>
+                    </div>
+                    <i>→</i>
+                  </a>
                 </div>
               </section>
             </div>
@@ -2266,6 +2282,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               </a>
             )}
             <a href="/extrak">Extrák</a>
+            <a href="/jatektar">Játéktár</a>
             <a href="/tananyagok">Tananyagok</a>
             <a href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer">
               Discord

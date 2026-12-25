@@ -1053,4 +1053,35 @@ ok('brand: alapértelmezett HD SVG logó és régi logók felülbírálása', ()
   assert.equal(resolveBrandLogoUrl('https://example.com/custom-school-logo.png'), 'https://example.com/custom-school-logo.png')
 })
 
+const {
+  GAME_CATALOG,
+  filterGameCatalog,
+  findGameBySlug,
+  getFeaturedGame,
+  normalizeGameStorePath,
+  parseGameStoreSlug,
+} = await import('../src/lib/gameCatalog.ts')
+
+ok('gameCatalog: útvonal normalizálás és elkülönítés a /jatek fültől', () => {
+  assert.equal(normalizeGameStorePath('/jatekok'), '/jatektar')
+  assert.equal(normalizeGameStorePath('/j%C3%A1t%C3%A9kok/suli-front'), '/jatektar/suli-front')
+  assert.equal(normalizeGameStorePath('/játéktár/'), '/jatektar')
+  assert.equal(normalizeGameStorePath('/jatektar/pad-dontes'), '/jatektar/pad-dontes')
+  assert.equal(normalizeGameStorePath('/jatek'), null)
+  assert.equal(normalizeGameStorePath('/orarend'), null)
+})
+
+ok('gameCatalog: slug kinyerés, kiemelt játék és keresés/szűrés', () => {
+  assert.equal(parseGameStoreSlug('/jatektar'), null)
+  assert.equal(parseGameStoreSlug('/jatekok/suli-front'), 'suli-front')
+  assert.equal(findGameBySlug('suli-front')?.platform, 'pc')
+  assert.equal(getFeaturedGame().slug, 'suli-front')
+  const pcSlugs = filterGameCatalog(GAME_CATALOG, 'pc').map(g => g.slug)
+  const mobileSlugs = filterGameCatalog(GAME_CATALOG, 'mobile').map(g => g.slug)
+  assert.deepEqual(pcSlugs, ['suli-front', 'bufe-tycoon', 'csendes-folyoso'])
+  assert.deepEqual(mobileSlugs, ['pad-dontes', 'taskapakolas', 'lepcsorohanas', 'papirkosar-pro'])
+  assert.equal(new Set(GAME_CATALOG.map(g => g.slug)).size, GAME_CATALOG.length)
+  assert.equal(filterGameCatalog(GAME_CATALOG, 'all', 'Suli-Front').map(g => g.slug).join(','), 'suli-front')
+})
+
 console.log(`TZ=${process.env.TZ ?? '(rendszer)'}: ${n} teszt OK`)
