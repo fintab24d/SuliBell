@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { HexMood } from '../HexCica'
 
 export interface SandboxConfig {
   simTv: boolean
@@ -42,6 +43,8 @@ export interface SandboxConfig {
   forceXmasAfterDec5: boolean
   /** Szilveszter / Újév tűzijáték és ünneplés élő előnézete */
   forceNewYear: boolean
+  /** Hex Cica szimulált animáció (/teszteles oldalon; null = automatikus) */
+  simHexMood: HexMood | null
   /** Helyi béta funkció felülírások (/teszteles-en teszteléshez) */
   betaOverrides: Record<string, boolean>
 }
@@ -69,6 +72,7 @@ export const DEFAULT_SANDBOX: SandboxConfig = {
   simWeatherCode: null,
   forceXmasAfterDec5: false,
   forceNewYear: false,
+  simHexMood: null,
   betaOverrides: {},
 }
 

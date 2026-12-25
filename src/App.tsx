@@ -2313,6 +2313,9 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               radioPlaying={Boolean(musicEnabled && musicSync.current)}
               radioTitle={musicSync.current?.track.title}
               currentLabel={s.phase === 'lesson' ? s.current?.label : undefined}
+              sandbox={!!sandbox}
+              sandboxMood={sandbox ? sb.simHexMood : null}
+              onSandboxMoodChange={sandbox ? mood => updateSandbox({ simHexMood: mood }) : undefined}
             />
           </Suspense>
         )}

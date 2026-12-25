@@ -14,6 +14,9 @@ export interface AskProps {
   radioPlaying?: boolean
   radioTitle?: string
   currentLabel?: string
+  sandbox?: boolean
+  sandboxMood?: HexMood | null
+  onSandboxMoodChange?: (mood: HexMood | null) => void
 }
 
 /**
@@ -28,6 +31,9 @@ const Ask = memo(function Ask({
   radioPlaying = false,
   radioTitle,
   currentLabel,
+  sandbox = false,
+  sandboxMood,
+  onSandboxMoodChange,
 }: AskProps) {
   const [open, setOpen] = useState(false)
   const [msgs, setMsgs] = useState<Msg[]>([])
@@ -74,17 +80,24 @@ const Ask = memo(function Ask({
                 ? 'think'
                 : 'sleep'
 
-  const activeMood: HexMood = manualMood === 'auto' ? autoMood : manualMood
+  const effectiveManual: HexMood | 'auto' = sandbox ? (sandboxMood ?? manualMood) : 'auto'
+  const activeMood: HexMood = effectiveManual === 'auto' ? autoMood : effectiveManual
   const moodMeta = HEX_MOOD_META[activeMood]
 
   const statusText =
-    manualMood !== 'auto'
-      ? `${moodMeta.status} (bemutató mód)`
+    effectiveManual !== 'auto'
+      ? `${moodMeta.status} (teszt mód)`
       : activeMood === 'radio' && radioTitle
         ? `SuliDJ • ${radioTitle}`
         : (activeMood === 'read' || activeMood === 'write') && currentLabel
           ? `${currentLabel} • ${moodMeta.status}`
           : moodMeta.status
+
+  const setMoodSelection = (next: HexMood | 'auto') => {
+    if (!sandbox) return
+    if (onSandboxMoodChange) onSandboxMoodChange(next === 'auto' ? null : next)
+    else setManualMood(next)
+  }
 
   const toggleOpen = () => {
     setIntroWave(false)
@@ -206,28 +219,30 @@ const Ask = memo(function Ask({
                 ✕
               </button>
             </div>
-            <div className="hex-moods" role="group" aria-label="Hex Cica hangulatok">
-              <button
-                type="button"
-                className={`hex-mood-btn${manualMood === 'auto' ? ' on' : ''}`}
-                onClick={() => setManualMood('auto')}
-                title="Automatikus órarend- és SuliRádió-követés"
-              >
-                Auto
-              </button>
-              {MOOD_ORDER.map(m => (
+            {sandbox && (
+              <div className="hex-moods" role="group" aria-label="Hex Cica hangulatok">
                 <button
-                  key={m}
                   type="button"
-                  className={`hex-mood-btn${manualMood === m ? ' on' : ''}`}
-                  onClick={() => setManualMood(m)}
-                  title={HEX_MOOD_META[m].label}
-                  aria-label={HEX_MOOD_META[m].label}
+                  className={`hex-mood-btn${effectiveManual === 'auto' ? ' on' : ''}`}
+                  onClick={() => setMoodSelection('auto')}
+                  title="Automatikus órarend- és SuliRádió-követés"
                 >
-                  {HEX_MOOD_META[m].icon}
+                  Auto
                 </button>
-              ))}
-            </div>
+                {MOOD_ORDER.map(m => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={`hex-mood-btn${effectiveManual === m ? ' on' : ''}`}
+                    onClick={() => setMoodSelection(m)}
+                    title={HEX_MOOD_META[m].label}
+                    aria-label={HEX_MOOD_META[m].label}
+                  >
+                    {HEX_MOOD_META[m].icon}
+                  </button>
+                ))}
+              </div>
+            )}
           </header>
 
           {askEnabled ? (
@@ -277,7 +292,7 @@ const Ask = memo(function Ask({
                   Miau! Én vagyok <b>Hex Cica</b>, a SuliBell kabalája. Figyelem a csengetést, óra közben olvasok vagy
                   jegyzetekkel készülök, szünetben pedig a SuliRádiót hallgatom!
                 </p>
-                <p>Fent ki tudod próbálni az összes animációmat, vagy hagyd „Auto” módban.</p>
+                {sandbox && <p>Fent ki tudod próbálni az összes animációmat, vagy hagyd „Auto” módban.</p>}
               </div>
             </div>
           )}

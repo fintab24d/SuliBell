@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import App from './App'
+import { HEX_MOOD_META, type HexMood } from './HexCica'
 import { PlayerProfileCard } from './PlayerProfileCard'
 import { pullAccountState, readProfileFlags, readSessionToken } from './lib/accountSync'
 import { useAdvent, type HolidayThemeMode } from './lib/advent'
@@ -718,6 +719,34 @@ function SandboxWorkspace({
                     >
                       🎆 Újévi show
                     </button>
+                  </div>
+                </div>
+
+                <div className="testlab-card">
+                  <h3>🐱 Hex Cica Animáció Teszt</h3>
+                  <div className="testlab-btns">
+                    <button
+                      type="button"
+                      className={sb.simHexMood === null ? 'active' : ''}
+                      onClick={() => updateSandbox({ simHexMood: null })}
+                    >
+                      ✨ Auto
+                    </button>
+                    {(['wave', 'read', 'write', 'radio', 'soon', 'think', 'sleep'] as HexMood[]).map(mood => (
+                      <button
+                        key={mood}
+                        type="button"
+                        className={sb.simHexMood === mood ? 'active' : ''}
+                        onClick={() =>
+                          updateSandbox({
+                            simHexMood: mood,
+                            betaOverrides: { ...sb.betaOverrides, 'hex-cica': true },
+                          })
+                        }
+                      >
+                        {HEX_MOOD_META[mood].icon} {HEX_MOOD_META[mood].label}
+                      </button>
+                    ))}
                   </div>
                 </div>
               </div>
