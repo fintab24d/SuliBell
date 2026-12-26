@@ -21,7 +21,8 @@ import { SCHOOL_SLUG, supabase } from './lib/supabase'
 import { trackPageVisit } from './lib/visits'
 
 const APP_CONFIG_CACHE_KEY = 'sulibell-app-config-cache'
-const HYPE_STORAGE_KEY = 'sulibell-game-hype-v1'
+const HYPE_STORAGE_KEY = 'sulibell-game-hype-v2'
+const LEGACY_HYPE_STORAGE_KEY = 'sulibell-game-hype-v1'
 
 function loadCachedAppConfig(): AppRemoteConfig {
   try {
@@ -33,6 +34,7 @@ function loadCachedAppConfig(): AppRemoteConfig {
 
 function loadHypeSet(): Set<string> {
   try {
+    localStorage.removeItem(LEGACY_HYPE_STORAGE_KEY)
     const raw = localStorage.getItem(HYPE_STORAGE_KEY)
     if (raw) {
       const parsed = JSON.parse(raw)
@@ -49,7 +51,7 @@ function saveHypeSet(next: Set<string>) {
 }
 
 function statusLabel(status: GameStatus): string {
-  if (status === 'live') return 'ELÉRHETŐ'
+  if (status === 'live') return 'JÁTSZHATÓ'
   if (status === 'beta') return 'BÉTA'
   return 'HAMAROSAN'
 }
@@ -329,15 +331,17 @@ function GameCard({
         >
           {ctaLabel}
         </a>
-        <button
-          type="button"
-          className={`gamestore-hype-btn${hyped ? ' on' : ''}`}
-          onClick={() => onToggleHype(game.slug)}
-          title="Jelöld be, ha várod ezt a játékot"
-          aria-pressed={hyped}
-        >
-          🔥 {hypeCount}
-        </button>
+        {game.status === 'coming_soon' && (
+          <button
+            type="button"
+            className={`gamestore-hype-btn${hyped ? ' on' : ''}`}
+            onClick={() => onToggleHype(game.slug)}
+            title="Jelöld be, ha várod ezt a játékot"
+            aria-pressed={hyped}
+          >
+            🔥 {hypeCount}
+          </button>
+        )}
       </div>
     </article>
   )
@@ -382,6 +386,11 @@ export default function GameStorePage() {
     document.documentElement.dataset.style = 'neon'
     if (localStorage.getItem('potato') === '1') {
       document.documentElement.dataset.potato = '1'
+      try {
+        if (!localStorage.getItem('suli-front.graphics')) {
+          localStorage.setItem('suli-front.graphics', 'eco')
+        }
+      } catch { /* ignore */ }
     } else {
       delete document.documentElement.dataset.potato
     }
@@ -469,6 +478,7 @@ export default function GameStorePage() {
   const counts = useMemo(
     () => ({
       all: GAME_CATALOG.length,
+      playable: GAME_CATALOG.filter(g => g.status !== 'coming_soon').length,
       pc: GAME_CATALOG.filter(g => g.platform === 'pc').length,
       mobile: GAME_CATALOG.filter(g => g.platform === 'mobile').length,
       coming_soon: GAME_CATALOG.filter(g => g.status === 'coming_soon').length,
@@ -506,7 +516,7 @@ export default function GameStorePage() {
   }
 
   return (
-    <main className="gamestore-page">
+    <main className={`gamestore-page${selectedGame ? ' is-detail' : ''}`}>
       <header className="extras-hdr">
         <div className="gamestore-hdr-left">
           <a className="brand" href="/" style={{ textDecoration: 'none', color: 'inherit' }}>
@@ -557,16 +567,18 @@ export default function GameStorePage() {
                   className="cta"
                   onClick={e => navigateTo(featured.slug, e)}
                 >
-                  Játékoldal megnyitása →
+                  {featured.status === 'live' ? '🎮 Játék indítása →' : 'Játékoldal megnyitása →'}
                 </a>
-                <button
-                  type="button"
-                  className={`btn gamestore-hype-btn${hypeSet.has(featured.slug) ? ' on' : ''}`}
-                  onClick={() => toggleHype(featured.slug)}
-                  aria-pressed={hypeSet.has(featured.slug)}
-                >
-                  🔥 Várom! ({getHypeCount(featured)})
-                </button>
+                {featured.status === 'coming_soon' && (
+                  <button
+                    type="button"
+                    className={`btn gamestore-hype-btn${hypeSet.has(featured.slug) ? ' on' : ''}`}
+                    onClick={() => toggleHype(featured.slug)}
+                    aria-pressed={hypeSet.has(featured.slug)}
+                  >
+                    🔥 Várom! ({getHypeCount(featured)})
+                  </button>
+                )}
               </div>
             </div>
           </section>
@@ -582,6 +594,17 @@ export default function GameStorePage() {
               >
                 🕹️ Összes ({counts.all})
               </button>
+              {counts.playable > 0 && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === 'playable'}
+                  className={`study-chip${filter === 'playable' ? ' on' : ''}`}
+                  onClick={() => setFilter('playable')}
+                >
+                  ✅ Játszható ({counts.playable})
+                </button>
+              )}
               <button
                 type="button"
                 role="tab"
@@ -691,14 +714,16 @@ export default function GameStorePage() {
               <span className={`gamestore-badge status ${selectedGame.status}`}>
                 {statusLabel(selectedGame.status)}
               </span>
-              <button
-                type="button"
-                className={`btn gamestore-hype-btn${hypeSet.has(selectedGame.slug) ? ' on' : ''}`}
-                onClick={() => toggleHype(selectedGame.slug)}
-                aria-pressed={hypeSet.has(selectedGame.slug)}
-              >
-                🔥 Várom! ({getHypeCount(selectedGame)})
-              </button>
+              {selectedGame.status === 'coming_soon' && (
+                <button
+                  type="button"
+                  className={`btn gamestore-hype-btn${hypeSet.has(selectedGame.slug) ? ' on' : ''}`}
+                  onClick={() => toggleHype(selectedGame.slug)}
+                  aria-pressed={hypeSet.has(selectedGame.slug)}
+                >
+                  🔥 Várom! ({getHypeCount(selectedGame)})
+                </button>
+              )}
               <button type="button" className="btn" onClick={handleCopyLink}>
                 {copied ? '✅ Másolva!' : '🔗 Link másolása'}
               </button>
@@ -714,18 +739,36 @@ export default function GameStorePage() {
               >
                 <div className="gamestore-stage-head">
                   <div className="gamestore-stage-title">
-                    <span>{selectedGame.icon}</span>
+                    {selectedGame.logoUrl ? (
+                      <img src={selectedGame.logoUrl} alt="" className="gamestore-stage-logo" />
+                    ) : (
+                      <span>{selectedGame.icon}</span>
+                    )}
                     <b>{selectedGame.title}</b>
                     <small>{selectedGame.genre}</small>
                   </div>
                   {!isMobileDevice && (
-                    <button type="button" className="btn" onClick={toggleFullscreen}>
-                      {isFullscreen ? '🗗 Kilépés' : '⛶ Teljes képernyő'}
-                    </button>
+                    <div className="gamestore-stage-actions">
+                      {selectedGame.playUrl && selectedGame.status !== 'coming_soon' && (
+                        <a
+                          className="btn"
+                          href={selectedGame.playUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          ↗ Új lapon
+                        </a>
+                      )}
+                      <button type="button" className="btn" onClick={toggleFullscreen}>
+                        {isFullscreen ? '🗗 Kilépés' : '⛶ Teljes képernyő'}
+                      </button>
+                    </div>
                   )}
                 </div>
 
-                <div className="gamestore-stage-frame">
+                <div
+                  className={`gamestore-stage-frame${!isMobileDevice && selectedGame.playUrl && selectedGame.status !== 'coming_soon' ? ' is-live' : ''}`}
+                >
                   {isMobileDevice ? (
                     <div className="gamestore-stage-overlay-wrap">
                       <GameCoverArt game={selectedGame} large />

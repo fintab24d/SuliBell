@@ -13,7 +13,7 @@
 
 export type GamePlatform = 'pc' | 'mobile'
 export type GameStatus = 'live' | 'beta' | 'coming_soon'
-export type GameFilter = 'all' | 'pc' | 'mobile' | 'coming_soon'
+export type GameFilter = 'all' | 'playable' | 'pc' | 'mobile' | 'coming_soon'
 export type GameArtPattern = 'tactical' | 'tycoon' | 'stealth' | 'cards' | 'puzzle' | 'stairs' | 'toss'
 
 export interface GameControlHint {
@@ -35,6 +35,7 @@ export interface GameCatalogItem {
   icon: string
   artPattern: GameArtPattern
   coverUrl?: string
+  logoUrl?: string
   playUrl?: string
   controls?: GameControlHint[]
   features: string[]
@@ -49,9 +50,9 @@ export const GAME_CATALOG: readonly GameCatalogItem[] = [
     title: 'Suli-Front',
     tagline: 'Tervezz tanórán, indulj rohamra kicsengetéskor, és foglald el a háromszintes iskolaépület termeit!',
     description:
-      'A SuliBell első nagyobb, számítógépre készülő taktikai-stratégiai játéka az iskola háromszintes térképén. Tanórán gyűjts energiát, erősítsd a termeidet és állítsd össze a csapataidat, a szünetben pedig irányítsd az egységeket a folyosókon és lépcsőkön át!',
+      'A SuliBell böngészőben futó taktikai-stratégiai játéka az iskola háromszintes térképén. Tanórán gyűjts energiát, fejlessz és állítsd össze a csapataidat, a szünetben pedig irányítsd az egységeket a folyosókon és lépcsőkön át!\n\nA szabad játék többféle játékmódja, az oktatómód, a kampány és a heti kihívás mellett saját háromszintes pályaszerkesztővel és helyi pályatárral is vár.',
     platform: 'pc',
-    status: 'coming_soon',
+    status: 'live',
     genre: 'Valós idejű stratégia',
     featured: true,
     accent: '#2de2ff',
@@ -59,6 +60,8 @@ export const GAME_CATALOG: readonly GameCatalogItem[] = [
     icon: '🛡️',
     artPattern: 'tactical',
     coverUrl: '/suli-front-preview.png',
+    logoUrl: '/games/suli-front/suli-front.svg',
+    playUrl: '/games/suli-front/index.html',
     controls: [
       { keys: 'Bal klikk / Keret', action: 'Csapatok és termek kijelölése' },
       { keys: 'Jobb klikk', action: 'Útvonal és teremfoglalás' },
@@ -68,13 +71,13 @@ export const GAME_CATALOG: readonly GameCatalogItem[] = [
       { keys: 'Space / P', action: 'Megállítás és menü' },
     ],
     features: [
-      'Háromszintes iskolaépület folyosókkal és lépcsőkkel',
-      'Tanóra–szünet ritmusra épülő taktikai összecsapások',
-      'Oktatómód, szabad játék és heti kihívás',
+      'Háromszintes iskolaépület, tanóra–szünet ritmusú összecsapások',
+      'Oktatómód, kampány, többféle játékmód és heti kihívás',
+      'Beépített pályaszerkesztő, saját pályatár és feloldható emblémák',
     ],
     playersLabel: '1 játékos',
     estSession: '10–20 perc',
-    baseHype: 48,
+    baseHype: 0,
   },
   {
     slug: 'bufe-tycoon',
@@ -103,7 +106,7 @@ export const GAME_CATALOG: readonly GameCatalogItem[] = [
     ],
     playersLabel: '1 játékos (Egér + billentyűzet)',
     estSession: 'Folyamatosan menthető',
-    baseHype: 36,
+    baseHype: 0,
   },
   {
     slug: 'csendes-folyoso',
@@ -134,7 +137,7 @@ export const GAME_CATALOG: readonly GameCatalogItem[] = [
     ],
     playersLabel: '1 játékos (Egér + billentyűzet)',
     estSession: '5–15 perc',
-    baseHype: 41,
+    baseHype: 0,
   },
   {
     slug: 'pad-dontes',
@@ -157,7 +160,7 @@ export const GAME_CATALOG: readonly GameCatalogItem[] = [
     ],
     playersLabel: '1 játékos (Álló nézet, egykezes érintés)',
     estSession: 'Bármikor félretehető',
-    baseHype: 44,
+    baseHype: 0,
   },
   {
     slug: 'taskapakolas',
@@ -180,7 +183,7 @@ export const GAME_CATALOG: readonly GameCatalogItem[] = [
     ],
     playersLabel: '1 játékos (Álló nézet, egykezes érintés)',
     estSession: 'Folyamatosan menthető',
-    baseHype: 38,
+    baseHype: 0,
   },
   {
     slug: 'lepcsorohanas',
@@ -203,7 +206,7 @@ export const GAME_CATALOG: readonly GameCatalogItem[] = [
     ],
     playersLabel: '1 játékos (Álló nézet, egykezes érintés)',
     estSession: '1–3 perc',
-    baseHype: 35,
+    baseHype: 0,
   },
   {
     slug: 'papirkosar-pro',
@@ -226,7 +229,7 @@ export const GAME_CATALOG: readonly GameCatalogItem[] = [
     ],
     playersLabel: '1 játékos (Álló nézet, egykezes érintés)',
     estSession: '1–4 perc',
-    baseHype: 42,
+    baseHype: 0,
   },
 ]
 
@@ -284,6 +287,7 @@ export function filterGameCatalog(
 ): GameCatalogItem[] {
   const q = query.trim().toLowerCase()
   return items.filter(item => {
+    if (filter === 'playable' && item.status === 'coming_soon') return false
     if (filter === 'pc' && item.platform !== 'pc') return false
     if (filter === 'mobile' && item.platform !== 'mobile') return false
     if (filter === 'coming_soon' && item.status !== 'coming_soon') return false

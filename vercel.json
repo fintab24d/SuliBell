@@ -25,5 +25,5 @@
       "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
     }
   ],
-  "rewrites": [{ "source": "/((?!assets/|.*\\..*).*)", "destination": "/" }]
+  "rewrites": [{ "source": "/((?!assets/|games/|.*\\..*).*)", "destination": "/" }]
 }

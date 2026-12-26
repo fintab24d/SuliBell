@@ -1,0 +1,2134 @@
+{
+  "meta": {
+    "schema": "sulibell-school-map-v1",
+    "scale": "1 unit ≈ 1.5 m (játékra stilizálva)",
+    "gridWidth": 100,
+    "gridHeight": 40,
+    "playerSpawn": "t039",
+    "previousRevision": 675197071,
+    "exportedAt": "2026-12-25T17:26:20.063Z"
+  },
+  "mode": "full_building",
+  "stairLinks": [
+    {
+      "id": "link_kozponti",
+      "name": "Központi lépcsőház",
+      "rooms": [
+        "f_lepcso_kozponti",
+        "e1_lepcso_kozponti",
+        "e2_lepcso_kozponti"
+      ],
+      "note": "Fő közlekedési tengely a Porta és a Büfé / Díszterem között"
+    },
+    {
+      "id": "link_kozepkelet",
+      "name": "Közép-keleti lépcsőház",
+      "rooms": [
+        "f_lepcso_kozepkelet",
+        "e1_lepcso_kozepkelet",
+        "e2_lepcso_kozepkelet"
+      ],
+      "note": "Keleti szárny fő lépcsője a tornaterem előtere és a 105-106 / 206 termek felé"
+    },
+    {
+      "id": "link_kelet",
+      "name": "Keleti kis lépcsőház",
+      "rooms": [
+        "f_lepcso_kelet",
+        "e1_lepcso_kelet",
+        "e2_lepcso_kelet"
+      ],
+      "note": "Szélső lépcső a Taniroda / Laborok / Szt-2 irányába"
+    },
+    {
+      "id": "link_nyugati_csiga",
+      "name": "Nyugati csigalépcső",
+      "rooms": ["f_csiga", "e1_csiga", "e2_csiga"],
+      "spiral": [
+        {"hall": "f_folyoso_ny", "x": 0, "y": 27.5, "size": 4},
+        {"hall": "e1_folyoso_ny", "x": 0, "y": 25.75, "size": 4},
+        {"hall": "e2_folyoso_ny", "x": 0, "y": 26, "size": 4}
+      ]
+    }
+  ],
+  "floors": {
+    "foldszint": {
+      "id": "foldszint",
+      "name": "Földszint",
+      "rooms": [
+        {
+          "id": "udvar_ny",
+          "label": "Udvar",
+          "type": "udvar",
+          "x": 0,
+          "y": 0,
+          "w": 23,
+          "h": 20,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "udvar_kozep",
+          "label": "Udvar",
+          "type": "udvar",
+          "x": 45,
+          "y": 9.5,
+          "w": 23.5,
+          "h": 18,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "udvar_eszak",
+          "label": "Udvar / felső sáv",
+          "type": "udvar",
+          "x": 50,
+          "y": 4.5,
+          "w": 40,
+          "h": 5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "szt6",
+          "label": "Szt-6",
+          "type": "terem",
+          "x": 23,
+          "y": 0,
+          "w": 16,
+          "h": 6.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "e",
+              "offset": 0.5,
+              "width": 1.6
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "t028",
+          "label": "028",
+          "type": "terem",
+          "x": 28,
+          "y": 6.5,
+          "w": 11,
+          "h": 4.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "e",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "t029",
+          "label": "029",
+          "type": "terem",
+          "x": 28,
+          "y": 11,
+          "w": 11,
+          "h": 4.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "e",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "postagyakorlo",
+          "label": "Postagyakorló",
+          "type": "terem",
+          "x": 28,
+          "y": 15.5,
+          "w": 11,
+          "h": 7,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "e",
+              "offset": 0.5,
+              "width": 1.6
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "f_eszak_folyoso",
+          "label": "Folyosó",
+          "type": "folyoso",
+          "x": 39,
+          "y": 0,
+          "w": 6,
+          "h": 27.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "f_u1",
+          "label": "Jelöletlen 1",
+          "type": "raktar_jeloltlen",
+          "x": 45,
+          "y": 0,
+          "w": 5,
+          "h": 4.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "f_u2",
+          "label": "Jelöletlen 2",
+          "type": "raktar_jeloltlen",
+          "x": 45,
+          "y": 4.5,
+          "w": 5,
+          "h": 5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "f_u3",
+          "label": "Jelöletlen északi sáv",
+          "type": "nem_jatszhato",
+          "x": 50,
+          "y": 0,
+          "w": 40,
+          "h": 4.5,
+          "playable": false,
+          "walkable": false,
+          "group": null,
+          "doors": [],
+          "note": "Nem játszható külső/zárt sáv"
+        },
+        {
+          "id": "t039",
+          "label": "039",
+          "type": "terem",
+          "x": 2.5,
+          "y": 20,
+          "w": 9,
+          "h": 7.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.5
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "t040",
+          "label": "040",
+          "type": "terem",
+          "x": 11.5,
+          "y": 20,
+          "w": 9,
+          "h": 7.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.5
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "f_ny_kicsi1",
+          "label": "Kis terem",
+          "type": "raktar_jeloltlen",
+          "x": 20.5,
+          "y": 20,
+          "w": 2.5,
+          "h": 7.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "f_ny_kicsi2",
+          "label": "Kis terem",
+          "type": "raktar_jeloltlen",
+          "x": 23,
+          "y": 20,
+          "w": 2.5,
+          "h": 7.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "f_ny_kicsi3",
+          "label": "Kis terem",
+          "type": "raktar_jeloltlen",
+          "x": 25.5,
+          "y": 20,
+          "w": 2.5,
+          "h": 7.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "f_folyoso_ny",
+          "label": "Folyosó",
+          "type": "folyoso",
+          "x": 1.5,
+          "y": 27.5,
+          "w": 37.5,
+          "h": 4,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": "Nyugati végén kis beugróval/ablakfülkével"
+        },
+        {
+          "id": "f_folyoso_kozep",
+          "label": "Várakozó / előtér",
+          "type": "varakozo",
+          "x": 39,
+          "y": 27.5,
+          "w": 3,
+          "h": 4.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "t037",
+          "label": "037",
+          "type": "terem",
+          "x": 2.5,
+          "y": 31.5,
+          "w": 9,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "n",
+              "offset": 0.5,
+              "width": 1.5
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "termeszet",
+          "label": "Természet",
+          "type": "terem",
+          "x": 11.5,
+          "y": 31.5,
+          "w": 9,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "n",
+              "offset": 0.5,
+              "width": 1.5
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "f_d_kicsi1",
+          "label": "Kis terem",
+          "type": "raktar_jeloltlen",
+          "x": 20.5,
+          "y": 31.5,
+          "w": 3.75,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "n",
+              "offset": 0.5,
+              "width": 1.2
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "f_d_kicsi2",
+          "label": "Kis terem",
+          "type": "raktar_jeloltlen",
+          "x": 24.25,
+          "y": 31.5,
+          "w": 3.75,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "n",
+              "offset": 0.5,
+              "width": 1.2
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "t033",
+          "label": "033",
+          "type": "terem",
+          "x": 28,
+          "y": 31.5,
+          "w": 7,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "n",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "f_porta_mellett",
+          "label": "Előtér / kis helyiség",
+          "type": "raktar_jeloltlen",
+          "x": 35,
+          "y": 31.5,
+          "w": 7,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "n",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "porta",
+          "label": "Porta",
+          "type": "fo_bejarat",
+          "x": 42,
+          "y": 32.5,
+          "w": 3,
+          "h": 7,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.8
+            },
+            {
+              "side": "n",
+              "offset": 0.5,
+              "width": 1.6
+            }
+          ],
+          "note": "Csendes folyosó indulás / kijárat"
+        },
+        {
+          "id": "f_lepcso_kozponti",
+          "label": "Központi lépcső",
+          "type": "lepcso",
+          "x": 42,
+          "y": 27.5,
+          "w": 3,
+          "h": 5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "t002",
+          "label": "002",
+          "type": "terem",
+          "x": 45,
+          "y": 27.5,
+          "w": 6.3,
+          "h": 7.7,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "t003",
+          "label": "003",
+          "type": "terem",
+          "x": 51.3,
+          "y": 27.5,
+          "w": 6.3,
+          "h": 7.7,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "t004",
+          "label": "004",
+          "type": "terem",
+          "x": 57.6,
+          "y": 27.5,
+          "w": 6.4,
+          "h": 7.7,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "f_folyoso_d",
+          "label": "Folyosó",
+          "type": "folyoso",
+          "x": 45,
+          "y": 35.2,
+          "w": 19,
+          "h": 4.3,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "atjaro",
+          "label": "Átjáró",
+          "type": "atjaro",
+          "x": 64,
+          "y": 35.2,
+          "w": 5.5,
+          "h": 4.3,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "tornaterem",
+          "label": "Tornaterem",
+          "type": "terem",
+          "x": 68.5,
+          "y": 14.5,
+          "w": 13.5,
+          "h": 9,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 2.2
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "f_lepcso_torna",
+          "label": "Tornatermi lépcső",
+          "type": "lepcso",
+          "x": 73.5,
+          "y": 11.5,
+          "w": 4.5,
+          "h": 3,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "f_torna_kicsi_ny",
+          "label": "Öltöző / helyiség",
+          "type": "raktar_jeloltlen",
+          "x": 68.5,
+          "y": 11.5,
+          "w": 5,
+          "h": 3,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "f_torna_kicsi_k",
+          "label": "Öltöző / helyiség",
+          "type": "raktar_jeloltlen",
+          "x": 78,
+          "y": 11.5,
+          "w": 4,
+          "h": 3,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "f_lepcso_kozepkelet",
+          "label": "Közép-keleti lépcső",
+          "type": "lepcso",
+          "x": 71.5,
+          "y": 27.5,
+          "w": 3.5,
+          "h": 4.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "f_kelet_eloter",
+          "label": "Keleti előtér",
+          "type": "folyoso",
+          "x": 68.5,
+          "y": 23.5,
+          "w": 18.5,
+          "h": 9,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "f_d_kicsi_kelet1",
+          "label": "Kis helyiség",
+          "type": "raktar_jeloltlen",
+          "x": 69.5,
+          "y": 32.5,
+          "w": 3.2,
+          "h": 7,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "f_d_kicsi_kelet2",
+          "label": "Kis helyiség",
+          "type": "raktar_jeloltlen",
+          "x": 72.7,
+          "y": 32.5,
+          "w": 3.3,
+          "h": 7,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "t005",
+          "label": "005",
+          "type": "terem",
+          "x": 76,
+          "y": 32.5,
+          "w": 8,
+          "h": 7,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "n",
+              "offset": 0.5,
+              "width": 1.5
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "f_lepcso_kelet",
+          "label": "Keleti kis lépcső",
+          "type": "lepcso",
+          "x": 84.2,
+          "y": 27.5,
+          "w": 2.8,
+          "h": 4.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "taniroda_eszak1",
+          "label": "Jelöletlen",
+          "type": "raktar_jeloltlen",
+          "x": 90,
+          "y": 11,
+          "w": 10,
+          "h": 2.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "taniroda_eszak2",
+          "label": "Jelöletlen",
+          "type": "raktar_jeloltlen",
+          "x": 90,
+          "y": 13.5,
+          "w": 10,
+          "h": 2.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "taniroda",
+          "label": "Taniroda",
+          "type": "terem",
+          "x": 90,
+          "y": 16,
+          "w": 10,
+          "h": 8.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.6
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "f_kelet_folyoso",
+          "label": "Folyosó",
+          "type": "folyoso",
+          "x": 87,
+          "y": 24.5,
+          "w": 10,
+          "h": 4,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "szt4",
+          "label": "Szt-4",
+          "type": "terem",
+          "x": 87,
+          "y": 28.5,
+          "w": 9.5,
+          "h": 4.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "n",
+              "offset": 0.5,
+              "width": 1.5
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "t008",
+          "label": "008",
+          "type": "terem",
+          "x": 87,
+          "y": 33,
+          "w": 9.5,
+          "h": 6.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "w",
+              "offset": 0.5,
+              "width": 1.5
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "f_szelso_kelet1",
+          "label": "Kis helyiség",
+          "type": "raktar_jeloltlen",
+          "x": 96.5,
+          "y": 28.5,
+          "w": 3.5,
+          "h": 3.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "f_szelso_kelet2",
+          "label": "Kis helyiség",
+          "type": "raktar_jeloltlen",
+          "x": 96.5,
+          "y": 32,
+          "w": 3.5,
+          "h": 3.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "f_szelso_kelet3",
+          "label": "Kis helyiség",
+          "type": "raktar_jeloltlen",
+          "x": 96.5,
+          "y": 35.5,
+          "w": 3.5,
+          "h": 4,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        }
+      ]
+    },
+    "emelet1": {
+      "id": "emelet1",
+      "name": "1. emelet",
+      "rooms": [
+        {
+          "id": "e1_ny_e1",
+          "label": "Jelöletlen 1",
+          "type": "raktar_jeloltlen",
+          "x": 2.5,
+          "y": 17.5,
+          "w": 6,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.2
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "e1_ny_e2",
+          "label": "Jelöletlen 2",
+          "type": "raktar_jeloltlen",
+          "x": 8.5,
+          "y": 17.5,
+          "w": 5,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.2
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "e1_ny_e3",
+          "label": "Jelöletlen 3",
+          "type": "raktar_jeloltlen",
+          "x": 13.5,
+          "y": 17.5,
+          "w": 5,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.2
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "e1_ny_e4",
+          "label": "Jelöletlen 4",
+          "type": "raktar_jeloltlen",
+          "x": 18.5,
+          "y": 17.5,
+          "w": 4.5,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.2
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "e1_ny_e5",
+          "label": "Jelöletlen 5",
+          "type": "raktar_jeloltlen",
+          "x": 23,
+          "y": 17.5,
+          "w": 2.5,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "e1_ny_e6",
+          "label": "Jelöletlen 6",
+          "type": "raktar_jeloltlen",
+          "x": 25.5,
+          "y": 17.5,
+          "w": 2.5,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "e1_folyoso_ny",
+          "label": "Folyosó",
+          "type": "folyoso",
+          "x": 1,
+          "y": 25.5,
+          "w": 27,
+          "h": 4.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "e1_ny_d1",
+          "label": "Jelöletlen nagy terem",
+          "type": "raktar_jeloltlen",
+          "x": 2.5,
+          "y": 30,
+          "w": 16.5,
+          "h": 8.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "e1_ny_d2",
+          "label": "Jelöletlen terem",
+          "type": "raktar_jeloltlen",
+          "x": 19,
+          "y": 30,
+          "w": 9,
+          "h": 8.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "kiskonyvtar",
+          "label": "Kiskönyvtár",
+          "type": "terem",
+          "x": 28,
+          "y": 30.5,
+          "w": 3.5,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "n",
+              "offset": 0.5,
+              "width": 1.2
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "konyvtar",
+          "label": "Könyvtár",
+          "type": "terem",
+          "x": 31.5,
+          "y": 30.5,
+          "w": 9,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "n",
+              "offset": 0.5,
+              "width": 1.6
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "e1_varakozo_ny",
+          "label": "Várakozó",
+          "type": "varakozo",
+          "x": 28,
+          "y": 23,
+          "w": 9,
+          "h": 7.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "diszterem",
+          "label": "Díszterem",
+          "type": "terem",
+          "x": 33,
+          "y": 6,
+          "w": 10.5,
+          "h": 17,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 2.2
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "e1_disz_eszak",
+          "label": "Díszterem feletti terek",
+          "type": "raktar_jeloltlen",
+          "x": 33,
+          "y": 0,
+          "w": 10.5,
+          "h": 6,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "e1_lepcso_disz",
+          "label": "Hátsó lépcső",
+          "type": "lepcso",
+          "x": 43.5,
+          "y": 6,
+          "w": 5.5,
+          "h": 6,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "e1_lepcso_kozponti",
+          "label": "Központi lépcső",
+          "type": "lepcso",
+          "x": 37,
+          "y": 23,
+          "w": 6.5,
+          "h": 7,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "e1_varakozo_kozep_d",
+          "label": "Várakozó",
+          "type": "varakozo",
+          "x": 40.5,
+          "y": 30,
+          "w": 3,
+          "h": 8.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "t102",
+          "label": "102",
+          "type": "terem",
+          "x": 43.5,
+          "y": 25.5,
+          "w": 6.5,
+          "h": 8.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "t103",
+          "label": "103",
+          "type": "terem",
+          "x": 50,
+          "y": 25.5,
+          "w": 6.5,
+          "h": 8.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "t104",
+          "label": "104",
+          "type": "terem",
+          "x": 56.5,
+          "y": 25.5,
+          "w": 6.5,
+          "h": 8.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "e1_folyoso_d",
+          "label": "Folyosó",
+          "type": "folyoso",
+          "x": 43.5,
+          "y": 34,
+          "w": 19.5,
+          "h": 4.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "e1_ures_kozep",
+          "label": "Üres / beugró",
+          "type": "raktar_jeloltlen",
+          "x": 63,
+          "y": 25.5,
+          "w": 4,
+          "h": 5.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "e1_varakozo_k",
+          "label": "Várakozó",
+          "type": "varakozo",
+          "x": 63,
+          "y": 31,
+          "w": 11,
+          "h": 7.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "e1_torna_legter",
+          "label": "Tornaterem légtere (nem járható)",
+          "type": "nem_jatszhato",
+          "x": 67,
+          "y": 9,
+          "w": 10.5,
+          "h": 14,
+          "playable": false,
+          "walkable": false,
+          "group": null,
+          "doors": [],
+          "note": "A tornaterem felső légtere"
+        },
+        {
+          "id": "e1_lepcso_kozepkelet",
+          "label": "Közép-keleti lépcső",
+          "type": "lepcso",
+          "x": 67,
+          "y": 23,
+          "w": 7,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "t106",
+          "label": "106",
+          "type": "terem",
+          "x": 74,
+          "y": 23,
+          "w": 7.5,
+          "h": 7.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "w",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "t105",
+          "label": "105",
+          "type": "terem",
+          "x": 74,
+          "y": 30.5,
+          "w": 7.5,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "w",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "e1_lepcso_kelet",
+          "label": "Keleti kis lépcső",
+          "type": "lepcso",
+          "x": 81.5,
+          "y": 23,
+          "w": 3.5,
+          "h": 5.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "e1_ures_kelet",
+          "label": "Jelöletlen tér",
+          "type": "raktar_jeloltlen",
+          "x": 85,
+          "y": 23,
+          "w": 5,
+          "h": 5.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "e1_folyoso_k",
+          "label": "Folyosó",
+          "type": "folyoso",
+          "x": 81.5,
+          "y": 28.5,
+          "w": 8.5,
+          "h": 2,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "e1_varakozo_labor_elott",
+          "label": "Várakozó",
+          "type": "varakozo",
+          "x": 90,
+          "y": 23,
+          "w": 5.5,
+          "h": 7.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "labor_varakozo",
+          "label": "Labor várakozó",
+          "type": "varakozo",
+          "x": 86.5,
+          "y": 19,
+          "w": 6.5,
+          "h": 4,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "e1_labor_mellett",
+          "label": "Kis helyiség",
+          "type": "raktar_jeloltlen",
+          "x": 93,
+          "y": 19,
+          "w": 4.5,
+          "h": 4,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "labor1",
+          "label": "Labor 1",
+          "type": "terem",
+          "x": 86.5,
+          "y": 10,
+          "w": 5,
+          "h": 9,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "labor2",
+          "label": "Labor 2",
+          "type": "terem",
+          "x": 91.5,
+          "y": 10,
+          "w": 6,
+          "h": 9,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "szt3",
+          "label": "Szt-3",
+          "type": "terem",
+          "x": 81.5,
+          "y": 30.5,
+          "w": 8,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "n",
+              "offset": 0.5,
+              "width": 1.5
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "szt1",
+          "label": "Szt-1",
+          "type": "terem",
+          "x": 89.5,
+          "y": 30.5,
+          "w": 8,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "n",
+              "offset": 0.5,
+              "width": 1.5
+            }
+          ],
+          "note": ""
+        }
+      ]
+    },
+    "emelet2": {
+      "id": "emelet2",
+      "name": "2. emelet",
+      "rooms": [
+        {
+          "id": "okostanterem1",
+          "label": "Okostanterem",
+          "type": "terem",
+          "x": 2,
+          "y": 17.5,
+          "w": 10,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.6
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "okostanterem2",
+          "label": "Okostanterem",
+          "type": "terem",
+          "x": 12,
+          "y": 17.5,
+          "w": 10,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.6
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "e2_bufe_e1",
+          "label": "Kiszolgáló fülke 1",
+          "type": "raktar_jeloltlen",
+          "x": 22,
+          "y": 17.5,
+          "w": 2.5,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1
+            }
+          ],
+          "note": "Opcionális automatahely / falmelléki fülke"
+        },
+        {
+          "id": "e2_bufe_e2",
+          "label": "Kiszolgáló fülke 2",
+          "type": "raktar_jeloltlen",
+          "x": 24.5,
+          "y": 17.5,
+          "w": 2.5,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1
+            }
+          ],
+          "note": "Opcionális automatahely / falmelléki fülke"
+        },
+        {
+          "id": "e2_varakozo_e",
+          "label": "Előtér / tároló",
+          "type": "raktar_jeloltlen",
+          "x": 27,
+          "y": 19.5,
+          "w": 6.5,
+          "h": 6,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "e2_folyoso_ny",
+          "label": "Folyosó",
+          "type": "folyoso",
+          "x": 0.5,
+          "y": 25.5,
+          "w": 21.5,
+          "h": 5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "bufe_uloh",
+          "label": "Büfé ülőhelyek",
+          "type": "bufe_seating",
+          "x": 22,
+          "y": 25.5,
+          "w": 5,
+          "h": 5,
+          "playable": true,
+          "walkable": true,
+          "group": "bufe",
+          "doors": [
+            {
+              "side": "w",
+              "offset": 0.5,
+              "width": 1.8
+            },
+            {
+              "side": "e",
+              "offset": 0.5,
+              "width": 1.8
+            },
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.6
+            }
+          ],
+          "note": "Átjárható folyosórész asztalokkal és ülőhelyekkel — a büféhez tartozik!"
+        },
+        {
+          "id": "e2_varakozo_ny",
+          "label": "Várakozó",
+          "type": "varakozo",
+          "x": 27,
+          "y": 25.5,
+          "w": 10,
+          "h": 5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": "Fő forgalmi csomópont a lépcső mellett!"
+        },
+        {
+          "id": "padlaster1",
+          "label": "Padlástér",
+          "type": "terem",
+          "x": 2,
+          "y": 30.5,
+          "w": 10,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "n",
+              "offset": 0.5,
+              "width": 1.6
+            }
+          ],
+          "note": "Potenciális nagy bővítés (1. szintű fejlesztés)"
+        },
+        {
+          "id": "padlaster2",
+          "label": "Padlástér",
+          "type": "terem",
+          "x": 12,
+          "y": 30.5,
+          "w": 10,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "n",
+              "offset": 0.5,
+              "width": 1.6
+            }
+          ],
+          "note": "Potenciális nagy bővítés (1. szintű fejlesztés)"
+        },
+        {
+          "id": "bufe",
+          "label": "Büfé",
+          "type": "bufe",
+          "x": 22,
+          "y": 30.5,
+          "w": 5,
+          "h": 4,
+          "playable": true,
+          "walkable": true,
+          "group": "bufe",
+          "doors": [
+            {
+              "side": "n",
+              "offset": 0.5,
+              "width": 1.8
+            },
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": "Valódi kiszolgáló pult / bolt helyiség a Padlástér és a 213 között, ajtóval felfelé a folyosóra!"
+        },
+        {
+          "id": "bufe_raktar",
+          "label": "Büfé raktár",
+          "type": "bufe_storage",
+          "x": 22,
+          "y": 34.5,
+          "w": 5,
+          "h": 4,
+          "playable": true,
+          "walkable": true,
+          "group": "bufe",
+          "doors": [
+            {
+              "side": "n",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": "Háttér / hűtők / előkészítő zóna közvetlenül a büfé alatt"
+        },
+        {
+          "id": "t213",
+          "label": "213",
+          "type": "terem",
+          "x": 27,
+          "y": 30.5,
+          "w": 6.5,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "n",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "t201",
+          "label": "201",
+          "type": "terem",
+          "x": 33.5,
+          "y": 30.5,
+          "w": 7,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "e",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "e2_disz_ures",
+          "label": "Díszterem feletti tér (nem járható)",
+          "type": "nem_jatszhato",
+          "x": 33.5,
+          "y": 0,
+          "w": 10.5,
+          "h": 23,
+          "playable": false,
+          "walkable": false,
+          "group": null,
+          "doors": [],
+          "note": "Nem járható felső légtér"
+        },
+        {
+          "id": "e2_lepcso_hatso",
+          "label": "Hátsó lépcső",
+          "type": "lepcso",
+          "x": 44,
+          "y": 5,
+          "w": 6,
+          "h": 6.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "e2_lepcso_kozponti",
+          "label": "Központi lépcső",
+          "type": "lepcso",
+          "x": 37,
+          "y": 23,
+          "w": 7,
+          "h": 7,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "e2_varakozo_kozep_d",
+          "label": "Várakozó",
+          "type": "varakozo",
+          "x": 40.5,
+          "y": 30,
+          "w": 3.5,
+          "h": 8.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "t202",
+          "label": "202",
+          "type": "terem",
+          "x": 44,
+          "y": 25.5,
+          "w": 6.8,
+          "h": 8.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "t203",
+          "label": "203",
+          "type": "terem",
+          "x": 50.8,
+          "y": 25.5,
+          "w": 6.6,
+          "h": 8.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "t204",
+          "label": "204",
+          "type": "terem",
+          "x": 57.4,
+          "y": 25.5,
+          "w": 6.6,
+          "h": 8.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "s",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "e2_varakozo_d",
+          "label": "Várakozó",
+          "type": "varakozo",
+          "x": 44,
+          "y": 34,
+          "w": 20,
+          "h": 4.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "e2_ures_kozep",
+          "label": "Üres / beugró",
+          "type": "raktar_jeloltlen",
+          "x": 64,
+          "y": 25.5,
+          "w": 4,
+          "h": 5.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "e2_varakozo_k",
+          "label": "Várakozó",
+          "type": "varakozo",
+          "x": 64,
+          "y": 31,
+          "w": 11.5,
+          "h": 7.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "e2_torna_legter",
+          "label": "Tornaterem légtere (nem járható)",
+          "type": "nem_jatszhato",
+          "x": 68,
+          "y": 9,
+          "w": 10.5,
+          "h": 14,
+          "playable": false,
+          "walkable": false,
+          "group": null,
+          "doors": [],
+          "note": "Nem járható légtér"
+        },
+        {
+          "id": "e2_akna",
+          "label": "Lezárt akna / vonalkázott tér",
+          "type": "nem_jatszhato",
+          "x": 68,
+          "y": 25.5,
+          "w": 3.5,
+          "h": 4.5,
+          "playable": false,
+          "walkable": false,
+          "group": null,
+          "doors": [],
+          "note": "Lezárt akna"
+        },
+        {
+          "id": "e2_lepcso_kozepkelet",
+          "label": "Közép-keleti lépcső",
+          "type": "lepcso",
+          "x": 68,
+          "y": 23,
+          "w": 7.5,
+          "h": 5.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "t206",
+          "label": "206",
+          "type": "terem",
+          "x": 75.5,
+          "y": 23,
+          "w": 7.5,
+          "h": 7.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "w",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "tantal",
+          "label": "Tantál",
+          "type": "terem",
+          "x": 75.5,
+          "y": 30.5,
+          "w": 7.5,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "w",
+              "offset": 0.5,
+              "width": 1.4
+            }
+          ],
+          "note": "A feltöltött alaprajzon „Tantál”-ként szerepel — érdemes ellenőrizni, nem elírás-e!"
+        },
+        {
+          "id": "e2_lepcso_kelet",
+          "label": "Keleti kis lépcső",
+          "type": "lepcso",
+          "x": 83,
+          "y": 23,
+          "w": 3.5,
+          "h": 5.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "e2_varakozo_kelet",
+          "label": "Várakozó",
+          "type": "varakozo",
+          "x": 83,
+          "y": 26,
+          "w": 9,
+          "h": 4.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [],
+          "note": ""
+        },
+        {
+          "id": "media",
+          "label": "Média",
+          "type": "terem",
+          "x": 83,
+          "y": 30.5,
+          "w": 9,
+          "h": 8,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "n",
+              "offset": 0.5,
+              "width": 1.5
+            }
+          ],
+          "note": ""
+        },
+        {
+          "id": "szt2",
+          "label": "Szt-2",
+          "type": "terem",
+          "x": 92,
+          "y": 26,
+          "w": 7.5,
+          "h": 12.5,
+          "playable": true,
+          "walkable": true,
+          "group": null,
+          "doors": [
+            {
+              "side": "w",
+              "offset": 0.5,
+              "width": 1.5
+            }
+          ],
+          "note": ""
+        }
+      ]
+    }
+  }
+}

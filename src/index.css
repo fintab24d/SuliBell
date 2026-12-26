@@ -8847,6 +8847,9 @@ html.cursor-on .dodgescreen.is-play canvas {
   gap: 18px;
   align-content: start;
 }
+.gamestore-page.is-detail {
+  max-width: 1280px;
+}
 .gamestore-hdr-left {
   display: flex;
   align-items: center;
@@ -9192,8 +9195,15 @@ html.cursor-on .dodgescreen.is-play canvas {
 }
 .gamestore-stage:fullscreen {
   background: var(--bg);
-  padding: 16px;
-  align-content: center;
+  padding: 12px;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100dvh;
+  align-content: stretch;
+}
+.gamestore-stage:fullscreen .gamestore-stage-frame {
+  height: 100%;
+  aspect-ratio: auto;
 }
 .gamestore-stage-head {
   display: flex;
@@ -9202,10 +9212,25 @@ html.cursor-on .dodgescreen.is-play canvas {
   gap: 10px;
   flex-wrap: wrap;
 }
+.gamestore-stage-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.gamestore-stage-actions a {
+  text-decoration: none;
+}
 .gamestore-stage-title {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.gamestore-stage-logo {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  display: block;
 }
 .gamestore-stage-title small {
   color: var(--mut);
@@ -9218,6 +9243,10 @@ html.cursor-on .dodgescreen.is-play canvas {
   border-radius: 14px;
   overflow: hidden;
   background: #060916;
+}
+.gamestore-stage-frame.is-live {
+  aspect-ratio: auto;
+  height: clamp(660px, 78dvh, 860px);
 }
 .gamestore-iframe {
   width: 100%;
