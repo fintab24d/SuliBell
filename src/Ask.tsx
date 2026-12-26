@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState, type FormEvent } from 'react'
 import HexCica, { HEX_MOOD_META, type HexMood } from './HexCica'
+import { HexDock, HexHeaderPet, useHexAsleep, useHexSay, useHexStage } from './HexPet'
 import { supabase, SCHOOL_SLUG } from './lib/supabase'
 
 type Msg = { role: 'user' | 'model'; text: string }
@@ -22,6 +23,7 @@ export interface AskProps {
 /**
  * Hex Cica – a SuliBell élő kabalája és AI-asszisztense.
  * Órarend, SuliRádió és az AI-válaszadás alapján automatikusan váltja az animációit.
+ * Ahol a gép bírja, 3D-s, simogatható cica ül a sarokban (HexPet); máshol a rajzolt (SVG) változat marad.
  */
 const Ask = memo(function Ask({
   hexEnabled = false,
@@ -43,17 +45,27 @@ const Ask = memo(function Ask({
   const [lessonAlt, setLessonAlt] = useState(false)
   const [manualMood, setManualMood] = useState<HexMood | 'auto'>('auto')
   const end = useRef<HTMLDivElement>(null)
+  const stage = useHexStage(hexEnabled)
+  const [say, talk] = useHexSay(stage)
+  const asleep = useHexAsleep(stage)
+  const field = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' })
   }, [msgs, busy, open])
 
-  // Oldalra belépéskor ~5 másodpercig integet és köszön egyet
+  // Oldalra belépéskor ~5 másodpercig integet és köszön egyet (a 3D-s cica a megérkezésekor kezdi)
   useEffect(() => {
     if (!hexEnabled) return
+    if (stage) setIntroWave(true)
     const t = window.setTimeout(() => setIntroWave(false), 5200)
     return () => window.clearTimeout(t)
-  }, [hexEnabled])
+  }, [hexEnabled, stage])
+
+  // A 3D-s cica odafigyel, amíg gépelnek neki
+  useEffect(() => {
+    if (open && q) stage?.watch(field.current)
+  }, [open, q, stage])
 
   // Óra közben váltakozik a könyvolvasás és a füzetbe írás között
   useEffect(() => {
@@ -91,7 +103,14 @@ const Ask = memo(function Ask({
         ? `SuliDJ • ${radioTitle}`
         : (activeMood === 'read' || activeMood === 'write') && currentLabel
           ? `${currentLabel} • ${moodMeta.status}`
-          : moodMeta.status
+          : activeMood === 'sleep' && stage && !asleep
+            ? HEX_MOOD_META.wave.status
+            : moodMeta.status
+
+  // A tesztlaborban az alvás gombra a 3D-s cica rögtön elalszik (magától csak nyugalomban szunnyadna el)
+  useEffect(() => {
+    if (effectiveManual === 'sleep') stage?.nap()
+  }, [effectiveManual, stage])
 
   const setMoodSelection = (next: HexMood | 'auto') => {
     if (!sandbox) return
@@ -131,6 +150,7 @@ const Ask = memo(function Ask({
     }
     setMsgs(m => [...m, { role: 'model', text: answer }])
     setBusy(false)
+    stage?.cheer()
   }
 
   const submit = (e: FormEvent) => {
@@ -190,30 +210,36 @@ const Ask = memo(function Ask({
 
   return (
     <>
-      {introWave && !open && (
-        <div className="hex-greet" role="status" onClick={toggleOpen}>
-          Szia! Hex Cica vagyok 🔔
-        </div>
+      {stage ? (
+        <HexDock stage={stage} say={say} talk={talk} mood={activeMood} open={open} lesson={phase === 'lesson'} greet={introWave} onToggle={toggleOpen} />
+      ) : (
+        <>
+          {introWave && !open && (
+            <div className="hex-greet" role="status" onClick={toggleOpen}>
+              Szia! Hex Cica vagyok 🔔
+            </div>
+          )}
+
+          <button
+            className={`askfab hex-fab hex-fab-${activeMood}`}
+            onClick={toggleOpen}
+            aria-expanded={open}
+            aria-label={open ? 'Hex Cica bezárása' : 'Hex Cica megnyitása'}
+          >
+            <HexCica mood={activeMood} size={78} paused={open} className="hex-fab-svg" />
+            <span className="hex-fab-txt">{open ? '✕' : 'Hex Cica'}</span>
+          </button>
+        </>
       )}
 
-      <button
-        className={`askfab hex-fab hex-fab-${activeMood}`}
-        onClick={toggleOpen}
-        aria-expanded={open}
-        aria-label={open ? 'Hex Cica bezárása' : 'Hex Cica megnyitása'}
-      >
-        <HexCica mood={activeMood} size={78} paused={open} className="hex-fab-svg" />
-        <span className="hex-fab-txt">{open ? '✕' : 'Hex Cica'}</span>
-      </button>
-
       {open && (
-        <section className="askbox hex-box" role="dialog" aria-label="Hex Cica asszisztens">
+        <section className={`askbox hex-box${stage ? ' is-3d' : ''}`} role="dialog" aria-label="Hex Cica asszisztens">
           <header className="hex-hdr">
             <div className="hex-hdr-top">
-              <HexCica mood={activeMood} size={76} className="hex-hdr-svg" />
+              {stage ? <HexHeaderPet stage={stage} /> : <HexCica mood={activeMood} size={76} className="hex-hdr-svg" />}
               <div className="hex-hdr-info">
                 <b>Hex Cica</b>
-                <small>{statusText}</small>
+                <small>{say?.t ?? statusText}</small>
               </div>
               <button type="button" className="hex-close" onClick={() => setOpen(false)} aria-label="Bezárás">
                 ✕
@@ -274,6 +300,7 @@ const Ask = memo(function Ask({
               </div>
               <form onSubmit={submit}>
                 <input
+                  ref={field}
                   value={q}
                   maxLength={400}
                   onChange={e => setQ(e.target.value)}

@@ -68,7 +68,7 @@ export const BETA_FEATURES: readonly BetaFeatureDef[] = [
     id: 'hex-cica',
     icon: '🐱',
     title: 'Hex Cica – élő kabala és AI-asszisztens',
-    desc: 'Animált 2D vektoros SuliBell kabalacica a jobb alsó sarokban, amely követi az órákat, a szünetet és a SuliRádiót, valamint AI-asszisztensként válaszol a kérdésekre.',
+    desc: 'Élő, szőrös 3D-s SuliBell kabalacica a jobb alsó sarokban: simogatható, játszani lehet vele, követi az órákat, a szünetet és a SuliRádiót, és AI-asszisztensként válaszol a kérdésekre. Gyenge gépen és Potato módban a rajzolt változata látszik.',
     addedVer: '5.22',
     defaultLive: false,
   },
