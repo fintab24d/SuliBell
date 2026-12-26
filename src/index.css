@@ -9246,7 +9246,7 @@ html.cursor-on .dodgescreen.is-play canvas {
 }
 .gamestore-stage-frame.is-live {
   aspect-ratio: auto;
-  height: clamp(660px, 78dvh, 860px);
+  height: clamp(690px, 78dvh, 860px);
 }
 .gamestore-iframe {
   width: 100%;
@@ -9413,6 +9413,16 @@ html.cursor-on .dodgescreen.is-play canvas {
 html[data-theme="light"] .gamestore-badge.status.coming_soon {
   color: #7c4d00;
   background: rgba(255, 176, 46, 0.24);
+}
+html[data-theme="light"] .gamestore-detail-pills .gamestore-badge.status.beta,
+html[data-theme="light"] .gamestore-hero-tags .gamestore-badge.status.beta {
+  color: #4f2aa8;
+  background: rgba(138, 92, 255, 0.18);
+}
+html[data-theme="light"] .gamestore-detail-pills .gamestore-badge.status.live,
+html[data-theme="light"] .gamestore-hero-tags .gamestore-badge.status.live {
+  color: #0b6e33;
+  background: rgba(0, 168, 68, 0.18);
 }
 html[data-theme="light"] .gamestore-hype-btn.on {
   color: #7c4d00;

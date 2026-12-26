@@ -299,7 +299,9 @@ function GameCard({
         ? '💻 Gépen játszható • Részletek →'
         : game.status === 'live' && game.playUrl
           ? 'Játék indítása →'
-          : 'Játékoldal →'
+          : game.status === 'beta' && game.playUrl
+            ? 'Béta kipróbálása →'
+            : 'Játékoldal →'
 
   return (
     <article
@@ -567,7 +569,11 @@ export default function GameStorePage() {
                   className="cta"
                   onClick={e => navigateTo(featured.slug, e)}
                 >
-                  {featured.status === 'live' ? '🎮 Játék indítása →' : 'Játékoldal megnyitása →'}
+                  {featured.status === 'live'
+                    ? '🎮 Játék indítása →'
+                    : featured.status === 'beta' && featured.playUrl
+                      ? '🎮 Béta kipróbálása →'
+                      : 'Játékoldal megnyitása →'}
                 </a>
                 {featured.status === 'coming_soon' && (
                   <button

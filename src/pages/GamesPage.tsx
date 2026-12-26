@@ -69,7 +69,7 @@ const GamesPage = memo(function GamesPage({
               <div className="tag" style={{ marginBottom: 6 }}>🕹️ SuliBell Játéktár</div>
               <h3 style={{ margin: '0 0 6px', fontSize: '1.08rem' }}>Nagyobb PC-s &amp; mobilos játékok</h3>
               <p className="meta" style={{ margin: '0 0 12px' }}>
-                Fedezd fel a külön oldalakon futó nagyobb játékokat (köztük a készülő Suli-Frontot) és a telefonos appba szánt címeket!
+                Fedezd fel a külön oldalakon futó nagyobb játékokat (köztük a Suli-Frontot és a Büfé Tycoont) és a telefonos appba szánt címeket!
               </p>
               <a className="cta" href="/jatektar" style={{ textDecoration: 'none', display: 'inline-flex' }}>
                 Játéktár megnyitása →

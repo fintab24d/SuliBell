@@ -1,0 +1,359 @@
+{
+  "meta": {
+    "schema": "sulibell-school-map-v1",
+    "scale": "1 unit ≈ 1.5 m (játékra stilizálva)",
+    "gridWidth": 100,
+    "gridHeight": 40,
+    "exportedAt": "2026-12-25T22:42:54.607Z",
+    "cropBounds": {
+      "x": 0,
+      "y": 16,
+      "w": 44,
+      "h": 24
+    },
+    "saveId": -1937198672
+  },
+  "mode": "bufe_tycoon_cutout",
+  "sourceFloor": "emelet2",
+  "gameplayAnchors": {
+    "studentSpawn": "e2_lepcso_kozponti",
+    "hub": "bufe",
+    "seatingCorridor": "bufe_uloh",
+    "storage": "bufe_raktar",
+    "expandableRooms": [
+      "padlaster1",
+      "padlaster2"
+    ]
+  },
+  "rooms": [
+    {
+      "id": "okostanterem1",
+      "label": "Okostanterem",
+      "type": "terem",
+      "x": 2,
+      "y": 17.5,
+      "w": 10,
+      "h": 8,
+      "playable": true,
+      "walkable": true,
+      "group": null,
+      "doors": [
+        {
+          "side": "s",
+          "offset": 0.5,
+          "width": 1.6
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "okostanterem2",
+      "label": "Okostanterem",
+      "type": "terem",
+      "x": 12,
+      "y": 17.5,
+      "w": 10,
+      "h": 8,
+      "playable": true,
+      "walkable": true,
+      "group": null,
+      "doors": [
+        {
+          "side": "s",
+          "offset": 0.5,
+          "width": 1.6
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "e2_mosdo_1",
+      "label": "Lánymosdó",
+      "type": "mosdo",
+      "x": 22,
+      "y": 17.5,
+      "w": 2.5,
+      "h": 8,
+      "playable": true,
+      "walkable": true,
+      "group": null,
+      "doors": [
+        {
+          "side": "s",
+          "offset": 0.5,
+          "width": 1
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "e2_mosdo_2",
+      "label": "Fiúmosdó",
+      "type": "mosdo",
+      "x": 24.5,
+      "y": 17.5,
+      "w": 2.5,
+      "h": 8,
+      "playable": true,
+      "walkable": true,
+      "group": null,
+      "doors": [
+        {
+          "side": "s",
+          "offset": 0.5,
+          "width": 1
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "e2_varakozo_e",
+      "label": "Előtér / tároló",
+      "type": "raktar_jeloltlen",
+      "x": 27,
+      "y": 19.5,
+      "w": 6.5,
+      "h": 6,
+      "playable": true,
+      "walkable": true,
+      "group": null,
+      "doors": [],
+      "note": ""
+    },
+    {
+      "id": "e2_folyoso_ny",
+      "label": "Folyosó",
+      "type": "folyoso",
+      "x": 0.5,
+      "y": 25.5,
+      "w": 21.5,
+      "h": 5,
+      "playable": true,
+      "walkable": true,
+      "group": null,
+      "doors": [],
+      "note": ""
+    },
+    {
+      "id": "bufe_uloh",
+      "label": "Büfé ülőhelyek",
+      "type": "bufe_seating",
+      "x": 22,
+      "y": 25.5,
+      "w": 5,
+      "h": 5,
+      "playable": true,
+      "walkable": true,
+      "group": "bufe",
+      "doors": [
+        {
+          "side": "w",
+          "offset": 0.5,
+          "width": 1.8
+        },
+        {
+          "side": "e",
+          "offset": 0.5,
+          "width": 1.8
+        },
+        {
+          "side": "s",
+          "offset": 0.5,
+          "width": 1.6
+        },
+        {
+          "side": "n",
+          "offset": 0.25,
+          "width": 1
+        },
+        {
+          "side": "n",
+          "offset": 0.75,
+          "width": 1
+        }
+      ],
+      "note": "Átjárható folyosórész asztalokkal és ülőhelyekkel — a büféhez tartozik!"
+    },
+    {
+      "id": "e2_varakozo_ny",
+      "label": "Várakozó",
+      "type": "varakozo",
+      "x": 27,
+      "y": 25.5,
+      "w": 10,
+      "h": 5,
+      "playable": true,
+      "walkable": true,
+      "group": null,
+      "doors": [],
+      "note": "Fő forgalmi csomópont a lépcső mellett!"
+    },
+    {
+      "id": "padlaster1",
+      "label": "Padlástér",
+      "type": "terem",
+      "x": 2,
+      "y": 30.5,
+      "w": 10,
+      "h": 8,
+      "playable": true,
+      "walkable": true,
+      "group": null,
+      "doors": [
+        {
+          "side": "n",
+          "offset": 0.5,
+          "width": 1.6
+        }
+      ],
+      "note": "Potenciális nagy bővítés (1. szintű fejlesztés)"
+    },
+    {
+      "id": "padlaster2",
+      "label": "Padlástér",
+      "type": "terem",
+      "x": 12,
+      "y": 30.5,
+      "w": 10,
+      "h": 8,
+      "playable": true,
+      "walkable": true,
+      "group": null,
+      "doors": [
+        {
+          "side": "n",
+          "offset": 0.5,
+          "width": 1.6
+        }
+      ],
+      "note": "Potenciális nagy bővítés (1. szintű fejlesztés)"
+    },
+    {
+      "id": "bufe",
+      "label": "Büfé",
+      "type": "bufe",
+      "x": 22,
+      "y": 30.5,
+      "w": 5,
+      "h": 4,
+      "playable": true,
+      "walkable": true,
+      "group": "bufe",
+      "doors": [
+        {
+          "side": "n",
+          "offset": 0.5,
+          "width": 1.8
+        },
+        {
+          "side": "s",
+          "offset": 0.5,
+          "width": 1.4
+        }
+      ],
+      "note": "Valódi kiszolgáló pult / bolt helyiség a Padlástér és a 213 között, ajtóval felfelé a folyosóra!"
+    },
+    {
+      "id": "bufe_raktar",
+      "label": "Büfé raktár",
+      "type": "bufe_storage",
+      "x": 22,
+      "y": 34.5,
+      "w": 5,
+      "h": 4,
+      "playable": true,
+      "walkable": true,
+      "group": "bufe",
+      "doors": [
+        {
+          "side": "n",
+          "offset": 0.5,
+          "width": 1.4
+        }
+      ],
+      "note": "Háttér / hűtők / előkészítő zóna közvetlenül a büfé alatt"
+    },
+    {
+      "id": "t213",
+      "label": "213",
+      "type": "terem",
+      "x": 27,
+      "y": 30.5,
+      "w": 6.5,
+      "h": 8,
+      "playable": true,
+      "walkable": true,
+      "group": null,
+      "doors": [
+        {
+          "side": "n",
+          "offset": 0.5,
+          "width": 1.4
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "t201",
+      "label": "201",
+      "type": "terem",
+      "x": 33.5,
+      "y": 30.5,
+      "w": 7,
+      "h": 8,
+      "playable": true,
+      "walkable": true,
+      "group": null,
+      "doors": [
+        {
+          "side": "e",
+          "offset": 0.5,
+          "width": 1.4
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "e2_disz_ures",
+      "label": "Díszterem feletti tér (nem járható)",
+      "type": "nem_jatszhato",
+      "x": 33.5,
+      "y": 0,
+      "w": 10.5,
+      "h": 23,
+      "playable": false,
+      "walkable": false,
+      "group": null,
+      "doors": [],
+      "note": "Nem járható felső légtér"
+    },
+    {
+      "id": "e2_lepcso_kozponti",
+      "label": "Központi lépcső",
+      "type": "lepcso",
+      "x": 37,
+      "y": 23,
+      "w": 7,
+      "h": 7,
+      "playable": true,
+      "walkable": true,
+      "group": null,
+      "doors": [],
+      "note": ""
+    },
+    {
+      "id": "e2_varakozo_kozep_d",
+      "label": "Várakozó",
+      "type": "varakozo",
+      "x": 40.5,
+      "y": 30,
+      "w": 3.5,
+      "h": 8.5,
+      "playable": true,
+      "walkable": true,
+      "group": null,
+      "doors": [],
+      "note": ""
+    }
+  ]
+}
