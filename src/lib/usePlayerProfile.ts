@@ -291,8 +291,9 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
     const expectedDigits: 4 | 6 = adminStatus.requires2fa ? 6 : 4
     const cleanPin = sanitizePinInput(rawPin, 6)
     const needsPin = !validation.valid || !hasPin
-    const pinValid = isValidPin(cleanPin, adminStatus.requires2fa ? 6 : '4or6')
-    if ((cleanPin && !pinValid) || (needsPin && !isValidPin(cleanPin, expectedDigits))) {
+    const allowedPinMode: 6 | '4or6' = adminStatus.requires2fa ? 6 : '4or6'
+    const pinValid = isValidPin(cleanPin, allowedPinMode)
+    if ((cleanPin && !pinValid) || (needsPin && !pinValid)) {
       const msg = expectedDigits === 6
         ? 'Admin, Moderátor, Tesztelő és Tulajdonos ranghoz pontosan 6 számjegyű PIN-kód kötelező!'
         : 'Adj meg egy pontosan 4 számjegyű PIN-kódot (pl. 4821)!'

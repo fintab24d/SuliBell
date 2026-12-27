@@ -166,8 +166,8 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
       window.setTimeout(() => pinInputRef.current?.focus(), 80)
       return
     }
-    if (res.code === 'twofa_adopt_required') {
-      setDraft(res.existingName || draft)
+    if (res.code === 'twofa_adopt_required' || res.code === 'pin_must_be_6') {
+      if (res.existingName) setDraft(res.existingName)
       setAdopt6Required(true)
       setPin('')
       window.setTimeout(() => pinInputRef.current?.focus(), 80)
