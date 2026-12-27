@@ -362,7 +362,9 @@ export function usePlayerProfile(schoolId?: string): PlayerProfileState {
               return { ok: false, code: 'pin_must_be_6', error: msg }
             }
             if (payload.error === 'session_required') {
-              const msg = 'A profil módosításához jelentkezz be újra PIN-nel és 2FA kóddal!'
+              const msg = adminStatus.requires2fa
+                ? 'A profil módosításához jelentkezz be újra PIN-nel és 2FA kóddal!'
+                : 'A profil módosításához előbb jelentkezz be a PIN-kódoddal!'
               setSaveError(msg)
               return { ok: false, code: 'session_required', error: msg }
             }
