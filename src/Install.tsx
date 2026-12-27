@@ -10,6 +10,8 @@ import { SCHOOL_SLUG, supabase } from './lib/supabase'
 import { trackPageVisit } from './lib/visits'
 
 const APP_CONFIG_CACHE_KEY = 'sulibell-app-config-cache'
+const ANDROID_GITHUB_REPO_URL = 'https://github.com/fintab24d/SuliBell-Android'
+const ANDROID_GITHUB_RELEASES_URL = 'https://github.com/fintab24d/SuliBell-Android/releases/latest'
 
 function loadCachedAppConfig(): AppRemoteConfig {
   try {
@@ -94,7 +96,10 @@ export default function Install() {
     setEv(null)
   }
   const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true
-  const showAndroidSection = !standalone && (android || cfg.showDesktopApk)
+  const showAndroidSection = !standalone
+  const releasesUrl = cfg.apkUrl.startsWith('https://github.com/')
+    ? cfg.apkUrl
+    : ANDROID_GITHUB_RELEASES_URL
 
   return (
     <main
@@ -111,15 +116,29 @@ export default function Install() {
 
         {showAndroidSection && (
           <>
-            {cfg.status === 'live' && (
+            {cfg.status === 'maintenance' ? (
+              <p>
+                <b>{cfg.maintenanceText}</b>
+              </p>
+            ) : (
               <>
                 <a
                   className="cta"
-                  href={cfg.apkUrl}
-                  download={cfg.apkUrl.startsWith('/') ? 'SuliBell.apk' : undefined}
+                  href={releasesUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   style={{ textDecoration: 'none' }}
                 >
-                  Android alkalmazás letöltése (APK)
+                  Letöltés GitHub Releases-ből
+                </a>
+                <a
+                  className="btn"
+                  href={ANDROID_GITHUB_REPO_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ textDecoration: 'none' }}
+                >
+                  GitHub oldal megnyitása (SuliBell-Android)
                 </a>
                 {(cfg.latestVersion || cfg.apkSizeLabel) && (
                   <p>
@@ -147,25 +166,39 @@ export default function Install() {
                     <div style={{ marginTop: 4 }}>{cfg.releaseNotes}</div>
                   </div>
                 )}
-                {cfg.installHint && <p>{cfg.installHint}</p>}
+                <div
+                  style={{
+                    width: '100%',
+                    textAlign: 'left',
+                    padding: '12px 14px',
+                    borderRadius: 12,
+                    border: '1px solid var(--line)',
+                    background: 'rgba(255,255,255,0.03)',
+                    fontSize: '0.92rem',
+                  }}
+                >
+                  <b>Android app letöltése és frissítése:</b>
+                  <ol style={{ margin: '8px 0 0', paddingLeft: 20 }}>
+                    <li>
+                      Nyisd meg a <b>GitHub Releases</b> oldalt a fenti gombbal (vagy a GitHub repóban a <b>Releases</b> részt).
+                    </li>
+                    <li>
+                      A legfrissebb kiadás alatt nyisd le az <b>Assets</b> részt, és töltsd le a <code>sulibell.apk</code> fájlt.
+                    </li>
+                    <li>
+                      Nyisd meg a letöltött fájlt a telefonodon, és koppints a <b>Telepítés</b> vagy <b>Frissítés</b> gombra — ha már fent van az app, nem kell letörölni az előző verziót.
+                    </li>
+                    <li>
+                      Ha a telefon első alkalommal kéri, engedélyezd a telepítést ebből a böngészőből (ismeretlen forrásból történő telepítés).
+                    </li>
+                  </ol>
+                </div>
                 {cfg.pwaEnabled && (
                   <p>
                     <small>Vagy telepítsd böngészős alkalmazásként:</small>
                   </p>
                 )}
               </>
-            )}
-
-            {cfg.status === 'maintenance' && (
-              <p>
-                <b>{cfg.maintenanceText}</b>
-              </p>
-            )}
-
-            {cfg.status === 'coming_soon' && (
-              <p>
-                <b>{cfg.comingSoonText}</b>
-              </p>
             )}
           </>
         )}
