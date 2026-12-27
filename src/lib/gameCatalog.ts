@@ -85,7 +85,7 @@ export const GAME_CATALOG: readonly GameCatalogItem[] = [
     tagline:
       'Vedd át a 2. emeleti büfé és az előtte lévő ülőhelyes folyosó irányítását, állíts fel pultokat és automatákat, és éld túl a szünetekben rázúduló diáktömeget!',
     description:
-      'Iskolai büfé- és logisztika-szimulátor a 2. emeleten! Tanóra alatt építs pultokat, automatákat és folyosói asztalokat, rendelj árut a raktárba, töltsd fel a készletet, állítsd be a kakaós csiga, a szendvics és az üdítő árát, vagy vegyél fel napi személyzetet.\n\nAmikor kicsöngetnek, hullámokban érkeznek a diákok a lépcső felől: figyelj a sorokra, az árakra és a tisztaságra, hogy magas maradjon az elégedettség! A játék folyamatosan ment a gépedre, és becsengetéskor egyetlen gombbal bármikor megállíthatod.',
+      'Iskolai büfé- és logisztika-szimulátor izometrikus nézetben, az iskola 2. emeletén! Tanóra alatt rendezd be a kiadópultot, a konyhát és az ülőhelyes folyosót, rendelj készterméket vagy friss alapanyagokat, állítsd be az árakat és az akciókat, vagy vegyél fel napi személyzetet.\n\nA nap hat tanórából, öt szünetből és hazamenetelből áll: figyeld a minitérképen a várható forgalmat, tartsd kézben a sorokat és a tisztaságot, hogy magas maradjon az elégedettség! A játék folyamatosan ment a gépedre, és bármikor megállíthatod.',
     platform: 'pc',
     status: 'beta',
     genre: '2D menedzsment, tycoon',
@@ -105,9 +105,9 @@ export const GAME_CATALOG: readonly GameCatalogItem[] = [
       { keys: 'P / Esc', action: 'Azonnali megállítás és mentés' },
     ],
     features: [
-      'Szabadon berendezhető 2. emeleti büfé, raktár és ülőhelyes folyosó',
-      'Árazás, raktárkészlet-feltöltés, napi személyzet és tisztaság',
-      'Automatikus helyi mentés napról napra és azonnali szüneteltetés',
+      'Izometrikus 2. emeleti büfé, kiadóablak, konyha, raktár és ülőhelyes folyosó',
+      'Teljes tanítási nap hat órával, akciókkal, friss készítéssel és személyzettel',
+      'Minitérkép, napi statisztika, folyamatos helyi mentés és azonnali szüneteltetés',
     ],
     playersLabel: '1 játékos',
     estSession: '5–15 perc (menthető)',
