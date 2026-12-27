@@ -1,0 +1,128 @@
+name: Automata frissítés-kijelző (deploy)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: 'Megjelenő frissítési üzenet (opcionális)'
+        required: false
+        default: 'Az oldal jelenleg frissül, kérjük várj néhány pillanatot…'
+
+jobs:
+  auto-maint:
+    name: Deploy frissítés-függöny ([frissites])
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      contains(github.event.head_commit.message, '[frissites]') ||
+      contains(github.event.head_commit.message, '[frissítés]') ||
+      contains(github.event.head_commit.message, '[maint]') ||
+      contains(github.event.head_commit.message, '[FRISSITES]') ||
+      contains(github.event.head_commit.message, '[FRISSÍTÉS]') ||
+      contains(github.event.head_commit.message, '[MAINT]')
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      TARGET_BUILD_ID: ${{ github.sha }}
+      MAINT_TEXT: ${{ github.event.inputs.reason || 'Az oldal jelenleg frissül, kérjük várj néhány pillanatot…' }}
+    steps:
+      - name: Frissítés-kijelző bekapcsolása
+        id: enable
+        run: |
+          node -e '
+            const fs = require("fs");
+            const url = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+            const key = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+            if (!url || !key) {
+              console.log("SUPABASE_URL vagy SUPABASE_SERVICE_ROLE_KEY secret nincs beállítva — kihagyva.");
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, "enabled=false\n");
+              process.exit(0);
+            }
+            const hdr = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
+            (async () => {
+              const sRes = await fetch(`${url}/rest/v1/schools?slug=eq.default&select=id&limit=1`, { headers: hdr });
+              if (!sRes.ok) throw new Error("schools lekérés hiba: " + sRes.status);
+              const rows = await sRes.json();
+              const schoolId = rows?.[0]?.id;
+              if (!schoolId) throw new Error("Nem található az alapértelmezett iskola (slug=default).");
+              const now = Date.now();
+              const payload = {
+                main: true,
+                tv: true,
+                text: (process.env.MAINT_TEXT || "").trim() || "Az oldal jelenleg frissül, kérjük várj néhány pillanatot…",
+                mainStartsAt: now + 10_000,
+                tvStartsAt: now + 10_000,
+                expiresAt: now + 240_000
+              };
+              await fetch(`${url}/rest/v1/announcements?school_id=eq.${schoolId}&text=like.__MAINT__*`, { method: "DELETE", headers: hdr });
+              const ins = await fetch(`${url}/rest/v1/announcements`, {
+                method: "POST",
+                headers: hdr,
+                body: JSON.stringify({ school_id: schoolId, text: "__MAINT__:" + JSON.stringify(payload), active_until: null })
+              });
+              if (!ins.ok) throw new Error("announcements írás hiba: " + ins.status);
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, `enabled=true\nschool_id=${schoolId}\n`);
+              console.log("Frissítés-kijelző bekapcsolva (4 perces vészfék lejárattal).");
+            })().catch(err => {
+              console.error(err);
+              fs.appendFileSync(process.env.GITHUB_OUTPUT, "enabled=false\n");
+            });
+          '
+
+      - name: Várakozás az új éles verzióra (/version.json)
+        if: steps.enable.outputs.enabled == 'true'
+        run: |
+          node -e '
+            const target = (process.env.TARGET_BUILD_ID || "").slice(0, 12);
+            const deadline = Date.now() + 180_000;
+            (async () => {
+              while (Date.now() < deadline) {
+                try {
+                  const r = await fetch(`https://sulibell.com/version.json?t=${Date.now()}`, { cache: "no-store" });
+                  if (r.ok) {
+                    const j = await r.json();
+                    if (j && j.buildId === target) {
+                      console.log("Az új verzió éles:", target);
+                      process.exit(0);
+                    }
+                    console.log("Még a régi build fut:", j?.buildId, "->", target);
+                  }
+                } catch {}
+                await new Promise(r => setTimeout(r, 5000));
+              }
+              console.log("Időtúllépés (180 mp) — vészfék kikapcsolja a frissítés-kijelzőt.");
+            })();
+          '
+
+      - name: Frissítés-kijelző kikapcsolása és újratöltés küldése
+        if: always() && steps.enable.outputs.enabled == 'true'
+        env:
+          SCHOOL_ID: ${{ steps.enable.outputs.school_id }}
+        run: |
+          node -e '
+            const url = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
+            const key = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+            const schoolId = process.env.SCHOOL_ID || "";
+            if (!url || !key || !schoolId) process.exit(0);
+            const hdr = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
+            (async () => {
+              const now = Date.now();
+              const payload = {
+                main: false,
+                tv: false,
+                text: (process.env.MAINT_TEXT || "").trim() || "Az oldal jelenleg frissül, kérjük várj néhány pillanatot…",
+                reloadAt: now
+              };
+              await fetch(`${url}/rest/v1/announcements?school_id=eq.${schoolId}&text=like.__MAINT__*`, { method: "DELETE", headers: hdr });
+              await fetch(`${url}/rest/v1/announcements`, {
+                method: "POST",
+                headers: hdr,
+                body: JSON.stringify({ school_id: schoolId, text: "__MAINT__:" + JSON.stringify(payload), active_until: null })
+              });
+              console.log("Frissítés-kijelző kikapcsolva, reloadAt elküldve:", now);
+            })().catch(err => console.error(err));
+          '

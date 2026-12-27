@@ -7152,6 +7152,52 @@ html.cursor-on .game-focus-wrap.is-open.is-compact .zen-clock-body {
 .maint-prep-inner .maint-test-actions {
   margin-top: 0;
 }
+
+.auto-update-banner {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: min(92vw, 600px);
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel) 92%, #05060d);
+  border: 1px solid color-mix(in srgb, var(--n-cyan, #2de2ff) 65%, transparent);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 0 18px -6px var(--n-cyan, #2de2ff);
+  color: var(--fg);
+  font-size: 0.9rem;
+  font-weight: 600;
+  backdrop-filter: blur(12px);
+}
+.auto-update-banner button {
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--n-cyan, #2de2ff) 70%, transparent);
+  background: color-mix(in srgb, var(--n-cyan, #2de2ff) 18%, transparent);
+  color: var(--fg);
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.auto-update-banner button:hover {
+  background: color-mix(in srgb, var(--n-cyan, #2de2ff) 32%, transparent);
+}
+@media (max-width: 560px) {
+  .auto-update-banner {
+    top: 10px;
+    padding: 9px 12px;
+    border-radius: 14px;
+    flex-direction: column;
+    gap: 8px;
+    text-align: center;
+    font-size: 0.84rem;
+  }
+}
 .maint-tester-link {
   display: inline-flex;
   align-items: center;

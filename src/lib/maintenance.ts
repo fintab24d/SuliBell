@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { isMaintExpired } from './autoUpdate'
 import { supabase } from './supabase'
 import { serverNowMs } from './serverTime'
+
+export { isMaintExpired }
 
 export const MAINT_PREFIX = '__MAINT__:'
 export const MAINT_PREP_MS = 10_000
@@ -15,6 +18,7 @@ export interface MaintState {
   mainStartsAt?: number
   tvStartsAt?: number
   reloadAt?: number
+  expiresAt?: number
 }
 
 export const DEFAULT_MAINT: MaintState = {
@@ -31,6 +35,7 @@ function normalize(p: any): MaintState {
   const r = Number(p?.reloadAt)
   const ms = Number(p?.mainStartsAt)
   const ts = Number(p?.tvStartsAt)
+  const ex = Number(p?.expiresAt)
   return {
     main: !!p?.main,
     tv: !!p?.tv,
@@ -38,6 +43,7 @@ function normalize(p: any): MaintState {
     mainStartsAt: p?.main && Number.isFinite(ms) && ms > 0 ? ms : undefined,
     tvStartsAt: p?.tv && Number.isFinite(ts) && ts > 0 ? ts : undefined,
     reloadAt: Number.isFinite(r) && r > 0 ? r : undefined,
+    expiresAt: Number.isFinite(ex) && ex > 0 ? ex : undefined,
   }
 }
 

@@ -51,7 +51,8 @@ function loadLayoutMode(pathname: string): LayoutMode {
     return 'classic'
   }
 }
-import { isMaintAnnouncement, useMaintenance } from './lib/maintenance'
+import { isMaintAnnouncement, isMaintExpired, useMaintenance } from './lib/maintenance'
+import { useAutoUpdate } from './lib/useAutoUpdate'
 import { isPartnersAnnouncement, parsePartnersFromAnnouncements } from './lib/partners'
 import { isKofiAnnouncement, parseKofiFromAnnouncements, formatDonationAmount } from './lib/kofi'
 import { trackPageVisit, useOnlinePresence } from './lib/visits'
@@ -1090,7 +1091,15 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       )
     })}</ul>
   </article>, [upcoming])
-  const maintTargetOn = tv ? maint.tv : maint.main
+  const maintExpired = isMaintExpired(maint.expiresAt, serverNowMs())
+  const maintTargetOn = !maintExpired && (tv ? maint.tv : maint.main)
+  const autoUpdate = useAutoUpdate({
+    sandbox: !!sandbox,
+    gameFocusActive,
+    phase: state?.phase ?? 'closed',
+    remainingSec: state?.remaining ?? 999,
+    maintActive: maintTargetOn,
+  })
   useEffect(() => {
     if (!maintTargetOn) setTesterMaintBypass(false)
   }, [maintTargetOn])
@@ -1616,7 +1625,17 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
             <FlyingSleighTop enabled={showXmasAfterDec5} fastPreview={xmasPreviewActive} />
           </Suspense>
         )}
-        {maintPrepBanner}
+        {autoUpdate.countdownSec !== null && (
+        <div className="auto-update-banner" role="status" aria-live="polite">
+          <span>🔄 Új SuliBell verzió érkezett – frissítés {autoUpdate.countdownSec} mp múlva…</span>
+          {!tv && (
+            <button type="button" onClick={autoUpdate.reloadNow}>
+              Frissítés most
+            </button>
+          )}
+        </div>
+      )}
+      {maintPrepBanner}
       {maintOverlay}
       {maintBypassPill}
         {!effectivePotato && <VibeOverlay floats={vibeFloats} />}
@@ -2415,6 +2434,16 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
         <Suspense fallback={null}>
           <FlyingSleighTop enabled={showXmasAfterDec5} fastPreview={xmasPreviewActive} />
         </Suspense>
+      )}
+      {autoUpdate.countdownSec !== null && (
+        <div className="auto-update-banner" role="status" aria-live="polite">
+          <span>🔄 Új SuliBell verzió érkezett – frissítés {autoUpdate.countdownSec} mp múlva…</span>
+          {!tv && (
+            <button type="button" onClick={autoUpdate.reloadNow}>
+              Frissítés most
+            </button>
+          )}
+        </div>
       )}
       {maintPrepBanner}
       {maintOverlay}

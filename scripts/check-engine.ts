@@ -1090,4 +1090,48 @@ ok('gameCatalog: slug kinyerés, kiemelt játék és keresés/szűrés', () => {
   assert.equal(filterGameCatalog(GAME_CATALOG, 'all', 'Suli-Front').map(g => g.slug).join(','), 'suli-front')
 })
 
+const {
+  parseVersionPayload,
+  isNewerBuild,
+  canApplyAutoUpdateNow,
+  isMaintExpired,
+} = await import('../src/lib/autoUpdate.ts')
+
+ok('autoUpdate: verzió-validáció, anti-loop, nyugodt pillanat és vészfék-lejárat', () => {
+  assert.deepEqual(parseVersionPayload({ buildId: 'abc123def456', builtAt: 1000 }), {
+    buildId: 'abc123def456',
+    builtAt: 1000,
+  })
+  assert.equal(parseVersionPayload({ buildId: 'x' }), null)
+  assert.equal(parseVersionPayload({ buildId: '<script>' }), null)
+  assert.equal(parseVersionPayload(null), null)
+
+  assert.equal(isNewerBuild('aaaa1111', 'bbbb2222', null), true)
+  assert.equal(isNewerBuild('aaaa1111', 'aaaa1111', null), false)
+  assert.equal(isNewerBuild('aaaa1111', 'bbbb2222', 'bbbb2222'), false)
+  assert.equal(isNewerBuild('', 'bbbb2222', null), false)
+
+  const base = {
+    sandbox: false,
+    pathname: '/',
+    gameFocusActive: false,
+    phase: 'lesson',
+    remainingSec: 120,
+    maintActive: false,
+  }
+  assert.equal(canApplyAutoUpdateNow(base), true)
+  assert.equal(canApplyAutoUpdateNow({ ...base, sandbox: true }), false)
+  assert.equal(canApplyAutoUpdateNow({ ...base, pathname: '/admin' }), false)
+  assert.equal(canApplyAutoUpdateNow({ ...base, pathname: '/teszteles' }), false)
+  assert.equal(canApplyAutoUpdateNow({ ...base, gameFocusActive: true }), false)
+  assert.equal(canApplyAutoUpdateNow({ ...base, maintActive: true }), false)
+  assert.equal(canApplyAutoUpdateNow({ ...base, remainingSec: 25 }), false)
+  assert.equal(canApplyAutoUpdateNow({ ...base, phase: 'after', remainingSec: 5 }), true)
+
+  assert.equal(isMaintExpired(undefined, 1000), false)
+  assert.equal(isMaintExpired(2000, 1000), false)
+  assert.equal(isMaintExpired(1000, 1000), true)
+  assert.equal(isMaintExpired(1000, 1500), true)
+})
+
 console.log(`TZ=${process.env.TZ ?? '(rendszer)'}: ${n} teszt OK`)
