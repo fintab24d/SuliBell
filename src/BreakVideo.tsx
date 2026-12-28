@@ -1,6 +1,8 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
+import { attachAudioAnalyser, getMp3Url, resumeAudioContext } from './lib/audioVisualizer'
 import { currentLyricIndex, useLyrics } from './lib/lyrics'
 import { fetchYouTubeTitle } from './lib/moderation'
+import { MusicCanvasVisualizer } from './MusicCanvasVisualizer'
 import { callDjMusicAction, CORE_RADIO_TRACKS, type DjNowOverride } from './lib/radio'
 import { serverNowMs } from './lib/serverTime'
 import { enableAudio, isBellRinging, subscribeBellRinging } from './lib/sound'
@@ -8,13 +10,6 @@ import type { MusicSlot } from './lib/musicSync'
 import type { MusicSyncResult } from './lib/useMusicSync'
 import { useAdminBroadcaster } from './lib/useSchool'
 import { cleanSongTitle, parseYouTubeId } from './lib/video'
-
-const VIZ_BARS = Array.from({ length: 28 }, (_, i) => {
-  const d = ((i * 7 + 3) % 13) / 10
-  const s = 0.42 + ((i * 5) % 9) * 0.07
-  const h = 35 + ((i * 19 + 11) % 65)
-  return { delay: `${d.toFixed(2)}s`, dur: `${s.toFixed(2)}s`, maxH: `${h}%` }
-})
 
 /**
  * Háttérben szóló zenelejátszó + Neon Spektrum Visualizer.
@@ -67,7 +62,10 @@ export const MusicVisualizer = memo(function MusicVisualizer({
   const [waitRemSec, setWaitRemSec] = useState(0)
   const [autoplayBlocked, setAutoplayBlocked] = useState(false)
   const [failedYtIds, setFailedYtIds] = useState<Record<string, true>>({})
+  const [mp3FailedIds, setMp3FailedIds] = useState<Record<string, true>>({})
+  const [analyser, setAnalyser] = useState<AnalyserNode | null>(null)
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
+  const audioRef = useRef<HTMLAudioElement | null>(null)
   const lastSeekAtRef = useRef(0)
   const ytPlayerStateRef = useRef<number>(-1)
   const ytDurationRef = useRef<number>(0)
@@ -91,6 +89,8 @@ export const MusicVisualizer = memo(function MusicVisualizer({
   const activeTitle = fallbackTrack ? fallbackTrack.title : title
   const activeBy = fallbackTrack ? undefined : by
   const activeRadioMode = fallbackTrack ? true : radioMode
+  const mp3Url = activeYtId && !mp3FailedIds[activeYtId] ? getMp3Url(activeYtId) : null
+  const useMp3 = Boolean(mp3Url)
 
   const sendYtCmd = useCallback((func: string, args: unknown[] = []) => {
     const win = iframeRef.current?.contentWindow
@@ -101,24 +101,37 @@ export const MusicVisualizer = memo(function MusicVisualizer({
 
   const forceUnmuteAndPlay = useCallback(() => {
     const v = volumeRef.current
+    if (useMp3) {
+      const audio = audioRef.current
+      if (!audio) return
+      audio.muted = false
+      audio.volume = v / 100
+      resumeAudioContext()
+      audio.play().then(() => setAutoplayBlocked(false)).catch(() => setAutoplayBlocked(true))
+      return
+    }
     if (activeYtId) {
       sendYtCmd('unMute')
       sendYtCmd('setVolume', [v])
       sendYtCmd('playVideo')
     }
-  }, [activeYtId, sendYtCmd])
+  }, [useMp3, activeYtId, sendYtCmd])
 
   // Fejléc-némítás (különösen TV nézetben, ahol nincs saját gomb a zenelejátszón) szinkronizálása
   useEffect(() => {
     setMuted(initialMuted)
     if (!activeYtId || holdingForBell) return
     if (initialMuted) {
-      sendYtCmd('mute')
+      if (useMp3) {
+        if (audioRef.current) audioRef.current.muted = true
+      } else {
+        sendYtCmd('mute')
+      }
       setAutoplayBlocked(false)
     } else if (audioUnlocked !== false) {
       forceUnmuteAndPlay()
     }
-  }, [initialMuted, audioUnlocked, activeYtId, holdingForBell, sendYtCmd, forceUnmuteAndPlay])
+  }, [initialMuted, audioUnlocked, activeYtId, holdingForBell, useMp3, sendYtCmd, forceUnmuteAndPlay])
 
   const clearWatchdogs = useCallback(() => {
     watchdogTimersRef.current.forEach(id => window.clearTimeout(id))
@@ -274,13 +287,23 @@ export const MusicVisualizer = memo(function MusicVisualizer({
     setMuted(next)
     if (activeYtId) {
       if (next) {
-        sendYtCmd('mute')
+        if (useMp3) {
+          if (audioRef.current) audioRef.current.muted = true
+        } else {
+          sendYtCmd('mute')
+        }
         setAutoplayBlocked(false)
       } else {
         void enableAudio()
         setPlaying(true)
         setAutoplayBlocked(false)
-        if (iframeRef.current) {
+        if (useMp3) {
+          if (audioRef.current) {
+            forceUnmuteAndPlay()
+          } else {
+            setReloadNonce(n => n + 1)
+          }
+        } else if (iframeRef.current) {
           forceUnmuteAndPlay()
         } else {
           setReloadNonce(n => n + 1)
@@ -294,10 +317,20 @@ export const MusicVisualizer = memo(function MusicVisualizer({
     setVolume(v)
     if (v === 0) {
       setMuted(true)
-      if (activeYtId) sendYtCmd('mute')
+      if (useMp3) {
+        if (audioRef.current) audioRef.current.muted = true
+      } else if (activeYtId) {
+        sendYtCmd('mute')
+      }
     } else {
       if (muted) setMuted(false)
-      if (activeYtId) {
+      if (useMp3) {
+        if (audioRef.current) {
+          audioRef.current.muted = false
+          audioRef.current.volume = v / 100
+          resumeAudioContext()
+        }
+      } else if (activeYtId) {
         sendYtCmd('unMute')
         sendYtCmd('setVolume', [v])
       }
@@ -305,6 +338,87 @@ export const MusicVisualizer = memo(function MusicVisualizer({
   }
 
   const shouldMountPlayer = Boolean(activeYtId) && playing && !holdingForBell && !waitingNext
+
+  // Közvetlen MP3 lejátszás + Web Audio API analyser csatolása (Cloudflare R2)
+  useEffect(() => {
+    if (!useMp3 || !shouldMountPlayer || !mp3Url || !activeYtId) {
+      setAnalyser(null)
+      return
+    }
+    const audio = audioRef.current
+    if (!audio) return
+
+    audio.crossOrigin = 'anonymous'
+    audio.src = mp3Url
+    audio.muted = mutedRef.current || audioUnlockedRef.current === false
+    audio.volume = volumeRef.current / 100
+    setAnalyser(attachAudioAnalyser(audio))
+
+    const onLoadedMeta = () => {
+      if (!fallbackTrack && slotStartMsRef.current !== undefined && Number.isFinite(audio.duration) && audio.duration > 2) {
+        const expected = Math.max(0, (serverNowMs() - slotStartMsRef.current) / 1000)
+        if (expected >= audio.duration - 1.5) {
+          setWaitingNext(true)
+          return
+        }
+        try {
+          audio.currentTime = Math.min(expected, Math.max(0, audio.duration - 1.5))
+        } catch { /* ignore */ }
+      }
+    }
+
+    const onTimeUpdate = () => {
+      setTime(audio.currentTime)
+      if (!fallbackTrack && slotStartMsRef.current !== undefined && Number.isFinite(audio.duration) && audio.duration > 4) {
+        const expected = Math.max(0, (serverNowMs() - slotStartMsRef.current) / 1000)
+        const nowMs = Date.now()
+        if (
+          !audio.paused &&
+          Math.abs(audio.currentTime - expected) > 4 &&
+          nowMs - lastSeekAtRef.current >= 12_000 &&
+          expected < audio.duration - 2
+        ) {
+          lastSeekAtRef.current = nowMs
+          try {
+            audio.currentTime = expected
+          } catch { /* ignore */ }
+        }
+      }
+    }
+
+    const onEnded = () => {
+      if (slotEndMsRef.current === undefined || serverNowMs() < slotEndMsRef.current - 500) {
+        setWaitingNext(true)
+      }
+    }
+
+    const onError = () => {
+      setMp3FailedIds(prev => (prev[activeYtId] ? prev : { ...prev, [activeYtId]: true }))
+    }
+
+    audio.addEventListener('loadedmetadata', onLoadedMeta)
+    audio.addEventListener('timeupdate', onTimeUpdate)
+    audio.addEventListener('ended', onEnded)
+    audio.addEventListener('error', onError)
+
+    audio
+      .play()
+      .then(() => {
+        setAutoplayBlocked(false)
+        resumeAudioContext()
+      })
+      .catch(() => {
+        if (!mutedRef.current) setAutoplayBlocked(true)
+      })
+
+    return () => {
+      audio.removeEventListener('loadedmetadata', onLoadedMeta)
+      audio.removeEventListener('timeupdate', onTimeUpdate)
+      audio.removeEventListener('ended', onEnded)
+      audio.removeEventListener('error', onError)
+      audio.pause()
+    }
+  }, [useMp3, shouldMountPlayer, mp3Url, activeYtId, reloadNonce, fallbackTrack])
 
   // Indítási másodperc és kezdeti némítás: kizárólag váltáskor / újracsatoláskor számolódik újra, hogy ne induljon újra az iframe drift miatt
   const { startSec, embedStartMuted } = useMemo(() => {
@@ -333,9 +447,17 @@ export const MusicVisualizer = memo(function MusicVisualizer({
 
   return (
     <div className={`music-viz ${compact ? 'compact' : ''} ${tv ? 'is-tv' : ''} ${playing && !waitingNext && !holdingForBell ? 'is-playing' : 'is-paused'} ${vipWish ? 'is-vip' : ''}`}>
-      {/* Háttérben futó 240x200px-es audio motor a visualizer réteg mögött (YouTube >=200x200px előírás miatt) */}
+      {/* Háttérben futó audio motor (MP3 ha elérhető, különben YouTube iframe a visualizer mögött) */}
       <div className="bg-audio-engine" aria-hidden="true">
-        {ytSrc && shouldMountPlayer && (
+        {useMp3 && shouldMountPlayer ? (
+          <audio
+            ref={audioRef}
+            crossOrigin="anonymous"
+            preload="auto"
+            playsInline
+            style={{ display: 'none' }}
+          />
+        ) : ytSrc && shouldMountPlayer ? (
             <iframe
             ref={iframeRef}
             key={`${activeYtId}-${reloadNonce}`}
@@ -346,7 +468,7 @@ export const MusicVisualizer = memo(function MusicVisualizer({
             onLoad={handleIframeLoad}
             tabIndex={-1}
           />
-        )}
+        ) : null}
       </div>
 
       <div className="viz-foreground">
@@ -499,22 +621,17 @@ export const MusicVisualizer = memo(function MusicVisualizer({
           </div>
         )}
 
-        {/* Neon Spektrum Hullám Visualizer */}
-        <div className={`viz-bars ${active ? 'live' : playing && !waitingNext ? 'soft' : 'idle'}`} aria-hidden="true">
-          {VIZ_BARS.map((b, idx) => (
-            <span
-              key={idx}
-              className="viz-bar"
-              style={
-                {
-                  '--d': b.delay,
-                  '--s': b.dur,
-                  '--h': b.maxH,
-                } as CSSProperties
-              }
-            />
-          ))}
-        </div>
+        {/* Canvas Visualizer (csak MP3-as daloknál, élő hangra; YouTube-nál csak a forgó lemezkép látszik) */}
+        {useMp3 && (
+          <MusicCanvasVisualizer
+            trackKey={activeYtId || displayTitle}
+            state={active ? 'live' : playing && !waitingNext && !holdingForBell ? 'soft' : 'idle'}
+            vip={vipWish}
+            compact={compact}
+            tv={tv}
+            analyser={active ? analyser : null}
+          />
+        )}
 
         {/* Következő 3 szám előnézet (csak sima nézetben; TV-n a Zenegép kártya mutatja) */}
         {!tv && upcoming && upcoming.length > 0 && (
