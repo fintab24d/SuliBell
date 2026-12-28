@@ -18,6 +18,26 @@ const SNAPSHOT_PREFIX = '__SULIBELL_MEMBERS_V1__:'
 const getToken = () => (Deno.env.get('DISCORD_BOT_TOKEN') || '').trim()
 const getGuild = () => (Deno.env.get('DISCORD_GUILD_ID') || DEFAULT_GUILD).trim()
 
+function readKeyMap(envName: string): string {
+  const raw = Deno.env.get(envName)
+  if (!raw) return ''
+  try {
+    const map = JSON.parse(raw)
+    if (map && typeof map === 'object') {
+      if (typeof map.default === 'string' && map.default.trim()) return map.default.trim()
+      const first = Object.values(map).find((v): v is string => typeof v === 'string' && v.trim().length > 0)
+      if (first) return first.trim()
+    }
+  } catch { /* ignore */ }
+  return ''
+}
+const getSecretKey = () => readKeyMap('SUPABASE_SECRET_KEYS') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+function sbRestHeaders(key: string, extra?: Record<string, string>): Record<string, string> {
+  const h: Record<string, string> = { apikey: key, ...(extra || {}) }
+  if (!key.startsWith('sb_')) h.Authorization = `Bearer ${key}`
+  return h
+}
+
 interface ChannelMap {
   infoCat?: string
   welcome?: string
@@ -102,19 +122,17 @@ function extractClassName(message?: string, donorName?: string): string | null {
 
 async function createVipCodeInSupabase(tier: 'standard' | 'top', maxUses = 2): Promise<string | null> {
   const sbUrl = Deno.env.get('SUPABASE_URL')
-  const sbKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  const sbKey = getSecretKey()
   if (!sbUrl || !sbKey) return null
   for (let attempt = 0; attempt < 3; attempt++) {
     const code = generateVipCode()
     try {
       const res = await fetch(`${sbUrl}/rest/v1/vip_codes`, {
         method: 'POST',
-        headers: {
-          apikey: sbKey,
-          Authorization: `Bearer ${sbKey}`,
+        headers: sbRestHeaders(sbKey, {
           'Content-Type': 'application/json',
           Prefer: 'return=minimal',
-        },
+        }),
         body: JSON.stringify({ code, max_uses: maxUses, used_count: 0, tier }),
       })
       if (res.ok) return code
@@ -132,17 +150,15 @@ async function insertSupporterInSupabase(entry: {
   isTopTier: boolean
 }): Promise<boolean> {
   const sbUrl = Deno.env.get('SUPABASE_URL')
-  const sbKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  const sbKey = getSecretKey()
   if (!sbUrl || !sbKey) return false
   try {
     const res = await fetch(`${sbUrl}/rest/v1/supporters`, {
       method: 'POST',
-      headers: {
-        apikey: sbKey,
-        Authorization: `Bearer ${sbKey}`,
+      headers: sbRestHeaders(sbKey, {
         'Content-Type': 'application/json',
         Prefer: 'return=minimal',
-      },
+      }),
       body: JSON.stringify({
         name: entry.name.slice(0, 60),
         class_name: entry.className,
@@ -199,19 +215,19 @@ interface KofiConfigPayload {
 
 async function getKofiConfigFromSupabase(): Promise<{ rowId?: string; schoolId?: string; config: KofiConfigPayload }> {
   const sbUrl = Deno.env.get('SUPABASE_URL')
-  const sbKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  const sbKey = getSecretKey()
   const defaultCfg: KofiConfigPayload = { url: 'https://ko-fi.com/sulibell', donors: [] }
   if (!sbUrl || !sbKey) return { config: defaultCfg }
   try {
     const res = await fetch(`${sbUrl}/rest/v1/announcements?select=id,school_id,text&order=id.asc`, {
-      headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` }
+      headers: sbRestHeaders(sbKey)
     })
     if (!res.ok) return { config: defaultCfg }
     const rows = await res.json()
     let schoolId: string | undefined = rows[0]?.school_id
     if (!schoolId) {
       const sRes = await fetch(`${sbUrl}/rest/v1/schools?select=id&limit=1`, {
-        headers: { apikey: sbKey, Authorization: `Bearer ${sbKey}` }
+        headers: sbRestHeaders(sbKey)
       })
       if (sRes.ok) {
         const sRows = await sRes.json()
@@ -236,31 +252,27 @@ async function getKofiConfigFromSupabase(): Promise<{ rowId?: string; schoolId?:
 
 async function saveKofiConfigToSupabase(config: KofiConfigPayload, existingRowId?: string, schoolId?: string): Promise<boolean> {
   const sbUrl = Deno.env.get('SUPABASE_URL')
-  const sbKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+  const sbKey = getSecretKey()
   if (!sbUrl || !sbKey) return false
   const textPayload = `${KOFI_PREFIX}${JSON.stringify(config)}`
   try {
     if (existingRowId) {
       const res = await fetch(`${sbUrl}/rest/v1/announcements?id=eq.${existingRowId}`, {
         method: 'PATCH',
-        headers: {
-          apikey: sbKey,
-          Authorization: `Bearer ${sbKey}`,
+        headers: sbRestHeaders(sbKey, {
           'Content-Type': 'application/json',
           Prefer: 'return=minimal'
-        },
+        }),
         body: JSON.stringify({ text: textPayload })
       })
       return res.ok
     } else if (schoolId) {
       const res = await fetch(`${sbUrl}/rest/v1/announcements`, {
         method: 'POST',
-        headers: {
-          apikey: sbKey,
-          Authorization: `Bearer ${sbKey}`,
+        headers: sbRestHeaders(sbKey, {
           'Content-Type': 'application/json',
           Prefer: 'return=minimal'
-        },
+        }),
         body: JSON.stringify({ school_id: schoolId, text: textPayload, active_until: null })
       })
       return res.ok

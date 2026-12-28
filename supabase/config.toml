@@ -1,0 +1,11 @@
+[functions.ask]
+verify_jwt = false
+
+[functions.auth-2fa]
+verify_jwt = false
+
+[functions.discord-bridge]
+verify_jwt = false
+
+[functions.send-push]
+verify_jwt = false

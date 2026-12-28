@@ -166,6 +166,22 @@ async function sendTwoFaEmail(toEmail: string, code: string, kind: string, playe
   }
 }
 
+function readKeyMap(envName: string): string {
+  const raw = Deno.env.get(envName)
+  if (!raw) return ''
+  try {
+    const map = JSON.parse(raw)
+    if (map && typeof map === 'object') {
+      if (typeof map.default === 'string' && map.default.trim()) return map.default.trim()
+      const first = Object.values(map).find((v): v is string => typeof v === 'string' && v.trim().length > 0)
+      if (first) return first.trim()
+    }
+  } catch { /* ignore */ }
+  return ''
+}
+const getPublishableKey = () => readKeyMap('SUPABASE_PUBLISHABLE_KEYS') || Deno.env.get('SUPABASE_ANON_KEY') || ''
+const getSecretKey = () => readKeyMap('SUPABASE_SECRET_KEYS') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
 
@@ -173,8 +189,8 @@ Deno.serve(async (req) => {
     const body = await req.json()
     const action = String(body?.action ?? '').trim()
     const sbUrl = Deno.env.get('SUPABASE_URL')!
-    const sbAnon = Deno.env.get('SUPABASE_ANON_KEY')!
-    const sbService = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+    const sbAnon = getPublishableKey()
+    const sbService = getSecretKey()
     const svc = createClient(sbUrl, sbService)
 
     if (action === 'profile_login_start' || action === 'profile_adopt_start') {

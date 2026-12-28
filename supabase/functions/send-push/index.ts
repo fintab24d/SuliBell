@@ -13,6 +13,22 @@ const cors = {
 const reply = (b: unknown, status = 200) =>
   new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
 
+function readKeyMap(envName: string): string {
+  const raw = Deno.env.get(envName)
+  if (!raw) return ''
+  try {
+    const map = JSON.parse(raw)
+    if (map && typeof map === 'object') {
+      if (typeof map.default === 'string' && map.default.trim()) return map.default.trim()
+      const first = Object.values(map).find((v): v is string => typeof v === 'string' && v.trim().length > 0)
+      if (first) return first.trim()
+    }
+  } catch { /* ignore */ }
+  return ''
+}
+const getPublishableKey = () => readKeyMap('SUPABASE_PUBLISHABLE_KEYS') || Deno.env.get('SUPABASE_ANON_KEY') || ''
+const getSecretKey = () => readKeyMap('SUPABASE_SECRET_KEYS') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+
 // Csak a böngészők valódi push-szolgáltatóihoz küldünk (nem lehet tetszőleges címre kérést indítani).
 const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /^android\.googleapis\.com$/, /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)push\.apple\.com$/, /(^|\.)notify\.windows\.com$/]
 const okEndpoint = (e: unknown) => {
@@ -26,7 +42,7 @@ Deno.serve(async (req) => {
     if (!school_id || !title) return reply({ error: 'Hiányzó adat' }, 400)
 
     // 1) Jogosultság: a hívó bejelentkezett felhasználó legyen az iskola adminja
-    const userClient = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    const userClient = createClient(Deno.env.get('SUPABASE_URL')!, getPublishableKey(), {
       global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
     })
     const { data: isAdmin, error: authErr } = await userClient.rpc('can_edit', { sid: school_id, area: 'push' })
@@ -61,7 +77,7 @@ Deno.serve(async (req) => {
       }
     }))
     if (dead.length) {   // lejárt feliratkozások törlése (service role kell; ha nem megy, nem baj)
-      try { await createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!).from('push_subscriptions').delete().in('id', dead) } catch { /* nem kritikus */ }
+      try { await createClient(Deno.env.get('SUPABASE_URL')!, getSecretKey()).from('push_subscriptions').delete().in('id', dead) } catch { /* nem kritikus */ }
     }
     return reply({ v: V, sent, removed: dead.length, failed: failed.length, codes: [...new Set(failed)], total: subs.length })
   } catch (e) {

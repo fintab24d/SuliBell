@@ -8,6 +8,22 @@ const cors = {
 }
 const reply = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
 
+function readKeyMap(envName: string): string {
+  const raw = Deno.env.get(envName)
+  if (!raw) return ''
+  try {
+    const map = JSON.parse(raw)
+    if (map && typeof map === 'object') {
+      if (typeof map.default === 'string' && map.default.trim()) return map.default.trim()
+      const first = Object.values(map).find((v): v is string => typeof v === 'string' && v.trim().length > 0)
+      if (first) return first.trim()
+    }
+  } catch { /* ignore */ }
+  return ''
+}
+const getPublishableKey = () => readKeyMap('SUPABASE_PUBLISHABLE_KEYS') || Deno.env.get('SUPABASE_ANON_KEY') || ''
+const getSecretKey = () => readKeyMap('SUPABASE_SECRET_KEYS') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+
 const HU_DAYS = ['vasárnap', 'hétfő', 'kedd', 'szerda', 'csütörtök', 'péntek', 'szombat']
 const hm = (t: string) => String(t).slice(0, 5)
 const wdOf = (d: string) => new Date(d + 'T12:00:00Z').getUTCDay() || 7
@@ -121,9 +137,12 @@ Deno.serve(async (req) => {
       const { school_id, prompt, image } = bodyReq
       if (!school_id || (!prompt && !image)) return reply({ error: 'Adj meg utasítást vagy képet!' }, 400)
 
-      const userClient = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+      const userClient = createClient(Deno.env.get('SUPABASE_URL')!, getPublishableKey(), {
         global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
       })
+
+      const can = async (area: string) => (await userClient.rpc('can_edit', { sid: school_id, area })).data === true
+      if (!(await can('ai'))) return reply({ error: 'Nincs jogosultságod az AI Asszisztens használatához!' }, 403)
 
       const z = zoned(new Date(), 'Europe/Budapest')
       const parts: any[] = [{ text: `Ma: ${z.date} (${dayName(z.date)}).\nFelhasználó kérése: ${prompt || 'Olvasd ki az adatokat a képről és rögzítsd őket!'}` }]
@@ -156,8 +175,6 @@ Deno.serve(async (req) => {
       }
 
       const done: string[] = []
-      const can = async (area: string) => (await userClient.rpc('can_edit', { sid: school_id, area })).data === true
-      if (!(await can('ai'))) return reply({ error: 'Nincs jogosultságod az AI Asszisztens használatához!' }, 403)
 
       if (Array.isArray(parsed.menus) && parsed.menus.length) {
         if (!(await can('menu'))) return reply({ error: 'Nincs jogosultságod az étlap szerkesztéséhez!' }, 403)
@@ -260,7 +277,7 @@ Deno.serve(async (req) => {
     const q = typeof question === 'string' ? question.trim().slice(0, 400) : ''
     if (!q || typeof slug !== 'string') return reply({ error: 'Írj be egy kérdést.' }, 400)
 
-    const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+    const db = createClient(Deno.env.get('SUPABASE_URL')!, getSecretKey())
     const { data: d, error } = await db.from('schools')
       .select('id, name, settings(*), schedules(*, lessons(*)), closed_days(*), countdowns(*), announcements(*), schedule_dates(*), changes(*), menus(*)').eq('slug', slug).single()
     if (error || !d) return reply({ error: 'Ismeretlen iskola.' }, 404)

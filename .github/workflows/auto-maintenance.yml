@@ -26,7 +26,7 @@ jobs:
       contains(github.event.head_commit.message, '[MAINT]')
     env:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY || secrets.SUPABASE_SERVICE_ROLE_KEY }}
       TARGET_BUILD_ID: ${{ github.sha }}
       MAINT_TEXT: ${{ github.event.inputs.reason || 'Az oldal jelenleg frissül, kérjük várj néhány pillanatot…' }}
     steps:
@@ -36,13 +36,14 @@ jobs:
           node -e '
             const fs = require("fs");
             const url = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-            const key = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+            const key = process.env.SUPABASE_SECRET_KEY || "";
             if (!url || !key) {
-              console.log("SUPABASE_URL vagy SUPABASE_SERVICE_ROLE_KEY secret nincs beállítva — kihagyva.");
+              console.log("SUPABASE_URL vagy SUPABASE_SECRET_KEY secret nincs beállítva — kihagyva.");
               fs.appendFileSync(process.env.GITHUB_OUTPUT, "enabled=false\n");
               process.exit(0);
             }
-            const hdr = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
+            const hdr = { apikey: key, "Content-Type": "application/json" };
+            if (!key.startsWith("sb_")) hdr.Authorization = "Bearer " + key;
             (async () => {
               const sRes = await fetch(`${url}/rest/v1/schools?slug=eq.default&select=id&limit=1`, { headers: hdr });
               if (!sRes.ok) throw new Error("schools lekérés hiba: " + sRes.status);
@@ -105,10 +106,11 @@ jobs:
         run: |
           node -e '
             const url = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
-            const key = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+            const key = process.env.SUPABASE_SECRET_KEY || "";
             const schoolId = process.env.SCHOOL_ID || "";
             if (!url || !key || !schoolId) process.exit(0);
-            const hdr = { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" };
+            const hdr = { apikey: key, "Content-Type": "application/json" };
+            if (!key.startsWith("sb_")) hdr.Authorization = "Bearer " + key;
             (async () => {
               const now = Date.now();
               const payload = {
