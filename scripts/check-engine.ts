@@ -1057,9 +1057,12 @@ const {
   GAME_CATALOG,
   filterGameCatalog,
   findGameBySlug,
+  findTestGameBySlug,
   getFeaturedGame,
+  isGameStoreTestPath,
   normalizeGameStorePath,
   parseGameStoreSlug,
+  parseGameStoreTestSlug,
 } = await import('../src/lib/gameCatalog.ts')
 
 ok('gameCatalog: útvonal normalizálás és elkülönítés a /jatek fültől', () => {
@@ -1067,12 +1070,19 @@ ok('gameCatalog: útvonal normalizálás és elkülönítés a /jatek fültől',
   assert.equal(normalizeGameStorePath('/j%C3%A1t%C3%A9kok/suli-front'), '/jatektar/suli-front')
   assert.equal(normalizeGameStorePath('/játéktár/'), '/jatektar')
   assert.equal(normalizeGameStorePath('/jatektar/pad-dontes'), '/jatektar/pad-dontes')
+  assert.equal(normalizeGameStorePath('/jatektar/teszt'), '/jatektar/teszteles')
+  assert.equal(normalizeGameStorePath('/jatektar/tesztelés/bufe-tycoon'), '/jatektar/teszteles/bufe-tycoon')
+  assert.equal(isGameStoreTestPath('/jatektar/teszteles'), true)
+  assert.equal(isGameStoreTestPath('/jatektar/suli-front'), false)
   assert.equal(normalizeGameStorePath('/jatek'), null)
   assert.equal(normalizeGameStorePath('/orarend'), null)
 })
 
 ok('gameCatalog: slug kinyerés, kiemelt játék és keresés/szűrés', () => {
   assert.equal(parseGameStoreSlug('/jatektar'), null)
+  assert.equal(parseGameStoreSlug('/jatektar/teszteles'), null)
+  assert.equal(parseGameStoreTestSlug('/jatektar/teszteles/bufe-tycoon'), 'bufe-tycoon')
+  assert.equal(findTestGameBySlug('bufe-tycoon')?.playUrl, '/games/bufe-tycoon-test/index.html')
   assert.equal(parseGameStoreSlug('/jatekok/suli-front'), 'suli-front')
   assert.equal(findGameBySlug('suli-front')?.platform, 'pc')
   assert.equal(findGameBySlug('suli-front')?.status, 'live')

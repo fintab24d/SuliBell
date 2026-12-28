@@ -1,0 +1,548 @@
+{
+  "meta": {
+    "schema": "sulibell-school-map-v1",
+    "name": "Duna Technikum",
+    "cropBounds": {
+      "x": -0.8,
+      "y": -0.8,
+      "w": 72,
+      "h": 45.6
+    },
+    "saveId": 410028
+  },
+  "gameplayAnchors": {
+    "studentSpawn": "lepcso",
+    "hub": "bufe",
+    "storage": "raktar",
+    "seatingCorridor": "etterem"
+  },
+  "starter": [
+    [1, "etterem", 7, 15, 0],
+    [2, "etterem", 8, 12, 2],
+    [2, "etterem", 15, 12, 2],
+    [2, "etterem", 5, 12, 2],
+    [2, "etterem", 18, 12, 2],
+    [2, "etterem", 5, 7, 0],
+    [2, "etterem", 8, 7, 0],
+    [2, "etterem", 15, 7, 0],
+    [2, "etterem", 18, 7, 0],
+    [13, "etterem", 4, 14, 0],
+    [13, "etterem", 19, 14, 0],
+    [14, "etterem", 16, 15, 0],
+    [7, "etterem", 8, 0, 0],
+    [12, "etterem", 5, 0, 2],
+    [12, "etterem", 18, 0, 2],
+    [6, "etterem", 3, 5, 0],
+    [6, "etterem", 20, 5, 0],
+    [11, "bufe", 15, 7, 0],
+    [16, "bufe", 14, 4, 0],
+    [10, "bufe", 13, 7, 0],
+    [6, "bufe", 3, 7, 0],
+    [6, "bufe", 16, 1, 0],
+    [2, "etterem", 3, 3, 0],
+    [2, "etterem", 8, 3, 0],
+    [2, "etterem", 15, 3, 0],
+    [2, "etterem", 20, 3, 0]
+  ],
+  "rooms": [
+    {
+      "id": "kert1",
+      "label": "Napudvar",
+      "type": "kert",
+      "x": 20.8,
+      "y": 28.8,
+      "w": 6.4,
+      "h": 15.2,
+      "playable": true,
+      "walkable": false,
+      "doors": []
+    },
+    {
+      "id": "kert2",
+      "label": "Olvasókert",
+      "type": "kert",
+      "x": 43.2,
+      "y": 28.8,
+      "w": 6.4,
+      "h": 15.2,
+      "playable": true,
+      "walkable": false,
+      "doors": []
+    },
+    {
+      "id": "nyugat",
+      "label": "Nyugati folyosó",
+      "type": "folyoso",
+      "x": 0,
+      "y": 17.6,
+      "w": 20.8,
+      "h": 6.4,
+      "playable": true,
+      "walkable": true,
+      "doors": []
+    },
+    {
+      "id": "a",
+      "label": "A szárny",
+      "type": "folyoso",
+      "x": 20.8,
+      "y": 0,
+      "w": 4.8,
+      "h": 28.8,
+      "playable": true,
+      "walkable": true,
+      "doors": []
+    },
+    {
+      "id": "galeria",
+      "label": "Galéria",
+      "type": "varakozo",
+      "x": 25.6,
+      "y": 6.4,
+      "w": 19.2,
+      "h": 4.8,
+      "playable": true,
+      "walkable": true,
+      "doors": []
+    },
+    {
+      "id": "b",
+      "label": "B szárny",
+      "type": "folyoso",
+      "x": 44.8,
+      "y": 0,
+      "w": 4.8,
+      "h": 28.8,
+      "playable": true,
+      "walkable": true,
+      "doors": []
+    },
+    {
+      "id": "kelet",
+      "label": "Keleti folyosó",
+      "type": "folyoso",
+      "x": 49.6,
+      "y": 17.6,
+      "w": 14.4,
+      "h": 6.4,
+      "playable": true,
+      "walkable": true,
+      "doors": []
+    },
+    {
+      "id": "lepcso",
+      "label": "Főlépcső",
+      "type": "lepcso",
+      "x": 64,
+      "y": 17.6,
+      "w": 6.4,
+      "h": 6.4,
+      "playable": true,
+      "walkable": true,
+      "doors": []
+    },
+    {
+      "id": "etterem",
+      "label": "Diákétterem",
+      "type": "bufe_seating",
+      "x": 25.6,
+      "y": 16,
+      "w": 19.2,
+      "h": 12.8,
+      "playable": true,
+      "walkable": true,
+      "doors": [
+        {
+          "side": "n",
+          "offset": 0.4166666666666667,
+          "width": 1.6
+        },
+        {
+          "side": "n",
+          "offset": 0.5833333333333334,
+          "width": 1.6
+        },
+        {
+          "side": "w",
+          "offset": 0.5,
+          "width": 3.2
+        },
+        {
+          "side": "e",
+          "offset": 0.5,
+          "width": 3.2
+        },
+        {
+          "side": "s",
+          "offset": 0.5,
+          "width": 1.8
+        }
+      ]
+    },
+    {
+      "id": "bufe",
+      "label": "Büfé",
+      "type": "bufe",
+      "x": 27.2,
+      "y": 28.8,
+      "w": 16,
+      "h": 8.8,
+      "playable": true,
+      "walkable": true,
+      "doors": [
+        {
+          "side": "n",
+          "offset": 0.5,
+          "width": 1.8
+        },
+        {
+          "side": "s",
+          "offset": 0.5,
+          "width": 1.6
+        }
+      ]
+    },
+    {
+      "id": "raktar",
+      "label": "Raktár",
+      "type": "bufe_storage",
+      "x": 27.2,
+      "y": 37.6,
+      "w": 16,
+      "h": 6.4,
+      "playable": true,
+      "walkable": true,
+      "doors": [
+        {
+          "side": "n",
+          "offset": 0.5,
+          "width": 1.6
+        }
+      ]
+    },
+    {
+      "id": "lwc",
+      "label": "Lánymosdó",
+      "type": "mosdo",
+      "x": 32,
+      "y": 11.2,
+      "w": 3.2,
+      "h": 4.8,
+      "playable": true,
+      "walkable": true,
+      "doors": [
+        {
+          "side": "s",
+          "offset": 0.5,
+          "width": 1.6
+        }
+      ]
+    },
+    {
+      "id": "fwc",
+      "label": "Fiúmosdó",
+      "type": "mosdo",
+      "x": 35.2,
+      "y": 11.2,
+      "w": 3.2,
+      "h": 4.8,
+      "playable": true,
+      "walkable": true,
+      "doors": [
+        {
+          "side": "s",
+          "offset": 0.5,
+          "width": 1.6
+        }
+      ]
+    },
+    {
+      "id": "klub",
+      "label": "Sakk-klub",
+      "type": "klub",
+      "x": 25.6,
+      "y": 11.2,
+      "w": 6.4,
+      "h": 4.8,
+      "playable": true,
+      "walkable": true,
+      "doors": [
+        {
+          "side": "w",
+          "offset": 0.5,
+          "width": 1.6
+        }
+      ]
+    },
+    {
+      "id": "tanari",
+      "label": "Tanári",
+      "type": "tanari",
+      "x": 38.4,
+      "y": 11.2,
+      "w": 6.4,
+      "h": 4.8,
+      "playable": true,
+      "walkable": false,
+      "doors": [
+        {
+          "side": "e",
+          "offset": 0.5,
+          "width": 1.6
+        }
+      ]
+    },
+    {
+      "id": "kor1",
+      "label": "Körfolyosó",
+      "type": "folyoso",
+      "playable": true,
+      "walkable": true,
+      "doors": [],
+      "x": 7.2,
+      "y": 0,
+      "w": 4.8,
+      "h": 17.6
+    },
+    {
+      "id": "kor2",
+      "label": "Körfolyosó",
+      "type": "folyoso",
+      "playable": true,
+      "walkable": true,
+      "doors": [],
+      "x": 12,
+      "y": 0,
+      "w": 8.8,
+      "h": 4
+    },
+    {
+      "id": "kor3",
+      "label": "Körfolyosó",
+      "type": "folyoso",
+      "playable": true,
+      "walkable": true,
+      "doors": [],
+      "x": 58.4,
+      "y": 0,
+      "w": 4.8,
+      "h": 17.6
+    },
+    {
+      "id": "kor4",
+      "label": "Körfolyosó",
+      "type": "folyoso",
+      "playable": true,
+      "walkable": true,
+      "doors": [],
+      "x": 49.6,
+      "y": 0,
+      "w": 8.8,
+      "h": 4
+    },
+    {
+      "id": "kert3",
+      "label": "Rózsakert",
+      "type": "kert",
+      "playable": true,
+      "walkable": false,
+      "doors": [],
+      "x": 12,
+      "y": 4,
+      "w": 8.8,
+      "h": 13.6
+    },
+    {
+      "id": "kert4",
+      "label": "Fűszerkert",
+      "type": "kert",
+      "playable": true,
+      "walkable": false,
+      "doors": [],
+      "x": 49.6,
+      "y": 4,
+      "w": 8.8,
+      "h": 13.6
+    },
+    {
+      "id": "11",
+      "label": "Rajzterem",
+      "type": "terem",
+      "x": 0,
+      "y": 0,
+      "w": 7.2,
+      "h": 8,
+      "playable": true,
+      "walkable": true,
+      "doors": [
+        {
+          "side": "e",
+          "offset": 0.5,
+          "width": 1.6
+        }
+      ]
+    },
+    {
+      "id": "12",
+      "label": "Irodalom",
+      "type": "terem",
+      "x": 0,
+      "y": 8,
+      "w": 7.2,
+      "h": 9.6,
+      "playable": true,
+      "walkable": true,
+      "doors": [
+        {
+          "side": "e",
+          "offset": 0.5,
+          "width": 1.6
+        }
+      ]
+    },
+    {
+      "id": "13",
+      "label": "Matematika",
+      "type": "terem",
+      "x": 10.4,
+      "y": 24,
+      "w": 10.4,
+      "h": 8,
+      "playable": true,
+      "walkable": true,
+      "doors": [
+        {
+          "side": "n",
+          "offset": 0.5,
+          "width": 1.6
+        }
+      ]
+    },
+    {
+      "id": "konyvek",
+      "label": "Könyvtár",
+      "type": "konyvtar",
+      "x": 0,
+      "y": 24,
+      "w": 10.4,
+      "h": 11.2,
+      "playable": true,
+      "walkable": false,
+      "doors": [
+        {
+          "side": "n",
+          "offset": 0.5,
+          "width": 1.6
+        }
+      ]
+    },
+    {
+      "id": "21",
+      "label": "Történelem",
+      "type": "terem",
+      "x": 63.2,
+      "y": 0,
+      "w": 7.2,
+      "h": 8.8,
+      "playable": true,
+      "walkable": true,
+      "doors": [
+        {
+          "side": "w",
+          "offset": 0.5,
+          "width": 1.6
+        }
+      ]
+    },
+    {
+      "id": "22",
+      "label": "Nyelvi terem",
+      "type": "terem",
+      "x": 63.2,
+      "y": 8.8,
+      "w": 7.2,
+      "h": 8.8,
+      "playable": true,
+      "walkable": true,
+      "doors": [
+        {
+          "side": "w",
+          "offset": 0.5,
+          "width": 1.6
+        }
+      ]
+    },
+    {
+      "id": "23",
+      "label": "Fizika",
+      "type": "terem",
+      "x": 64,
+      "y": 24,
+      "w": 6.4,
+      "h": 8,
+      "playable": true,
+      "walkable": true,
+      "doors": [
+        {
+          "side": "n",
+          "offset": 0.5,
+          "width": 1.6
+        }
+      ]
+    },
+    {
+      "id": "tornaterem",
+      "label": "Sportcsarnok",
+      "type": "sport",
+      "x": 49.6,
+      "y": 24,
+      "w": 14.4,
+      "h": 12,
+      "playable": true,
+      "walkable": false,
+      "doors": [
+        {
+          "side": "n",
+          "offset": 0.4,
+          "width": 2.4
+        }
+      ]
+    },
+    {
+      "id": "31",
+      "label": "Tanterem",
+      "type": "terem",
+      "playable": true,
+      "walkable": false,
+      "doors": [
+        {
+          "side": "s",
+          "offset": 0.5,
+          "width": 1.6
+        }
+      ],
+      "x": 25.6,
+      "y": 0,
+      "w": 9.6,
+      "h": 6.4
+    },
+    {
+      "id": "32",
+      "label": "Tanterem",
+      "type": "terem",
+      "playable": true,
+      "walkable": false,
+      "doors": [
+        {
+          "side": "s",
+          "offset": 0.5,
+          "width": 1.6
+        }
+      ],
+      "x": 35.2,
+      "y": 0,
+      "w": 9.6,
+      "h": 6.4
+    }
+  ]
+}

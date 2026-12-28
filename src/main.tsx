@@ -2,7 +2,7 @@ import { Component, Suspense, lazy, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import Cursor from './Cursor'
-import { normalizeGameStorePath } from './lib/gameCatalog'
+import { isGameStoreTestPath, normalizeGameStorePath } from './lib/gameCatalog'
 import './index.css'
 
 const Admin = lazy(() => import('./Admin'))
@@ -12,6 +12,7 @@ const Vote = lazy(() => import('./VotePage'))
 const Extras = lazy(() => import('./ExtrasPage'))
 const Study = lazy(() => import('./StudyPage'))
 const GameStore = lazy(() => import('./GameStorePage'))
+const GameStoreTest = lazy(() => import('./GameStoreTestPage'))
 const LegalPage = lazy(() => import('./LegalPage'))
 
 if (location.pathname === '/teszt' || location.pathname === '/teszt/') {
@@ -47,8 +48,10 @@ const page = location.pathname.startsWith('/admin')
           ? <Extras />
           : location.pathname.startsWith('/tananyag')
             ? <Study />
-            : location.pathname === '/jatektar' || location.pathname.startsWith('/jatektar/')
-              ? <GameStore />
+            : isGameStoreTestPath(location.pathname)
+              ? <GameStoreTest />
+              : location.pathname === '/jatektar' || location.pathname.startsWith('/jatektar/')
+                ? <GameStore />
               : location.pathname.startsWith('/aszf')
               ? <LegalPage initialDoc="aszf" />
               : location.pathname.startsWith('/adatvedelem')
@@ -160,7 +163,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
         return
       }
       if (refreshing) return
-      if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/teszt')) return
+      if (location.pathname.startsWith('/admin') || location.pathname.startsWith('/teszt') || isGameStoreTestPath(location.pathname)) return
       refreshing = true
       location.reload()
     }

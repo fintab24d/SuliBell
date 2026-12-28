@@ -17,6 +17,8 @@ import {
   type GameFilter,
   type GameStatus,
 } from './lib/gameCatalog'
+import { readProfileFlags } from './lib/accountSync'
+import { hasTestLabRole } from './lib/ranks'
 import { SCHOOL_SLUG, supabase } from './lib/supabase'
 import { trackPageVisit } from './lib/visits'
 
@@ -528,6 +530,9 @@ export default function GameStorePage() {
           <span className="gamestore-hdr-pill">🕹️ Játéktár</span>
         </div>
         <div className="gamestore-hdr-actions">
+          {hasTestLabRole(readProfileFlags().roles) && (
+            <a className="btn" href="/jatektar/teszteles">🧪 Tesztelés</a>
+          )}
           <a className="btn" href="/jatek">⚡ Mini-Aréna</a>
           <a className="btn" href="/">← Főoldal</a>
         </div>

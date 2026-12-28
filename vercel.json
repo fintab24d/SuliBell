@@ -27,6 +27,14 @@
     {
       "source": "/(index.html|display|orarend|jatek|jatektar|jatekok|zene|telepites|szavazas|extrak|tananyagok|kotelezok|aszf|adatvedelem|impresszum|admin|teszt|teszteles)",
       "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+    },
+    {
+      "source": "/jatektar/teszteles",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
+    },
+    {
+      "source": "/jatektar/teszteles/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }]
     }
   ],
   "rewrites": [{ "source": "/((?!assets/|games/|.*\\..*).*)", "destination": "/" }]

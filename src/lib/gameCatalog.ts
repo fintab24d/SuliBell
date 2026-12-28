@@ -44,6 +44,11 @@ export interface GameCatalogItem {
   baseHype: number
 }
 
+export interface TestGameCatalogItem extends GameCatalogItem {
+  versionLabel: string
+  testNotes: string[]
+}
+
 export const GAME_CATALOG: readonly GameCatalogItem[] = [
   {
     slug: 'suli-front',
@@ -238,10 +243,55 @@ export const GAME_CATALOG: readonly GameCatalogItem[] = [
   },
 ]
 
+export const TEST_GAME_CATALOG: readonly TestGameCatalogItem[] = [
+  {
+    slug: 'bufe-tycoon',
+    title: 'Büfé Tycoon',
+    versionLabel: 'Tesztelői kiadás',
+    tagline:
+      'Több iskolapálya, karrier-szintezés, műhely minijátékok, kávégép, melegszendvics és bővített gazdaság!',
+    description:
+      'Ez a Büfé Tycoon új, tesztelői változata három különböző iskolával (Klasszikus 2. emelet, Liget Gimnázium, Duna Technikum), közös karrier-szintezéssel és új képességekkel.\n\nPróbáld ki a kávé- és melegszendvics-készítést, a műhely minijátékokat, a nagyker rendelést, az ingyenes áthelyezést és a kibővített iskolai életet (mosdók, tanárok, törzsvásárlók). Ha valami hibát vagy fura viselkedést találsz, jelezd!',
+    platform: 'pc',
+    status: 'beta',
+    genre: '2D menedzsment, tycoon',
+    accent: '#ffb02e',
+    accentSecondary: '#39ff7a',
+    icon: '🥐',
+    artPattern: 'tycoon',
+    coverUrl: '/games/bufe-tycoon-test/preview.png',
+    logoUrl: '/games/bufe-tycoon/bufe-tycoon.svg',
+    playUrl: '/games/bufe-tycoon-test/index.html',
+    controls: [
+      { keys: '1 / 2 / 3', action: 'Pult, automata és ülőhely építése' },
+      { keys: '4 / 5', action: 'Kijelölés és bontás (teljes visszatérítéssel)' },
+      { keys: 'R + Bal / Jobb klikk', action: 'Forgatás, lerakás és gyors bontás' },
+      { keys: 'W A S D + Görgő', action: 'Térkép mozgatása és nagyítás' },
+      { keys: 'Space', action: 'Szünet indítása és sebességváltás (1× / 2×)' },
+      { keys: 'P / Esc', action: 'Azonnali megállítás és mentés' },
+    ],
+    features: [
+      'Három iskola (Klasszikus, Liget Gimnázium, Duna Technikum) közös karrier-szinttel',
+      'Új berendezések, kávé és melegszendvics, nagyker rendelés és ingyenes áthelyezés',
+      'Műhely minijátékok, képességek és bővített iskolai élet (mosdó, tanárok, törzsvásárlók)',
+    ],
+    testNotes: [
+      'Három iskola (Klasszikus, Liget Gimnázium, Duna Technikum) közös karrier-szinttel',
+      'Új berendezések, kávé és melegszendvics, nagyker rendelés és ingyenes áthelyezés',
+      'Műhely minijátékok, képességek és bővített iskolai élet (mosdó, tanárok, törzsvásárlók)',
+    ],
+    playersLabel: '1 játékos',
+    estSession: '5–15 perc (menthető)',
+    baseHype: 0,
+  },
+]
+
 const GAME_STORE_PREFIXES = ['/jatektar', '/játéktár', '/jatekok', '/játékok'] as const
+const GAME_STORE_TEST_SEGMENTS = ['teszteles', 'tesztelés', 'teszt'] as const
 
 /**
- * Normalizálja a Játéktár útvonalakat (`/jatekok`, `/játéktár`, `/játékok`, `/jatektar/<slug>`).
+ * Normalizálja a Játéktár útvonalakat (`/jatekok`, `/játéktár`, `/játékok`, `/jatektar/<slug>`
+ * és a `/jatektar/teszteles[/<slug>]` tesztelői útvonalakat).
  * Ha nem Játéktár útvonalról van szó (pl. `/jatek` Mini-Aréna), `null`-t ad vissza.
  */
 export function normalizeGameStorePath(pathname: string): string | null {
@@ -258,18 +308,48 @@ export function normalizeGameStorePath(pathname: string): string | null {
     }
     if (lower.startsWith(`${prefix}/`)) {
       const rest = lower.slice(prefix.length + 1).replace(/\/+$/, '')
-      return rest ? `/jatektar/${rest}` : '/jatektar'
+      if (!rest) return '/jatektar'
+      const parts = rest.split('/').filter(Boolean)
+      if (parts.length > 0 && (GAME_STORE_TEST_SEGMENTS as readonly string[]).includes(parts[0])) {
+        const tail = parts.slice(1).join('/')
+        return tail ? `/jatektar/teszteles/${tail}` : '/jatektar/teszteles'
+      }
+      return `/jatektar/${rest}`
     }
   }
   return null
 }
 
-/** Kinyeri a játék slug-ját a `/jatektar/<slug>` útvonalból, vagy `null`-t ad a fő listán. */
+/** Igaz, ha az útvonal a Játéktár privát tesztelői oldalára mutat (`/jatektar/teszteles`). */
+export function isGameStoreTestPath(pathname: string): boolean {
+  const norm = normalizeGameStorePath(pathname)
+  return norm === '/jatektar/teszteles' || Boolean(norm?.startsWith('/jatektar/teszteles/'))
+}
+
+/** Kinyeri a tesztjáték slug-ját a `/jatektar/teszteles/<slug>` útvonalból, vagy `null`-t ad. */
+export function parseGameStoreTestSlug(pathname: string): string | null {
+  const norm = normalizeGameStorePath(pathname)
+  if (!norm || !norm.startsWith('/jatektar/teszteles/')) return null
+  const slug = norm.slice('/jatektar/teszteles/'.length).split('/')[0]?.trim()
+  return slug || null
+}
+
+/** Kinyeri a játék slug-ját a `/jatektar/<slug>` útvonalból, vagy `null`-t ad a fő listán és tesztoldalon. */
 export function parseGameStoreSlug(pathname: string): string | null {
+  if (isGameStoreTestPath(pathname)) return null
   const norm = normalizeGameStorePath(pathname)
   if (!norm || norm === '/jatektar') return null
   const slug = norm.slice('/jatektar/'.length).split('/')[0]?.trim()
   return slug || null
+}
+
+export function findTestGameBySlug(
+  slug: string | null | undefined,
+  items: readonly TestGameCatalogItem[] = TEST_GAME_CATALOG,
+): TestGameCatalogItem | undefined {
+  if (!slug) return undefined
+  const needle = slug.trim().toLowerCase()
+  return items.find(item => item.slug.toLowerCase() === needle)
 }
 
 export function findGameBySlug(
