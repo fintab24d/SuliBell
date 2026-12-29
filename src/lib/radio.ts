@@ -8,7 +8,7 @@ export { isRadioChristmasSeason }
 /**
  * Beépített és admin által bővíthető szüneti „SuliRádió” (Auto-DJ) zenerotáció:
  * - 18 állandó alap-sláger (minden nap szerepel a műsorban, erős magyar túlsúllyal + nemzetközi kedvencek)
- * - 70 rotálódó sláger (magyar + külföldi), amelyből naponta 18 aktív és naponta 9 friss dal cserélődik be
+ * - 68 rotálódó sláger (magyar + külföldi), amelyből naponta 18 aktív és naponta 9 friss dal cserélődik be
  * - ünnepi időszakban extra karácsonyi slágerek
  * - admin által (akár diák-beküldésből) felvett állandó saját dalok
  */
@@ -252,7 +252,7 @@ export const CORE_RADIO_TRACKS: RadioTrack[] = [
   { id: 'r-counting', title: 'OneRepublic – Counting Stars', ytId: 'hT_nvWreIhg', artist: 'OneRepublic', tier: 'core', dur: 284 },
 ]
 
-/** Naponta részben cserélődő SuliRádió-katalógus (70 sláger — naponta 18 aktív, napi 9 új dallal). */
+/** Naponta részben cserélődő SuliRádió-katalógus (68 sláger — naponta 18 aktív, napi 9 új dallal). */
 export const ROTATING_RADIO_TRACKS: RadioTrack[] = [
   { id: 'r-visszajovok', title: 'Bagossy Brothers Company – Visszajövök', ytId: 'Qjmj9aNqgG8', artist: 'Bagossy Brothers Company', tier: 'daily', dur: 267 },
   { id: 'r-van-ez-a-hely', title: 'Bagossy Brothers Company – Van ez a hely', ytId: 'ioPj_ziafQU', artist: 'Bagossy Brothers Company', tier: 'daily', dur: 240 },
@@ -296,7 +296,6 @@ export const ROTATING_RADIO_TRACKS: RadioTrack[] = [
   { id: 'r-jeg-dupla', title: 'Charlie – Jég dupla whiskyvel', ytId: 'B5Deno4mqpA', artist: 'Charlie', tier: 'daily', dur: 275 },
   { id: 'r-most-mulik', title: 'Quimby – Most múlik pontosan', ytId: 'bbF7VVsKYIw', artist: 'Quimby', tier: 'daily', dur: 206 },
   { id: 'r-videki-sanzon', title: 'Magna Cum Laude – Vidéki sanzon', ytId: '0ybB92b_iM0', artist: 'Magna Cum Laude', tier: 'daily', dur: 362 },
-  { id: 'r-gabriel', title: 'Rúzsa Magdi – Gábriel', ytId: 'PvVVvi16ejU', artist: 'Rúzsa Magdi', tier: 'daily', dur: 238 },
   { id: 'r-egyszer', title: 'Rúzsa Magdi – Egyszer', ytId: 'WiK4zt5UVMI', artist: 'Rúzsa Magdi', tier: 'daily', dur: 231 },
   { id: 'r-lehetek', title: 'Vad Fruttik – Lehetek én is', ytId: 'SY4_HO1pNyA', artist: 'Vad Fruttik', tier: 'daily', dur: 240 },
   { id: 'r-zene-nelkul', title: 'Máté Péter – Zene nélkül mit érek én', ytId: 'kJUL_hwA5mY', artist: 'Máté Péter', tier: 'daily', dur: 174 },
@@ -318,7 +317,6 @@ export const ROTATING_RADIO_TRACKS: RadioTrack[] = [
   { id: 'r-never-gonna', title: 'Rick Astley – Never Gonna Give You Up', ytId: 'dQw4w9WgXcQ', artist: 'Rick Astley', tier: 'daily', dur: 213 },
   { id: 'r-flowers', title: 'Miley Cyrus – Flowers', ytId: 'G7KNmW9a75Y', artist: 'Miley Cyrus', tier: 'daily', dur: 201 },
   { id: 'r-rolling', title: 'Adele – Rolling in the Deep', ytId: 'rYEDA3JcQqw', artist: 'Adele', tier: 'daily', dur: 234 },
-  { id: 'r-cant-stop', title: "Justin Timberlake – Can't Stop the Feeling!", ytId: 'ru0K8uYEZWw', artist: 'Justin Timberlake', tier: 'daily', dur: 286 },
   { id: 'r-cheap-thrills', title: 'Sia – Cheap Thrills', ytId: 'nYh-n7EOtMA', artist: 'Sia', tier: 'daily', dur: 222 },
   { id: 'r-save-your-tears', title: 'The Weeknd – Save Your Tears', ytId: 'XXYlFuWEuKI', artist: 'The Weeknd', tier: 'daily', dur: 249 },
   { id: 'r-thunder', title: 'Imagine Dragons – Thunder', ytId: 'fKopy74weus', artist: 'Imagine Dragons', tier: 'daily', dur: 205 },
@@ -326,7 +324,7 @@ export const ROTATING_RADIO_TRACKS: RadioTrack[] = [
   { id: 'r-sugar', title: 'Maroon 5 – Sugar', ytId: '09R8_2nJtjg', artist: 'Maroon 5', tier: 'daily', dur: 301 },
 ]
 
-/** Teljes beépített SuliRádió katalógus (88 ellenőrzött sláger: 60 magyar + 28 külföldi). */
+/** Teljes beépített SuliRádió katalógus (86 ellenőrzött sláger: 59 magyar + 27 külföldi). */
 export const DEFAULT_RADIO_TRACKS: RadioTrack[] = [...CORE_RADIO_TRACKS, ...ROTATING_RADIO_TRACKS]
 
 /** Ünnepi / téli szüneti extra dalok a SuliRádió rotációjához (3 dal). */

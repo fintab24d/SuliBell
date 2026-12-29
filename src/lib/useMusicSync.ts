@@ -69,8 +69,9 @@ export function useMusicSync(params: {
   customRadio?: RadioTrack[]
   djNow?: DjNowOverride | null
   enabled: boolean
+  liveSync?: boolean
 }): MusicSyncResult {
-  const { day, tz, secs, windows, wishes, ghosts, customRadio, djNow, enabled } = params
+  const { day, tz, secs, windows, wishes, ghosts, customRadio, djNow, enabled, liveSync = true } = params
 
   const radio = useMemo<SyncTrack[]>(() => {
     if (!day) return []
@@ -181,8 +182,8 @@ export function useMusicSync(params: {
     const rawUpcoming = enabled
       ? (timelineSlot ? timelineUpcoming : fallbackUpcomingRadio(radio, secs, 3))
       : EMPTY_UPCOMING
-    const slotStartMs = djStartMs ?? (current ? instantOf(day, current.start, tz) : undefined)
-    const slotEndMs = djEndMs ?? (current ? instantOf(day, current.end, tz) : undefined)
+    const slotStartMs = liveSync ? (djStartMs ?? (current ? instantOf(day, current.start, tz) : undefined)) : undefined
+    const slotEndMs = liveSync ? (djEndMs ?? (current ? instantOf(day, current.end, tz) : undefined)) : undefined
     const nowPlayingWishId = current?.kind === 'wish' ? current.wishId : undefined
 
     const prev = prevRef.current
@@ -222,5 +223,5 @@ export function useMusicSync(params: {
     }
     prevRef.current = next
     return next
-  }, [day, tz, secs, windows, syncWishes, radio, djNow, enabled])
+  }, [day, tz, secs, windows, syncWishes, radio, djNow, enabled, liveSync])
 }

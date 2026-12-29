@@ -7,7 +7,10 @@ export interface LiveAudioMetrics {
 }
 
 let sharedCtx: AudioContext | null = null
-const attachedMap = new WeakMap<HTMLAudioElement, { source: MediaElementAudioSourceNode; analyser: AnalyserNode }>()
+const attachedMap = new WeakMap<
+  HTMLAudioElement,
+  { source: MediaElementAudioSourceNode; analyser: AnalyserNode; gain: GainNode }
+>()
 
 /**
  * Visszaadja egy YouTube-azonosítóhoz tartozó MP3 fájl URL-jét,
@@ -52,12 +55,30 @@ export function attachAudioAnalyser(audioEl: HTMLAudioElement): AnalyserNode | n
     const analyser = ctx.createAnalyser()
     analyser.fftSize = 128
     analyser.smoothingTimeConstant = 0.78
+    const gain = ctx.createGain()
+    // Párhuzamos bekötés: a visualizer mindig 100%-os jelet kap, a hangerőt a GainNode szabályozza
     source.connect(analyser)
-    analyser.connect(ctx.destination)
-    attachedMap.set(audioEl, { source, analyser })
+    source.connect(gain)
+    gain.connect(ctx.destination)
+    audioEl.volume = 1
+    attachedMap.set(audioEl, { source, analyser, gain })
     return analyser
   } catch {
     return null
+  }
+}
+
+/**
+ * Kimeneti hangerő beállítása úgy, hogy az analyser mindig teljes jelerősségből dolgozzon.
+ */
+export function setAudioOutputVolume(audioEl: HTMLAudioElement, volume01: number): void {
+  const v = Math.max(0, Math.min(1, volume01))
+  const entry = attachedMap.get(audioEl)
+  if (entry) {
+    audioEl.volume = 1
+    entry.gain.gain.value = v
+  } else {
+    audioEl.volume = v
   }
 }
 

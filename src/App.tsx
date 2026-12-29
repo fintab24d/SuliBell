@@ -733,13 +733,24 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
           by: 'Tesztelő Labor',
           ytId: sb.simBreakYtId.trim() || 'K4DyBUG242c',
           votes: 99,
-          at: Date.now(),
+          at: 0,
         },
         ...jbWishes,
       ]
     }
     return jbWishes
   }, [sandbox, sb.forceBreakMedia, sb.simBreakTitle, sb.simBreakYtId, sbDemoDay, jbWishes])
+  const mediaSandboxDemo = useMemo(
+    () =>
+      sandbox
+        ? {
+            forceBreakMedia: sb.forceBreakMedia,
+            simBreakTitle: sb.simBreakTitle,
+            simBreakYtId: sb.simBreakYtId,
+          }
+        : undefined,
+    [sandbox, sb.forceBreakMedia, sb.simBreakTitle, sb.simBreakYtId]
+  )
   const musicSync = useMusicSync({
     day: z?.date ?? '',
     tz: data?.settings.timezone ?? 'Europe/Budapest',
@@ -750,6 +761,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     customRadio,
     djNow,
     enabled: musicEnabled,
+    liveSync: !sandbox,
   })
   const { myTier: champTier } = useChampions(data?.id, z?.date ?? '', !tv && !(sandbox && sb.simChampTier))
   const effectiveChampTier = sandbox && sb.simChampTier ? sb.simChampTier : champTier
@@ -2278,12 +2290,15 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               breakMusicEnabled={data.settings.break_videos !== false}
               sound={!!data.settings.sound_enabled && audioOn}
               userMuted={muted}
+              audioUnlocked={ctxOn}
+              waitForBell={bellRinging || bellPendingTransition}
+              liveSync={!sandbox}
               christmas={isXmasSkin}
               extraRadioTracks={customRadio}
               djNow={djNow}
               isDj={profile.isDj}
               djName={profile.valid ? profile.cleanName : undefined}
-              sandboxDemo={sandbox ? { forceBreakMedia: sb.forceBreakMedia } : undefined}
+              sandboxDemo={mediaSandboxDemo}
             />
           </Suspense>
         )}

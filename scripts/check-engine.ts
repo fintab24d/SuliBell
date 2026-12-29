@@ -268,7 +268,7 @@ if (sug[0] !== '10.A Dániel' || !sug.includes('11.A Daniella') || sug.includes(
 const { readFileSync } = await import('node:fs')
 const radioSrc = readFileSync(new URL('../src/lib/radio.ts', import.meta.url), 'utf8')
 const radioEntries = [...radioSrc.matchAll(/\{\s*id:\s*'([^']+)',\s*title:\s*(?:'[^']*'|"[^"]*"),\s*ytId:\s*'([^']+)'[^}]*dur:\s*(\d+)\s*\}/g)]
-if (radioEntries.length < 90) {
+if (radioEntries.length < 85) {
   throw new Error(`Túl kevés rádió szám a katalógusban: ${radioEntries.length}`)
 }
 const seenRadioIds = new Set<string>()
@@ -1142,6 +1142,90 @@ ok('autoUpdate: verzió-validáció, anti-loop, nyugodt pillanat és vészfék-l
   assert.equal(isMaintExpired(2000, 1000), false)
   assert.equal(isMaintExpired(1000, 1000), true)
   assert.equal(isMaintExpired(1000, 1500), true)
+})
+
+const { evaluateLiveSlotSync } = await import('../src/lib/musicSync.ts')
+
+ok('musicSync: evaluateLiveSlotSync /teszteles (nincs slotStartMs) és jövőbeli időnél nem teker vissza', () => {
+  // /teszteles szimuláció: slotStartMs undefined
+  assert.deepEqual(
+    evaluateLiveSlotSync({
+      slotStartMs: undefined,
+      nowMs: 1_000_000,
+      currentSec: 45,
+      durationSec: 210,
+      toleranceSec: 4,
+      endMarginSec: 1.5,
+      seekMarginSec: 2,
+      lastSeekAtMs: 0,
+      realNowMs: 20_000,
+    }),
+    { initialSec: 0, ended: false, seekToSec: null }
+  )
+
+  // Jövőbeli slotStartMs: soha nem teker vissza 0-ra
+  assert.deepEqual(
+    evaluateLiveSlotSync({
+      slotStartMs: 2_000_000,
+      nowMs: 1_000_000,
+      currentSec: 18,
+      durationSec: 210,
+      toleranceSec: 4,
+      endMarginSec: 1.5,
+      seekMarginSec: 2,
+      lastSeekAtMs: 0,
+      realNowMs: 20_000,
+    }),
+    { initialSec: 0, ended: false, seekToSec: null }
+  )
+
+  // Valós élő slot: pontos lejátszásnál nincs seek
+  assert.deepEqual(
+    evaluateLiveSlotSync({
+      slotStartMs: 1_000_000,
+      nowMs: 1_060_000,
+      currentSec: 61,
+      durationSec: 210,
+      toleranceSec: 4,
+      endMarginSec: 1.5,
+      seekMarginSec: 2,
+      lastSeekAtMs: 0,
+      realNowMs: 20_000,
+    }),
+    { initialSec: 60, ended: false, seekToSec: null }
+  )
+
+  // Valós élő slot: elcsúszásnál (cooldown lejárt) korrigál
+  assert.deepEqual(
+    evaluateLiveSlotSync({
+      slotStartMs: 1_000_000,
+      nowMs: 1_060_000,
+      currentSec: 10,
+      durationSec: 210,
+      toleranceSec: 4,
+      endMarginSec: 1.5,
+      seekMarginSec: 2,
+      lastSeekAtMs: 0,
+      realNowMs: 20_000,
+    }),
+    { initialSec: 60, ended: false, seekToSec: 60 }
+  )
+
+  // Valós élő slot: dal végéhez érve ended=true
+  assert.deepEqual(
+    evaluateLiveSlotSync({
+      slotStartMs: 1_000_000,
+      nowMs: 1_209_000,
+      currentSec: 208,
+      durationSec: 210,
+      toleranceSec: 4,
+      endMarginSec: 1.5,
+      seekMarginSec: 2,
+      lastSeekAtMs: 0,
+      realNowMs: 20_000,
+    }),
+    { initialSec: 209, ended: true, seekToSec: null }
+  )
 })
 
 console.log(`TZ=${process.env.TZ ?? '(rendszer)'}: ${n} teszt OK`)

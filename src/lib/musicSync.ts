@@ -241,3 +241,61 @@ export function mergeSongWish<T extends MergeableSongWish>(list: T[], incoming: 
   }
   return sortSongWishes([...list, incoming])
 }
+
+export interface LiveSlotSyncEval {
+  initialSec: number
+  ended: boolean
+  seekToSec: number | null
+}
+
+/**
+ * Központi élő zene-szinkron kiértékelése (MP3 és YouTube lejátszókhoz).
+ * - Ha nincs érvényes `slotStartMs` (pl. /teszteles szimuláció) vagy jövőbeli az időpont,
+ *   nem teker vissza 0-ra és nem állítja le a dalt.
+ * - Valós élő idővonalon kiszámolja a kezdő másodpercet, a drift-korrekciót és a vége-állapotot.
+ */
+export function evaluateLiveSlotSync(opts: {
+  slotStartMs?: number
+  nowMs: number
+  currentSec: number
+  durationSec: number
+  toleranceSec: number
+  endMarginSec: number
+  seekMarginSec: number
+  lastSeekAtMs: number
+  realNowMs: number
+  minSeekGapMs?: number
+}): LiveSlotSyncEval {
+  const {
+    slotStartMs,
+    nowMs,
+    currentSec,
+    durationSec,
+    toleranceSec,
+    endMarginSec,
+    seekMarginSec,
+    lastSeekAtMs,
+    realNowMs,
+    minSeekGapMs = 12_000,
+  } = opts
+  if (slotStartMs === undefined || !Number.isFinite(slotStartMs)) {
+    return { initialSec: 0, ended: false, seekToSec: null }
+  }
+  const rawElapsed = (nowMs - slotStartMs) / 1000
+  if (rawElapsed < -1.5) {
+    return { initialSec: 0, ended: false, seekToSec: null }
+  }
+  const expected = Math.max(0, rawElapsed)
+  const hasDuration = Number.isFinite(durationSec) && durationSec > 2
+  if (hasDuration && expected >= durationSec - endMarginSec) {
+    return { initialSec: Math.floor(expected), ended: true, seekToSec: null }
+  }
+  const initialSec = hasDuration
+    ? Math.floor(Math.min(expected, Math.max(0, durationSec - endMarginSec)))
+    : Math.floor(expected)
+  const withinSeekEnd = !hasDuration || expected < durationSec - seekMarginSec
+  const drifted = Math.abs(currentSec - expected) > toleranceSec
+  const gapOk = realNowMs - lastSeekAtMs >= minSeekGapMs
+  const seekToSec = drifted && gapOk && withinSeekEnd ? expected : null
+  return { initialSec, ended: false, seekToSec }
+}

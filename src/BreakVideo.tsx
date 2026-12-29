@@ -1,12 +1,12 @@
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react'
-import { attachAudioAnalyser, getMp3Url, resumeAudioContext } from './lib/audioVisualizer'
+import { attachAudioAnalyser, getMp3Url, resumeAudioContext, setAudioOutputVolume } from './lib/audioVisualizer'
 import { currentLyricIndex, useLyrics } from './lib/lyrics'
 import { fetchYouTubeTitle } from './lib/moderation'
 import { MusicCanvasVisualizer } from './MusicCanvasVisualizer'
 import { callDjMusicAction, CORE_RADIO_TRACKS, type DjNowOverride } from './lib/radio'
 import { serverNowMs } from './lib/serverTime'
 import { enableAudio, isBellRinging, subscribeBellRinging } from './lib/sound'
-import type { MusicSlot } from './lib/musicSync'
+import { evaluateLiveSlotSync, type MusicSlot } from './lib/musicSync'
 import type { MusicSyncResult } from './lib/useMusicSync'
 import { useAdminBroadcaster } from './lib/useSchool'
 import { cleanSongTitle, parseYouTubeId } from './lib/video'
@@ -85,6 +85,7 @@ export const MusicVisualizer = memo(function MusicVisualizer({
     return backup ? { id: backup.ytId, title: backup.title } : null
   }, [ytId, failedYtIds, upcoming])
 
+  const isFallback = Boolean(fallbackTrack)
   const activeYtId = fallbackTrack ? fallbackTrack.id : ytId
   const activeTitle = fallbackTrack ? fallbackTrack.title : title
   const activeBy = fallbackTrack ? undefined : by
@@ -105,7 +106,7 @@ export const MusicVisualizer = memo(function MusicVisualizer({
       const audio = audioRef.current
       if (!audio) return
       audio.muted = false
-      audio.volume = v / 100
+      setAudioOutputVolume(audio, v / 100)
       resumeAudioContext()
       audio.play().then(() => setAutoplayBlocked(false)).catch(() => setAutoplayBlocked(true))
       return
@@ -229,30 +230,31 @@ export const MusicVisualizer = memo(function MusicVisualizer({
         const t = d?.info?.currentTime
         if (typeof t === 'number' && Number.isFinite(t)) {
           setTime(t)
-          if (!fallbackTrack && slotStartMsRef.current !== undefined) {
-            const expected = Math.max(0, (serverNowMs() - slotStartMsRef.current) / 1000)
-            if (ytDurationRef.current > 0 && expected >= ytDurationRef.current - 1.2) {
-              setWaitingNext(true)
-              return
-            }
-            const nowMs = Date.now()
-            if (
-              ytPlayerStateRef.current === 1 &&
-              expected >= 0 &&
-              Math.abs(t - expected) > 6 &&
-              nowMs - lastSeekAtRef.current >= 12_000 &&
-              (ytDurationRef.current <= 0 || expected < ytDurationRef.current - 4)
-            ) {
-              lastSeekAtRef.current = nowMs
-              sendYtCmd('seekTo', [expected, true])
-            }
+          const syncEval = evaluateLiveSlotSync({
+            slotStartMs: isFallback ? undefined : slotStartMsRef.current,
+            nowMs: serverNowMs(),
+            currentSec: t,
+            durationSec: ytDurationRef.current,
+            toleranceSec: 6,
+            endMarginSec: 1.2,
+            seekMarginSec: 4,
+            lastSeekAtMs: lastSeekAtRef.current,
+            realNowMs: Date.now(),
+          })
+          if (syncEval.ended) {
+            setWaitingNext(true)
+            return
+          }
+          if (ytPlayerStateRef.current === 1 && syncEval.seekToSec !== null) {
+            lastSeekAtRef.current = Date.now()
+            sendYtCmd('seekTo', [syncEval.seekToSec, true])
           }
         }
       } catch { /* nem JSON */ }
     }
     window.addEventListener('message', onMsg)
     return () => window.removeEventListener('message', onMsg)
-  }, [activeYtId, fallbackTrack, sendYtCmd])
+  }, [activeYtId, isFallback, sendYtCmd])
 
   const lyricIdx = currentLyricIndex(lyrics, time)
   const lyricPrev = lyricIdx > 0 ? lyrics[lyricIdx - 1]?.text ?? '' : ''
@@ -327,7 +329,7 @@ export const MusicVisualizer = memo(function MusicVisualizer({
       if (useMp3) {
         if (audioRef.current) {
           audioRef.current.muted = false
-          audioRef.current.volume = v / 100
+          setAudioOutputVolume(audioRef.current, v / 100)
           resumeAudioContext()
         }
       } else if (activeYtId) {
@@ -351,38 +353,56 @@ export const MusicVisualizer = memo(function MusicVisualizer({
     audio.crossOrigin = 'anonymous'
     audio.src = mp3Url
     audio.muted = mutedRef.current || audioUnlockedRef.current === false
-    audio.volume = volumeRef.current / 100
     setAnalyser(attachAudioAnalyser(audio))
+    setAudioOutputVolume(audio, volumeRef.current / 100)
 
     const onLoadedMeta = () => {
-      if (!fallbackTrack && slotStartMsRef.current !== undefined && Number.isFinite(audio.duration) && audio.duration > 2) {
-        const expected = Math.max(0, (serverNowMs() - slotStartMsRef.current) / 1000)
-        if (expected >= audio.duration - 1.5) {
-          setWaitingNext(true)
-          return
-        }
+      const syncEval = evaluateLiveSlotSync({
+        slotStartMs: isFallback ? undefined : slotStartMsRef.current,
+        nowMs: serverNowMs(),
+        currentSec: 0,
+        durationSec: audio.duration,
+        toleranceSec: 4,
+        endMarginSec: 1.5,
+        seekMarginSec: 2,
+        lastSeekAtMs: 0,
+        realNowMs: 0,
+      })
+      if (syncEval.ended) {
+        setWaitingNext(true)
+        return
+      }
+      if (syncEval.initialSec > 0) {
         try {
-          audio.currentTime = Math.min(expected, Math.max(0, audio.duration - 1.5))
+          audio.currentTime = syncEval.initialSec
         } catch { /* ignore */ }
       }
     }
 
     const onTimeUpdate = () => {
       setTime(audio.currentTime)
-      if (!fallbackTrack && slotStartMsRef.current !== undefined && Number.isFinite(audio.duration) && audio.duration > 4) {
-        const expected = Math.max(0, (serverNowMs() - slotStartMsRef.current) / 1000)
-        const nowMs = Date.now()
-        if (
-          !audio.paused &&
-          Math.abs(audio.currentTime - expected) > 4 &&
-          nowMs - lastSeekAtRef.current >= 12_000 &&
-          expected < audio.duration - 2
-        ) {
-          lastSeekAtRef.current = nowMs
-          try {
-            audio.currentTime = expected
-          } catch { /* ignore */ }
-        }
+      if (audio.paused) return
+      const nowMs = Date.now()
+      const syncEval = evaluateLiveSlotSync({
+        slotStartMs: isFallback ? undefined : slotStartMsRef.current,
+        nowMs: serverNowMs(),
+        currentSec: audio.currentTime,
+        durationSec: audio.duration,
+        toleranceSec: 4,
+        endMarginSec: 1.5,
+        seekMarginSec: 2,
+        lastSeekAtMs: lastSeekAtRef.current,
+        realNowMs: nowMs,
+      })
+      if (syncEval.ended) {
+        setWaitingNext(true)
+        return
+      }
+      if (syncEval.seekToSec !== null) {
+        lastSeekAtRef.current = nowMs
+        try {
+          audio.currentTime = syncEval.seekToSec
+        } catch { /* ignore */ }
       }
     }
 
@@ -418,20 +438,27 @@ export const MusicVisualizer = memo(function MusicVisualizer({
       audio.removeEventListener('error', onError)
       audio.pause()
     }
-  }, [useMp3, shouldMountPlayer, mp3Url, activeYtId, reloadNonce, fallbackTrack])
+  }, [useMp3, shouldMountPlayer, mp3Url, activeYtId, reloadNonce, isFallback])
 
   // Indítási másodperc és kezdeti némítás: kizárólag váltáskor / újracsatoláskor számolódik újra, hogy ne induljon újra az iframe drift miatt
   const { startSec, embedStartMuted } = useMemo(() => {
     if (!shouldMountPlayer) return { startSec: 0, embedStartMuted: true }
-    const start =
-      !fallbackTrack && slotStartMsRef.current !== undefined
-        ? Math.max(0, Math.floor((serverNowMs() - slotStartMsRef.current) / 1000))
-        : 0
+    const syncEval = evaluateLiveSlotSync({
+      slotStartMs: isFallback ? undefined : slotStartMsRef.current,
+      nowMs: serverNowMs(),
+      currentSec: 0,
+      durationSec: 0,
+      toleranceSec: 6,
+      endMarginSec: 1.2,
+      seekMarginSec: 4,
+      lastSeekAtMs: 0,
+      realNowMs: 0,
+    })
     return {
-      startSec: start,
+      startSec: syncEval.initialSec,
       embedStartMuted: mutedRef.current || audioUnlockedRef.current === false,
     }
-  }, [activeYtId, reloadNonce, shouldMountPlayer, fallbackTrack])
+  }, [activeYtId, reloadNonce, shouldMountPlayer, isFallback])
 
   const origin = typeof window !== 'undefined' ? encodeURIComponent(window.location.origin) : ''
   const startParam = startSec > 0 ? `&start=${startSec}` : ''

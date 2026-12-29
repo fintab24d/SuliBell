@@ -1,4 +1,4 @@
-import { memo } from 'react'
+import { memo, useMemo } from 'react'
 import BreakVideo from '../BreakVideo'
 import Jukebox, { isJukeboxWeekend, useJukebox, type SongWish } from '../Jukebox'
 import { PlayerProfileCard } from '../PlayerProfileCard'
@@ -18,12 +18,15 @@ export interface MediaPageProps {
   breakMusicEnabled: boolean
   sound: boolean
   userMuted: boolean
+  audioUnlocked?: boolean
+  waitForBell?: boolean
+  liveSync?: boolean
   christmas: boolean
   extraRadioTracks?: RadioTrack[]
   djNow?: DjNowOverride | null
   isDj?: boolean
   djName?: string
-  sandboxDemo?: { forceBreakMedia: boolean }
+  sandboxDemo?: { forceBreakMedia: boolean; simBreakTitle?: string; simBreakYtId?: string }
 }
 
 const MediaPage = memo(function MediaPage({
@@ -37,6 +40,9 @@ const MediaPage = memo(function MediaPage({
   breakMusicEnabled,
   sound,
   userMuted,
+  audioUnlocked,
+  waitForBell,
+  liveSync = true,
   christmas,
   extraRadioTracks,
   djNow,
@@ -45,22 +51,27 @@ const MediaPage = memo(function MediaPage({
   sandboxDemo,
 }: MediaPageProps) {
   const { songs: jbWishes, ghosts: jbGhosts } = useJukebox(schoolId, day, false)
-  const effectiveWishes: SongWish[] =
-    sandboxDemo?.forceBreakMedia
-      ? [
-          {
-            id: 'sb-demo',
-            day,
-            kind: 'music',
-            title: 'Cartoon – On & On (Szüneti Zene Mix)',
-            by: 'Admin Tesztlabor',
-            ytId: 'K4DyBUG242c',
-            votes: 99,
-            at: Date.now(),
-          },
-          ...jbWishes,
-        ]
-      : jbWishes
+  const demoForce = Boolean(sandboxDemo?.forceBreakMedia)
+  const demoTitle = sandboxDemo?.simBreakTitle?.trim() || 'Cartoon – On & On (Szüneti Zene Mix)'
+  const demoYtId = sandboxDemo?.simBreakYtId?.trim() || 'K4DyBUG242c'
+  const effectiveWishes = useMemo<SongWish[]>(() => {
+    if (demoForce && day) {
+      return [
+        {
+          id: 'sb-demo',
+          day,
+          kind: 'music',
+          title: demoTitle,
+          by: 'Tesztelő Labor',
+          ytId: demoYtId,
+          votes: 99,
+          at: 0,
+        },
+        ...jbWishes,
+      ]
+    }
+    return jbWishes
+  }, [demoForce, demoTitle, demoYtId, day, jbWishes])
 
   const weekend = isJukeboxWeekend(day)
   const showPlayer =
@@ -78,6 +89,7 @@ const MediaPage = memo(function MediaPage({
     customRadio: extraRadioTracks,
     djNow,
     enabled: showPlayer,
+    liveSync,
   })
 
   return (
@@ -88,6 +100,8 @@ const MediaPage = memo(function MediaPage({
             sync={musicSync}
             soundOn={sound}
             userMuted={userMuted}
+            audioUnlocked={audioUnlocked}
+            waitForBell={waitForBell}
             schoolId={schoolId}
             day={day}
             isDj={isDj}
@@ -119,6 +133,7 @@ const MediaPage = memo(function MediaPage({
           playedIds={musicSync.startedWishIds}
           nowPlayingId={musicSync.nowPlayingWishId}
           djNow={djNow}
+          extraRadioTracks={extraRadioTracks}
         />
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { supabase } from './lib/supabase'
 import { fxSound } from './lib/sound'
 import { parseYouTubeId, cleanSongTitle } from './lib/video'
@@ -9,7 +9,15 @@ import { weekdayOf } from './lib/engine'
 import { fetchYouTubeTitle, validateMediaSubmission } from './lib/moderation'
 import { ACCOUNT_SYNC_EVENT, isEffectiveAllUnlocked, isEffectiveDj } from './lib/accountSync'
 import { mergeSongWish, sortSongWishes } from './lib/musicSync'
-import { callDjMusicAction, type DjNowOverride } from './lib/radio'
+import {
+  callDjMusicAction,
+  DEFAULT_RADIO_TRACKS,
+  getCustomRadioTracks,
+  isTrackInRadio,
+  XMAS_RADIO_TRACKS,
+  type DjNowOverride,
+  type RadioTrack,
+} from './lib/radio'
 import { serverNowMs } from './lib/serverTime'
 import { useAdminBroadcaster } from './lib/useSchool'
 import { RoleBadges, usePlayerDirectory } from './lib/usePlayerDirectory'
@@ -36,23 +44,6 @@ export interface SongWish {
   approvedAt?: number
   vip?: boolean
 }
-
-const QUICK_SONGS: { title: string; ytId: string }[] = [
-  { title: 'Azahriah – 3korty', ytId: 'rPDhFKvTO7o' },
-  { title: 'DESH – Kukásautó', ytId: 'NT1wMengxQc' },
-  { title: 'VALMAR ft. Szikora Robi – Úristen', ytId: 'HOF3PYjKxm0' },
-  { title: 'Carson Coma – Pók', ytId: '1CLqEgTHrDM' },
-  { title: 'Punnany Massif – Élvezd', ytId: 'UrGS9EARHRc' },
-  { title: 'Cartoon – On & On (NCS)', ytId: 'K4DyBUG242c' },
-  { title: 'Alan Walker – Faded', ytId: '60ItHLz5WEA' },
-  { title: 'The Weeknd – Blinding Lights', ytId: 'fHI8X4OXluQ' },
-]
-
-const XMAS_QUICK_SONGS: { title: string; ytId: string }[] = [
-  { title: 'Wham! – Last Christmas', ytId: 'E8gmARGvPlI' },
-  { title: 'Mariah Carey – All I Want For Christmas Is You', ytId: 'yXQViqx6GMY' },
-  { title: 'Shakin’ Stevens – Merry Christmas Everyone', ytId: 'N-PyWfVkjZc' },
-]
 
 const STORAGE_PREFIX = 'csengeto-jukebox-'
 const DELETED_PREFIX = 'csengeto-jukebox-del-'
@@ -923,7 +914,7 @@ export function useJukebox(schoolId: string | undefined, day: string, sound?: bo
     return {}
   }, [schoolId, day])
 
-  return { songs, pendingSongs, ghosts, channels: discordChannels, isVip, maxSongsPerBreak, submittedCountInBreak, hasSubmittedInBreak, addSong, approveSong, removeSong, finishSong, clearAllSongs }
+  return { songs, pendingSongs, ghosts, channels: discordChannels, isVip, allUnlocked, maxSongsPerBreak, submittedCountInBreak, hasSubmittedInBreak, addSong, approveSong, removeSong, finishSong, clearAllSongs }
 }
 
 export default memo(function Jukebox({
@@ -936,6 +927,7 @@ export default memo(function Jukebox({
   playedIds,
   nowPlayingId,
   djNow,
+  extraRadioTracks,
 }: {
   schoolId?: string
   day: string
@@ -946,17 +938,37 @@ export default memo(function Jukebox({
   playedIds?: Set<string>
   nowPlayingId?: string
   djNow?: DjNowOverride | null
+  extraRadioTracks?: RadioTrack[]
 }) {
-  const { songs, pendingSongs, channels, isVip, maxSongsPerBreak, submittedCountInBreak, hasSubmittedInBreak, addSong } = useJukebox(schoolId, day, sound, breakKey)
+  const { songs, pendingSongs, channels, isVip, allUnlocked, maxSongsPerBreak, submittedCountInBreak, hasSubmittedInBreak, addSong } = useJukebox(schoolId, day, sound, breakKey)
   const queue = songs.filter(s => !playedIds?.has(s.id) || s.id === nowPlayingId)
   const weekend = isJukeboxWeekend(day)
   const profile = usePlayerProfile(schoolId)
   const isDj = !tv && profile.isDj
+  const canCustomYouTube = isVip || isDj || allUnlocked
+  const customRadioTracks = useMemo(
+    () => (extraRadioTracks && extraRadioTracks.length > 0 ? extraRadioTracks : getCustomRadioTracks()),
+    [extraRadioTracks]
+  )
+  const catalogTracks = useMemo(() => {
+    const seen = new Set<string>()
+    const list: RadioTrack[] = []
+    const add = (t: RadioTrack) => {
+      if (!t?.ytId || seen.has(t.ytId)) return
+      seen.add(t.ytId)
+      list.push(t)
+    }
+    if (christmas) XMAS_RADIO_TRACKS.forEach(add)
+    DEFAULT_RADIO_TRACKS.forEach(add)
+    customRadioTracks.forEach(add)
+    return list
+  }, [christmas, customRadioTracks])
   const { notifyAllClients } = useAdminBroadcaster()
   const { getRolesByName } = usePlayerDirectory(schoolId)
   const by = profile.valid ? profile.cleanName : ''
   const [ytUrl, setYtUrl] = useState('')
   const [pickedYtId, setPickedYtId] = useState<string | undefined>(undefined)
+  const [catalogQuery, setCatalogQuery] = useState('')
   const [autoTitle, setAutoTitle] = useState('')
   const [djTitleOverride, setDjTitleOverride] = useState('')
   const [fetchingTitle, setFetchingTitle] = useState(false)
@@ -1026,7 +1038,11 @@ export default memo(function Jukebox({
     const finalYtId = pickedYtId || parsedYtId || undefined
 
     if (!finalYtId) {
-      setErr('Érvényes YouTube-linket (watch, youtu.be, shorts) adj meg!')
+      setErr(canCustomYouTube ? 'Válassz egy dalt a listából vagy adj meg egy érvényes YouTube-linket!' : 'Válassz egy dalt a SuliRádió listájából!')
+      return
+    }
+    if (!canCustomYouTube && !isTrackInRadio(finalYtId, customRadioTracks)) {
+      setErr('Sima felhasználóként csak a SuliRádió listájából választhatsz — VIP ranggal bármilyen YouTube-linket kérhetsz!')
       return
     }
 
@@ -1262,7 +1278,13 @@ export default memo(function Jukebox({
     )
   }
 
-  const quickItems = christmas ? [...XMAS_QUICK_SONGS, ...QUICK_SONGS.slice(0, 4)] : QUICK_SONGS
+  const filteredCatalog = useMemo(() => {
+    const q = catalogQuery.trim().toLowerCase()
+    if (!q) return catalogTracks
+    return catalogTracks.filter(
+      t => t.title.toLowerCase().includes(q) || (t.artist && t.artist.toLowerCase().includes(q))
+    )
+  }, [catalogTracks, catalogQuery])
   const musicRoom = channels.music || '#🎵-zenekérés-ötletek'
 
   if (weekend) {
@@ -1293,7 +1315,7 @@ export default memo(function Jukebox({
             🎵 Szüneti Zenegép &amp; SuliRádió
           </div>
           <p className="meta" style={{ margin: 0 }}>
-            {`A beküldött zenék érkezési sorrendben szólnak reggel 07:40-től, a szünetekben és tanítás után 15:30-ig! Ha épp nincs kívánság, automatikusan a 📻 SuliRádió szól — küldj be itt egy YouTube-linket vagy írj a Discord ${musicRoom} szobába!`}
+            {`A beküldött zenék érkezési sorrendben szólnak reggel 07:40-től, a szünetekben és tanítás után 15:30-ig! Ha épp nincs kívánság, automatikusan a 📻 SuliRádió szól — válassz a listából${canCustomYouTube ? ' vagy küldj be egy YouTube-linket' : ''}, vagy írj a Discord ${musicRoom} szobába!`}
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -1342,45 +1364,63 @@ export default memo(function Jukebox({
 
       {showForm && (
         <form className="jb-form" onSubmit={submit}>
-          <div className="jb-quick">
-            <small>Gyors zene tippek (1 kattintás):</small>
-            <div className="jb-chips">
-              {quickItems.map(q => (
-                <button
-                  key={q.title}
-                  type="button"
-                  className={`qchip ${pickedYtId === q.ytId ? 'on' : ''}`}
-                  onClick={() => {
-                    setPickedYtId(q.ytId)
-                    setAutoTitle(q.title)
-                    setYtUrl(`https://youtu.be/${q.ytId}`)
-                    setTitleError('')
-                    setErr('')
-                  }}
-                >
-                  🎵 {q.title}
-                </button>
-              ))}
+          <div className="jb-catalog">
+            <small>Válassz a SuliRádió listájából ({catalogTracks.length} dal):</small>
+            <input
+              type="search"
+              className="jb-catalog-search"
+              placeholder="🔎 Keresés előadó vagy cím alapján…"
+              value={catalogQuery}
+              onChange={e => setCatalogQuery(e.target.value)}
+            />
+            <div className="jb-catalog-list" role="listbox" aria-label="SuliRádió dalválasztó">
+              {filteredCatalog.length === 0 ? (
+                <small style={{ color: 'var(--mut)', padding: '8px 6px' }}>Nincs találat erre a keresésre.</small>
+              ) : (
+                filteredCatalog.map(q => (
+                  <button
+                    key={q.ytId}
+                    type="button"
+                    role="option"
+                    aria-selected={pickedYtId === q.ytId}
+                    className={`jb-catalog-item ${pickedYtId === q.ytId ? 'on' : ''}`}
+                    onClick={() => {
+                      setPickedYtId(q.ytId)
+                      setAutoTitle(cleanSongTitle(q.title))
+                      setYtUrl(`https://youtu.be/${q.ytId}`)
+                      setTitleError('')
+                      setErr('')
+                    }}
+                  >
+                    🎵 {cleanSongTitle(q.title)}
+                  </button>
+                ))
+              )}
             </div>
           </div>
 
           <div className="jb-inputs">
-            {isVip && (
+            {isVip ? (
               <p className="jb-vip-hint">
-                👑 VIP elsőbbség aktív: ebben a szünetben még <b>{leftInBreak} / {maxSongsPerBreak}</b> zenét kérhetsz, és elfogadás után soron kívül szólal meg!
+                👑 VIP elsőbbség aktív: ebben a szünetben még <b>{leftInBreak} / {maxSongsPerBreak}</b> zenét kérhetsz, bármilyen YouTube-linkkel, és elfogadás után soron kívül szólal meg!
               </p>
+            ) : !canCustomYouTube ? (
+              <p className="jb-vip-hint">
+                👑 Sima felhasználóként a SuliRádió listájából választhatsz — VIP ranggal bármilyen YouTube-linket beküldhetsz!
+              </p>
+            ) : null}
+            {canCustomYouTube && (
+              <input
+                type="url"
+                placeholder="Vagy illessz be saját YouTube-linket (watch, youtu.be, shorts)"
+                value={ytUrl}
+                onChange={e => {
+                  setYtUrl(e.target.value)
+                  setPickedYtId(undefined)
+                  setErr('')
+                }}
+              />
             )}
-            <input
-              type="url"
-              placeholder="Illeszd be a YouTube-linket (watch, youtu.be, shorts) *"
-              required
-              value={ytUrl}
-              onChange={e => {
-                setYtUrl(e.target.value)
-                setPickedYtId(undefined)
-                setErr('')
-              }}
-            />
             {detectedYtId && (
               <div className="jb-yt-preview">
                 <img src={`https://i.ytimg.com/vi/${detectedYtId}/mqdefault.jpg`} alt="" loading="lazy" decoding="async" />
@@ -1456,7 +1496,7 @@ export default memo(function Jukebox({
             )}
             {err && <small style={{ color: 'var(--warn)', fontWeight: 600 }}>{err}</small>}
             <small style={{ color: 'var(--mut)', fontSize: '0.8rem', marginTop: 4, display: 'block' }}>
-              🛡️ Szabályok: Elég bemásolnod a YouTube-linket — a szám címét automatikusan letisztítva kérjük le és ellenőrizzük. Szünetenként {maxSongsPerBreak} számot küldhetsz be ({isVip ? '👑 VIP: 2/szünet + soron kívüli lejátszás' : 'VIP ranggal: 2/szünet + soron kívüli lejátszás'}). A beküldött zenék admin jóváhagyás után kerülnek be a szüneti sorba; ha nincs jóváhagyott kívánság, a 📻 SuliRádió szól!
+              🛡️ Szabályok: Válassz a SuliRádió listájából ({canCustomYouTube ? 'VIP/DJ joggal saját YouTube-linket is beküldhetsz' : 'VIP ranggal bármilyen YouTube-linket is beküldhetsz'}). Szünetenként {maxSongsPerBreak} számot küldhetsz be ({isVip ? '👑 VIP: 2/szünet + soron kívüli lejátszás' : 'VIP ranggal: 2/szünet + soron kívüli lejátszás'}). A beküldött zenék admin jóváhagyás után kerülnek be a szüneti sorba; ha nincs jóváhagyott kívánság, a 📻 SuliRádió szól!
             </small>
           </div>
         </form>
