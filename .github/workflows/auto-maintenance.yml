@@ -1,9 +1,6 @@
 name: Automata frissítés-kijelző (deploy)
 
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       reason:
@@ -13,17 +10,10 @@ on:
 
 jobs:
   auto-maint:
-    name: Deploy frissítés-függöny ([frissites])
+    name: Kézi frissítés-függöny
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      contains(github.event.head_commit.message, '[frissites]') ||
-      contains(github.event.head_commit.message, '[frissítés]') ||
-      contains(github.event.head_commit.message, '[maint]') ||
-      contains(github.event.head_commit.message, '[FRISSITES]') ||
-      contains(github.event.head_commit.message, '[FRISSÍTÉS]') ||
-      contains(github.event.head_commit.message, '[MAINT]')
+    if: github.event_name == 'workflow_dispatch'
     env:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY || secrets.SUPABASE_SERVICE_ROLE_KEY }}

@@ -1105,6 +1105,7 @@ const {
   isNewerBuild,
   canApplyAutoUpdateNow,
   isMaintExpired,
+  lockDisplayedVersion,
 } = await import('../src/lib/autoUpdate.ts')
 
 ok('autoUpdate: verzió-validáció, anti-loop, nyugodt pillanat és vészfék-lejárat', () => {
@@ -1142,6 +1143,13 @@ ok('autoUpdate: verzió-validáció, anti-loop, nyugodt pillanat és vészfék-l
   assert.equal(isMaintExpired(2000, 1000), false)
   assert.equal(isMaintExpired(1000, 1000), true)
   assert.equal(isMaintExpired(1000, 1500), true)
+
+  const snap1 = lockDisplayedVersion(null, { site_version: '5.14', version_note: 'Régi szöveg' })
+  assert.deepEqual(snap1, { site_version: '5.14', version_note: 'Régi szöveg' })
+  const snap2 = lockDisplayedVersion(snap1, { site_version: '5.15', version_note: 'Új szöveg' })
+  assert.deepEqual(snap2, { site_version: '5.14', version_note: 'Régi szöveg' })
+  const snapReloaded = lockDisplayedVersion(null, { site_version: '5.15', version_note: 'Új szöveg' })
+  assert.deepEqual(snapReloaded, { site_version: '5.15', version_note: 'Új szöveg' })
 })
 
 const { evaluateLiveSlotSync } = await import('../src/lib/musicSync.ts')

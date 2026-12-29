@@ -54,3 +54,19 @@ export function canApplyAutoUpdateNow(opts: {
 export function isMaintExpired(expiresAt: number | undefined, nowMs: number): boolean {
   return Boolean(expiresAt && Number.isFinite(expiresAt) && nowMs >= expiresAt)
 }
+
+export interface VersionSnapshot {
+  site_version: string
+  version_note: string
+}
+
+export function lockDisplayedVersion(
+  snapshot: VersionSnapshot | null,
+  incoming: { site_version?: string | null; version_note?: string | null }
+): VersionSnapshot {
+  if (snapshot !== null) return snapshot
+  return {
+    site_version: String(incoming.site_version ?? ''),
+    version_note: String(incoming.version_note ?? ''),
+  }
+}

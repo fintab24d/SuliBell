@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase, SCHOOL_SLUG } from './supabase'
+import { lockDisplayedVersion, type VersionSnapshot } from './autoUpdate'
 import type { Schedule } from './engine'
 import type { Countdown } from './kinds'
 
@@ -162,8 +163,7 @@ export function useSchool() {
   const [offline, setOffline] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const fingerprintRef = useRef<string>('')
-  const versionRef = useRef<string>('')
-  const reloadingRef = useRef(false)
+  const bootVersionRef = useRef<VersionSnapshot | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -183,23 +183,25 @@ export function useSchool() {
         return
       }
 
-      const nextVer = String(d.settings?.site_version ?? '')
-      const prevVer = versionRef.current
-      versionRef.current = nextVer
-
-      // Csak akkor töltjük újra a teljes oldalt, ha az admin ténylegesen verziót frissített
-      if (prevVer && nextVer && prevVer !== nextVer && !isAdminPage && !reloadingRef.current) {
-        reloadingRef.current = true
-        setTimeout(() => { reloadingRef.current = false }, 5000)
-        location.reload()
-        return
+      let effectiveData = d
+      if (!isAdminPage) {
+        const locked = lockDisplayedVersion(bootVersionRef.current, d.settings)
+        bootVersionRef.current = locked
+        effectiveData = {
+          ...d,
+          settings: {
+            ...d.settings,
+            site_version: locked.site_version,
+            version_note: locked.version_note,
+          },
+        }
       }
 
-      const nextFp = JSON.stringify(d)
+      const nextFp = JSON.stringify(effectiveData)
       const changed = fingerprintRef.current !== nextFp
       fingerprintRef.current = nextFp
 
-      setData(d)
+      setData(effectiveData)
       setOffline(false)
       setError(null)
       if (changed || broadcastRefresh) {
