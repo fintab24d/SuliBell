@@ -1236,4 +1236,32 @@ ok('musicSync: evaluateLiveSlotSync /teszteles (nincs slotStartMs) és jövőbel
   )
 })
 
+const {
+  POTATO_MAX_FPS,
+  NORMAL_TARGET_FPS,
+  resolveTargetFps,
+  shouldRenderFrame,
+  computeSleepDelayMs,
+} = await import('../src/lib/perfFrame.ts')
+
+ok('perfFrame: 60 FPS normál mód és szigorú 30 FPS Potato PC korlát', () => {
+  assert.equal(POTATO_MAX_FPS, 30)
+  assert.equal(NORMAL_TARGET_FPS, 60)
+  assert.equal(resolveTargetFps({ potato: false }), 60)
+  assert.equal(resolveTargetFps({ potato: true }), 30)
+  assert.equal(resolveTargetFps({ potato: true, normalFps: 120 }), 30)
+  assert.equal(resolveTargetFps({ potato: false, tv: true }), 30)
+  assert.equal(resolveTargetFps({ potato: false, lowSpec: true }), 45)
+
+  assert.equal(shouldRenderFrame(1000, 0, 30), true)
+  assert.equal(shouldRenderFrame(1016, 1000, 30), false)
+  assert.equal(shouldRenderFrame(1033, 1000, 30), true)
+  assert.equal(shouldRenderFrame(1016, 1000, 60), true)
+  assert.equal(shouldRenderFrame(1008, 1000, 60), false)
+
+  assert.equal(computeSleepDelayMs(1000, 0, 30), 0)
+  assert.equal(computeSleepDelayMs(1005, 1000, 30), 22)
+  assert.equal(computeSleepDelayMs(1040, 1000, 30), 0)
+})
+
 console.log(`TZ=${process.env.TZ ?? '(rendszer)'}: ${n} teszt OK`)

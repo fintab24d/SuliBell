@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { claimLiveBellEvent } from './lib/animGuard';
+import { computeSleepDelayMs, isPotatoActive, POTATO_MAX_FPS, resolveCanvasDpr, shouldRenderFrame } from './lib/perfFrame';
 import { serverNowMs } from './lib/serverTime';
 import { fxSound } from './lib/sound';
 
@@ -286,12 +287,12 @@ export default function NewYearEffect({
 
     let w = window.innerWidth;
     let h = window.innerHeight;
-    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let dpr = resolveCanvasDpr(isPotatoActive(), 1.5);
 
     const resize = () => {
       w = window.innerWidth;
       h = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      dpr = resolveCanvasDpr(isPotatoActive(), 1.5);
       canvas.width = Math.max(1, Math.floor(w * dpr));
       canvas.height = Math.max(1, Math.floor(h * dpr));
       canvas.style.width = `${w}px`;
@@ -311,7 +312,9 @@ export default function NewYearEffect({
     let nextAmbientAt = 2.6;
     let patternIdx = 0;
     let rafId = 0;
+    let napId = 0;
     let lastTs = 0;
+    let lastDrawTs = 0;
 
     const getScale = (): number => {
       const base = Math.max(0.76, Math.min(1.48, Math.min(w, h) / 760));
@@ -807,14 +810,32 @@ export default function NewYearEffect({
 
     finaleFnRef.current = triggerFinale;
 
+    const scheduleNext = (tsNow: number) => {
+      if (reduceMotion || document.hidden) return;
+      if (isPotatoActive()) {
+        const delay = computeSleepDelayMs(tsNow, lastDrawTs, POTATO_MAX_FPS);
+        if (delay > 1) {
+          napId = window.setTimeout(() => {
+            napId = 0;
+            if (!reduceMotion && !document.hidden) rafId = window.requestAnimationFrame(frame);
+          }, delay);
+          return;
+        }
+      }
+      rafId = window.requestAnimationFrame(frame);
+    };
+
     const frame = (ts: number) => {
-      if (document.hidden) {
-        rafId = 0;
+      rafId = 0;
+      if (document.hidden) return;
+      if (isPotatoActive() && !shouldRenderFrame(ts, lastDrawTs, POTATO_MAX_FPS)) {
+        scheduleNext(ts);
         return;
       }
       if (!lastTs) lastTs = ts;
       const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
       lastTs = ts;
+      lastDrawTs = ts;
       elapsedSim += dt;
 
       // Dispatch queued choreography
@@ -1032,11 +1053,11 @@ export default function NewYearEffect({
         ctx.restore();
       }
 
-      rafId = window.requestAnimationFrame(frame);
+      scheduleNext(ts);
     };
 
     const startLoop = () => {
-      if (reduceMotion || rafId || document.hidden) return;
+      if (reduceMotion || rafId || napId || document.hidden) return;
       lastTs = 0;
       rafId = window.requestAnimationFrame(frame);
     };
@@ -1045,6 +1066,10 @@ export default function NewYearEffect({
       if (rafId) {
         window.cancelAnimationFrame(rafId);
         rafId = 0;
+      }
+      if (napId) {
+        window.clearTimeout(napId);
+        napId = 0;
       }
     };
 

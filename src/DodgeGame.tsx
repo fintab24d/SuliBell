@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as PE } from 'react'
 import { ACCOUNT_SYNC_EVENT, recordBestScore } from './lib/accountSync'
 import { calcDodgePoints } from './lib/arenaScore'
+import { computeSleepDelayMs, isPotatoActive, POTATO_MAX_FPS, resolveCanvasDpr, shouldRenderFrame } from './lib/perfFrame'
 import {
   DODGE_DIFFS,
   DODGE_H,
@@ -489,7 +490,7 @@ export default function DodgeGame({
     const draw = (now: number) => {
       const c = cv.current
       if (!c) return
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+      const dpr = resolveCanvasDpr(isPotatoActive(), 1.5)
       const tw = Math.max(1, Math.round(cssW * dpr))
       const th = Math.max(1, Math.round(((cssW * DODGE_H) / DODGE_W) * dpr))
       if (c.width !== tw || c.height !== th) {
@@ -671,14 +672,50 @@ export default function DodgeGame({
       }
     }
 
+    let lastDraw = 0
+    const onVis = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(raf)
+        raf = 0
+        window.clearTimeout(nap)
+        nap = 0
+        return
+      }
+      if (!parked && !raf && !nap) {
+        last = performance.now()
+        raf = requestAnimationFrame(frame)
+      }
+    }
+    document.addEventListener('visibilitychange', onVis)
+
     const frame = (now: number) => {
+      raf = 0
+      if (document.hidden) return
       // Képernyőn kívül a bemutató tényleg megáll (nem csak a rajzolást hagyja ki), és nem ébreszti fel az oldalt
       if (modeRef.current !== 'play' && !visible && !focusRef.current) { parked = true; return }
-      if (modeRef.current === 'demo') nap = window.setTimeout(() => { raf = requestAnimationFrame(frame) }, 12) // bemutató: legfeljebb 60 kép/mp
-      else raf = requestAnimationFrame(frame)
+      const potato = isPotatoActive()
+      if (potato && !shouldRenderFrame(now, lastDraw, POTATO_MAX_FPS)) {
+        const delay = computeSleepDelayMs(now, lastDraw, POTATO_MAX_FPS)
+        if (delay > 1) {
+          nap = window.setTimeout(() => { nap = 0; if (!document.hidden && !parked) raf = requestAnimationFrame(frame) }, delay)
+        } else {
+          raf = requestAnimationFrame(frame)
+        }
+        return
+      }
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000))
       last = now
-      if (document.hidden) return
+      lastDraw = now
+      if (potato) {
+        const delay = computeSleepDelayMs(now, lastDraw, POTATO_MAX_FPS)
+        if (delay > 1) {
+          nap = window.setTimeout(() => { nap = 0; if (!document.hidden && !parked) raf = requestAnimationFrame(frame) }, delay)
+        } else {
+          raf = requestAnimationFrame(frame)
+        }
+      } else {
+        raf = requestAnimationFrame(frame)
+      }
       const m = modeRef.current
       const G = g.current
 
@@ -747,6 +784,7 @@ export default function DodgeGame({
     return () => {
       cancelAnimationFrame(raf)
       window.clearTimeout(nap)
+      document.removeEventListener('visibilitychange', onVis)
       io?.disconnect()
       ro?.disconnect()
       window.removeEventListener('resize', measure)

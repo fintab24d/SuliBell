@@ -8,13 +8,14 @@ import { AdventWreathIcon, ChristmasStockingSvg, SantaHatSvg, WinterBreakStrip, 
 import NotifyButton from './Notify'
 import Fx, { BellFlash, Celebrate, FinalCount } from './Fx'
 import { PollCard, usePoll } from './Poll'
-import BreakVideo from './BreakVideo'
-import { formatMyLesson, useMySchedule, type MyLessonEntry } from './lib/mySchedule'
-import { VibeOverlay, VibePanel, useVibe } from './Vibe'
 import Jukebox, { useJukebox, type SongWish } from './Jukebox'
 import Daily from './Daily'
-import FeedbackPanel from './FeedbackPanel'
 
+const BreakVideo = lazy(() => import('./BreakVideo'))
+const FeedbackPanel = lazy(() => import('./FeedbackPanel'))
+
+import { formatMyLesson, useMySchedule, type MyLessonEntry } from './lib/mySchedule'
+import { VibeOverlay, VibePanel, useVibe } from './Vibe'
 const RestMode = lazy(() => import('./Rest'))
 const Ask = lazy(() => import('./Ask'))
 const Arena = lazy(() => import('./Arena'))
@@ -428,23 +429,37 @@ const ScrollCue = memo(function ScrollCue({ layoutKey }: { layoutKey: string }) 
   const [showFeedback, setShowFeedback] = useState(false)
 
   useEffect(() => {
+    let mediaEl: HTMLElement | null = null
+    let fbEl: HTMLElement | null = null
+    let raf = 0
+    const queryEls = () => {
+      mediaEl = document.querySelector('.jukebox, .arena') as HTMLElement | null
+      fbEl = document.querySelector('.feedback-panel') as HTMLElement | null
+    }
     const check = () => {
-      const mediaEl = document.querySelector('.jukebox, .arena') as HTMLElement | null
-      const fbEl = document.querySelector('.feedback-panel') as HTMLElement | null
+      raf = 0
+      if (!mediaEl || !mediaEl.isConnected) mediaEl = document.querySelector('.jukebox, .arena') as HTMLElement | null
+      if (!fbEl || !fbEl.isConnected) fbEl = document.querySelector('.feedback-panel') as HTMLElement | null
       const fold = window.innerHeight - 90
       setShowMedia(!!mediaEl && mediaEl.getBoundingClientRect().top > fold)
       setShowFeedback(!!fbEl && fbEl.getBoundingClientRect().top > fold)
     }
+    const schedule = () => {
+      if (raf) return
+      raf = requestAnimationFrame(check)
+    }
+    queryEls()
     check()
-    const t1 = window.setTimeout(check, 250)
-    const t2 = window.setTimeout(check, 900)
-    window.addEventListener('scroll', check, { passive: true })
-    window.addEventListener('resize', check, { passive: true })
+    const t1 = window.setTimeout(() => { queryEls(); check() }, 250)
+    const t2 = window.setTimeout(() => { queryEls(); check() }, 900)
+    window.addEventListener('scroll', schedule, { passive: true })
+    window.addEventListener('resize', schedule, { passive: true })
     return () => {
+      cancelAnimationFrame(raf)
       window.clearTimeout(t1)
       window.clearTimeout(t2)
-      window.removeEventListener('scroll', check)
-      window.removeEventListener('resize', check)
+      window.removeEventListener('scroll', schedule)
+      window.removeEventListener('resize', schedule)
     }
   }, [layoutKey])
 
@@ -812,21 +827,26 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   useEffect(() => {
     let alive = true
     let lastWakeAt = 0
+    let lastJson = ''
     const loadDc = async (force = false) => {
       if (!force && document.hidden) return
       const res = await fetchDiscordSync()
-      if (alive) setDiscordNotes(res.announcements)
+      if (!alive) return
+      const nextJson = JSON.stringify(res.announcements)
+      if (nextJson === lastJson) return
+      lastJson = nextJson
+      setDiscordNotes(res.announcements)
     }
     const onWake = () => {
       if (document.hidden) return
       const ts = Date.now()
-      if (ts - lastWakeAt < 2500) return
+      if (ts - lastWakeAt < 5000) return
       lastWakeAt = ts
       void loadDc(true)
     }
     const onRefresh = () => { void loadDc(true) }
     void loadDc(true)
-    const t = setInterval(() => { void loadDc(false) }, 30_000)
+    const t = setInterval(() => { void loadDc(false) }, 120_000)
     window.addEventListener('sulibell:refresh', onRefresh)
     document.addEventListener('visibilitychange', onWake)
     document.addEventListener('resume', onWake)
@@ -1402,19 +1422,21 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   const curJukeboxBreakKey = `${z.date}-${s.phase}-${s.current?.id ?? s.next?.id ?? '0'}`
   const breakTotalSec = s.phase === 'break' ? s.total : undefined
   const vid = musicEnabled && (
-    <BreakVideo
-      sync={musicSync}
-      tv={tv}
-      soundOn={!!data.settings.sound_enabled && audioOn}
-      userMuted={muted}
-      audioUnlocked={ctxOn}
-      waitForBell={bellRinging || bellPendingTransition}
-      schoolId={data.id}
-      day={z.date}
-      isDj={!tv && profile.isDj}
-      djNow={djNow}
-      djName={profile.valid ? profile.cleanName : undefined}
-    />
+    <Suspense fallback={null}>
+      <BreakVideo
+        sync={musicSync}
+        tv={tv}
+        soundOn={!!data.settings.sound_enabled && audioOn}
+        userMuted={muted}
+        audioUnlocked={ctxOn}
+        waitForBell={bellRinging || bellPendingTransition}
+        schoolId={data.id}
+        day={z.date}
+        isDj={!tv && profile.isDj}
+        djNow={djNow}
+        djName={profile.valid ? profile.cleanName : undefined}
+      />
+    </Suspense>
   )
   const e0 = events[0]
   const restEv = pv && first && until > 0
@@ -1958,7 +1980,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
 
               {pollCard}
               {partnersBox}
-              <FeedbackPanel />
+              <Suspense fallback={null}><FeedbackPanel /></Suspense>
             </div>
           </div>
         ) : (
@@ -2136,7 +2158,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               {partnersBox}
 
               {/* Hibajelentés & Ötletek a főoldalon */}
-              <FeedbackPanel />
+              <Suspense fallback={null}><FeedbackPanel /></Suspense>
 
               <section className="panel quick-nav-card">
                 <div className="tag" style={{ marginBottom: 8 }}>🚀 Gyors ugrás más menükre</div>

@@ -136,7 +136,7 @@ export function useChampions(schoolId: string | undefined, day: string, syncDom 
   const refresh = useCallback(async (force = false) => {
     if (!schoolId || !day) return
     const next = await loadChampionsShared(schoolId, day, force)
-    setChampions(next)
+    setChampions(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
   }, [schoolId, day])
 
   useEffect(() => {
@@ -144,19 +144,19 @@ export function useChampions(schoolId: string | undefined, day: string, syncDom 
     let alive = true
     let lastWakeAt = 0
     void loadChampionsShared(schoolId, day, false).then(next => {
-      if (alive) setChampions(next)
+      if (alive) setChampions(prev => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
     })
     const onWake = () => {
       if (document.hidden) return
       const now = Date.now()
-      if (now - lastWakeAt < 2500) return
+      if (now - lastWakeAt < 5000) return
       lastWakeAt = now
       void refresh(false)
     }
     const onRefresh = () => { void refresh(true) }
     const timer = window.setInterval(() => {
       if (!document.hidden) void refresh(false)
-    }, 60_000)
+    }, 180_000)
 
     window.addEventListener('sulibell:refresh', onRefresh)
     document.addEventListener('visibilitychange', onWake)

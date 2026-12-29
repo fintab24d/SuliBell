@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as PE } from 'react'
 import { ACCOUNT_SYNC_EVENT, recordBestScore } from './lib/accountSync'
 import { botTarget, CATCH_DIFFS, H, newCatch, stepCatch, W, type C, type CatchDiff } from './lib/catch'
+import { computeSleepDelayMs, isPotatoActive, POTATO_MAX_FPS, resolveCanvasDpr, shouldRenderFrame } from './lib/perfFrame'
 import { useAnimatedGameFocus, useBetaFeature } from './lib/gameFocus'
 import WeekendArcade from './WeekendArcade'
 import { WEEKEND_GAMES, nextWeekendGameForDay, weekendGameForDay } from './lib/weekendGames'
@@ -118,7 +119,15 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
   }
 
   useEffect(() => {
-    let raf = 0, last = performance.now()
+    let raf = 0, last = performance.now(), lastDraw = 0
+    let cssW = cv.current?.clientWidth || 440
+    let gradW = 0, gradH = 0
+    let bgGrad: CanvasGradient | null = null
+    let glowGrad: CanvasGradient | null = null
+    const ro = typeof ResizeObserver !== 'undefined' && cv.current
+      ? new ResizeObserver(() => { cssW = cv.current?.clientWidth || 440 })
+      : null
+    if (cv.current) ro?.observe(cv.current)
     // Képernyőn kívül a bemutató pihen (kör közben mindig fut)
     let visible = true, parked = false, nap = 0
     const io = typeof IntersectionObserver !== 'undefined' && cv.current ? new IntersectionObserver(en => {
@@ -126,17 +135,35 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
       if (visible && parked) { parked = false; last = performance.now(); raf = requestAnimationFrame(loop) }
     }) : null
     if (cv.current) io?.observe(cv.current)
+    const onVis = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(raf); raf = 0
+        window.clearTimeout(nap); nap = 0
+        return
+      }
+      if (!parked && !raf && !nap) {
+        last = performance.now()
+        raf = requestAnimationFrame(loop)
+      }
+    }
+    document.addEventListener('visibilitychange', onVis)
     const draw = () => {
       const el = cv.current; if (!el) return
-      const w = el.clientWidth || 440, dpr = Math.min(window.devicePixelRatio || 1, 1.35)
-      const tw = Math.round(w * dpr), th = Math.round(w * (H / W) * dpr)
+      const dpr = resolveCanvasDpr(isPotatoActive(), 1.35)
+      const tw = Math.round(cssW * dpr), th = Math.round(cssW * (H / W) * dpr)
       if (el.width !== tw || el.height !== th) { el.width = tw; el.height = th }
       const x = el.getContext('2d')!, k = el.width / W, C = c.current
       x.setTransform(1, 0, 0, 1, 0, 0)
-      const g = x.createLinearGradient(0, 0, 0, el.height); g.addColorStop(0, T.bg[0]); g.addColorStop(1, T.bg[1])
-      x.fillStyle = g; x.fillRect(0, 0, el.width, el.height)
-      const gl = x.createRadialGradient(el.width / 2, el.height, 0, el.width / 2, el.height, el.width * .6)
-      gl.addColorStop(0, T.glow + '55'); gl.addColorStop(1, T.glow + '00'); x.fillStyle = gl; x.fillRect(0, 0, el.width, el.height)
+      if (!bgGrad || !glowGrad || gradW !== el.width || gradH !== el.height) {
+        gradW = el.width
+        gradH = el.height
+        bgGrad = x.createLinearGradient(0, 0, 0, el.height)
+        bgGrad.addColorStop(0, T.bg[0]); bgGrad.addColorStop(1, T.bg[1])
+        glowGrad = x.createRadialGradient(el.width / 2, el.height, 0, el.width / 2, el.height, el.width * .6)
+        glowGrad.addColorStop(0, T.glow + '55'); glowGrad.addColorStop(1, T.glow + '00')
+      }
+      x.fillStyle = bgGrad; x.fillRect(0, 0, el.width, el.height)
+      x.fillStyle = glowGrad; x.fillRect(0, 0, el.width, el.height)
       x.textAlign = 'center'; x.textBaseline = 'middle'
       for (const it of C.items) {
         x.save(); x.translate(it.x * k, it.y * k); if (it.kind !== 2) x.rotate(Math.sin(it.rot) * .4)
@@ -149,11 +176,24 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
       if (C.flash > 0) { x.fillStyle = `rgba(255,50,80,${C.flash * .35})`; x.fillRect(0, 0, el.width, el.height) }
     }
     const loop = (now: number) => {
-      if (m.current === 'demo' && !visible) { parked = true; return }
-      if (m.current === 'demo') nap = window.setTimeout(() => { raf = requestAnimationFrame(loop) }, 12) // bemutató: legfeljebb 60 kép/mp
-      else raf = requestAnimationFrame(loop)
-      const dt = Math.min(.05, (now - last) / 1000); last = now
+      raf = 0
       if (document.hidden) return
+      if (m.current === 'demo' && !visible) { parked = true; return }
+      const potato = isPotatoActive()
+      if (potato && !shouldRenderFrame(now, lastDraw, POTATO_MAX_FPS)) {
+        const delay = computeSleepDelayMs(now, lastDraw, POTATO_MAX_FPS)
+        if (delay > 1) nap = window.setTimeout(() => { nap = 0; if (!document.hidden && !parked) raf = requestAnimationFrame(loop) }, delay)
+        else raf = requestAnimationFrame(loop)
+        return
+      }
+      const dt = Math.min(.05, (now - last) / 1000); last = now; lastDraw = now
+      if (potato) {
+        const delay = computeSleepDelayMs(now, lastDraw, POTATO_MAX_FPS)
+        if (delay > 1) nap = window.setTimeout(() => { nap = 0; if (!document.hidden && !parked) raf = requestAnimationFrame(loop) }, delay)
+        else raf = requestAnimationFrame(loop)
+      } else {
+        raf = requestAnimationFrame(loop)
+      }
       const C = c.current
       if (m.current === 'demo') {
         if (C.dead) { if ((wait.current += dt) > 1.2) { wait.current = 0; c.current = newCatch(effDiffRef.current) } }
@@ -167,7 +207,7 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
       draw()
     }
     raf = requestAnimationFrame(loop)
-    return () => { cancelAnimationFrame(raf); window.clearTimeout(nap); io?.disconnect() }
+    return () => { cancelAnimationFrame(raf); window.clearTimeout(nap); document.removeEventListener('visibilitychange', onVis); ro?.disconnect(); io?.disconnect() }
   }, [theme])
 
   useEffect(() => {

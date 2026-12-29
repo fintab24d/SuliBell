@@ -4,6 +4,8 @@
 // 2. Kártyákhoz kötött réteg (fx-ledges-root, absolute dokumentum-réteg, z-index: 10): a látható kártyák tetején megmaradó
 //    hósapka és becsapódó eső-fröccsenések/vízgyűrűk — görgetéskor nulla elcsúszással és nulla layout-thrashinggel.
 // 3. Előtér (fxcanvas-fg, fixed, z-index: 10): szitálás / eső / zivatar / hó / lebegő ködfátyol, szikrák, tűzijáték és konfetti.
+import { isPotatoActive, POTATO_MAX_FPS } from './perfFrame'
+
 type RGB = [number, number, number]
 const TAU = Math.PI * 2
 const rnd = (a: number, b: number) => a + Math.random() * (b - a)
@@ -255,6 +257,7 @@ export class FxEngine {
   private w = 0
   private h = 0
   private dpr = 1
+  private bgDpr = 1
   private ledgeDpr = 1
   private sc = 1
   private scrollX = 0
@@ -338,9 +341,9 @@ export class FxEngine {
     this.isTouch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
     this.lowSpec = cores <= 2 || mem <= 2
     this.midSpec = !this.lowSpec && (cores <= 4 || mem <= 4)
-    this.baseMaxFps = tv ? 28 : this.lowSpec ? 30 : this.midSpec ? 40 : 48
+    this.baseMaxFps = tv ? POTATO_MAX_FPS : this.lowSpec ? 45 : 60
     this.currentMaxFps = this.baseMaxFps
-    this.ambientMaxFps = tv || this.lowSpec || this.isTouch ? 24 : 30
+    this.ambientMaxFps = tv ? POTATO_MAX_FPS : this.lowSpec ? 45 : 60
     if (this.lowSpec) this.perfScale = 0.72
     else if (this.midSpec) this.perfScale = 0.88
 
@@ -1140,8 +1143,9 @@ export class FxEngine {
     this.ledgeDpr = this.tv || this.lowSpec || this.isTouch ? 1 : Math.min(rawDpr, 1.15)
 
     if (this.level >= 1) this.dpr *= 0.5
-    this.canvasBg.width = Math.round(w * this.dpr)
-    this.canvasBg.height = Math.round(h * this.dpr)
+    this.bgDpr = this.level >= 1 ? 0.5 : 1
+    this.canvasBg.width = Math.round(w * this.bgDpr)
+    this.canvasBg.height = Math.round(h * this.bgDpr)
     if (this.canvasFg) {
       this.canvasFg.width = Math.round(w * this.dpr)
       this.canvasFg.height = Math.round(h * this.dpr)
@@ -1233,6 +1237,7 @@ export class FxEngine {
   /** A következő rajzolásig alszik: két rajzolás közt nem ébreszti fel feleslegesen az egész oldalt. */
   private sleepUntilNext(targetFps: number) {
     window.clearTimeout(this.wake)
+    if (targetFps >= 58) { this.raf = requestAnimationFrame(this.tick); return }
     const wait = this.last + 1000 / targetFps - 1 - performance.now()
     const lead = this.vsync * 0.5 + 0.5 // fél képkockával a rajzolás előtt ébred, így egyetlen felesleges képkockát sem kér
     if (wait <= lead + 1) { this.raf = requestAnimationFrame(this.tick); return }
@@ -1260,8 +1265,9 @@ export class FxEngine {
       return
     }
     if (this.canvasBg.style.visibility) this.canvasBg.style.visibility = ''
-    const targetFps = hasBurst ? this.currentMaxFps : Math.min(this.currentMaxFps, this.ambientMaxFps)
-    if (now - this.last < 1000 / targetFps - 1) { this.raf = requestAnimationFrame(this.tick); return }
+    const baseTargetFps = hasBurst ? this.currentMaxFps : Math.min(this.currentMaxFps, this.ambientMaxFps)
+    const targetFps = isPotatoActive() ? Math.min(baseTargetFps, POTATO_MAX_FPS) : baseTargetFps
+    if (now - this.last < 1000 / targetFps - 1.2) { this.sleepUntilNext(targetFps); return }
     const dt = Math.min(0.05, (now - this.last) / 1000 || 0.016)
     this.last = now
     this.time += dt
@@ -1274,16 +1280,18 @@ export class FxEngine {
     this.sleepUntilNext(targetFps)
     this.avgWorkMs = this.avgWorkMs * 0.92 + workMs * 0.08
 
-    // Adaptív teljesítmény-figyelő: ha gyengébb PC-n megugrik a kirajzolási idő, simán visszaveszünk sűrűséget/FPS-t (feature-vesztés nélkül)
+    // Adaptív teljesítmény-figyelő: először részecske-sűrűséget csökkent, csak extrém lassulásnál vesz vissza FPS-t
     if (now - this.lastPerfAdjust > 2000) {
       this.lastPerfAdjust = now
-      if (this.avgWorkMs > 9.5 && this.perfScale > 0.56) {
+      if (this.avgWorkMs > 10.5 && this.perfScale > 0.56) {
         this.perfScale = Math.max(0.55, +(this.perfScale - 0.12).toFixed(2))
-        this.currentMaxFps = Math.max(26, this.baseMaxFps - 12)
+        if (this.avgWorkMs > 14) {
+          this.currentMaxFps = Math.max(this.lowSpec || this.tv ? POTATO_MAX_FPS : 45, this.baseMaxFps - 15)
+        }
         this.syncPerfAttr()
         this.fitDrops()
         this.fitMists()
-      } else if (this.avgWorkMs < 4.5 && this.perfScale < (this.lowSpec ? 0.72 : 1)) {
+      } else if (this.avgWorkMs < 5.0 && this.perfScale < (this.lowSpec ? 0.72 : 1)) {
         this.perfScale = Math.min(this.lowSpec ? 0.75 : 1, +(this.perfScale + 0.08).toFixed(2))
         this.currentMaxFps = this.baseMaxFps
         this.syncPerfAttr()
@@ -1815,8 +1823,8 @@ export class FxEngine {
     const t = this.time
     const isDark = this.additive
 
-    // 1. Háttér canvas (orbs, dust, hullámok, időjárási égbolt)
-    cBg.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
+    // 1. Háttér canvas (orbs, dust, hullámok, időjárási égbolt — elmosódott réteg, bgDpr felbontáson)
+    cBg.setTransform(this.bgDpr, 0, 0, this.bgDpr, 0, 0)
     cBg.clearRect(0, 0, this.w, this.h)
     cBg.globalCompositeOperation = isDark ? 'lighter' : 'source-over'
     const k = isDark ? 1 : 0.75

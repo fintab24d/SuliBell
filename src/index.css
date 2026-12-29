@@ -47,7 +47,7 @@ button:focus-visible{outline:2px solid var(--next);outline-offset:3px}
 .now{display:grid;justify-items:center}.now .tag{justify-self:start}
 .ring{position:relative;width:min(100%,350px);aspect-ratio:1;container-type:inline-size}
 .ring svg{width:100%;height:100%;transform:rotate(-90deg)}
-.ring-ticks{margin-right:-100%;animation:ringTicks 120s linear infinite}@keyframes ringTicks{from{transform:rotate(-90deg)}to{transform:rotate(270deg)}}
+.ring-ticks{margin-right:-100%;will-change:transform;animation:ringTicks 120s linear infinite}@keyframes ringTicks{from{transform:rotate(-90deg)}to{transform:rotate(270deg)}}
 .ticks{fill:none;stroke-width:7;stroke-dasharray:1.8 8.25;opacity:.5}
 .track{fill:none;stroke:var(--line);stroke-width:6}.ring.closed .track{stroke-dasharray:2 7;stroke-linecap:round}
 .arc{fill:none;stroke:var(--lesson);stroke-width:6;stroke-linecap:round;transition:stroke .4s}.arc.sweep{transition:stroke-dashoffset 1s linear,stroke .4s}
@@ -458,7 +458,7 @@ button:active:not(:disabled){box-shadow:0 0 0 var(--edge)}
 
 /* ===== Többszínű neon effektek, háttérkép (LED-csíkok nélkül) ===== */
 body{background-image:none}
-body::after{content:"";position:fixed;inset:0;z-index:-2;background:linear-gradient(var(--scrim),var(--scrim)),var(--bgimg) center/cover no-repeat}
+body::after{content:"";position:fixed;inset:0;z-index:-2;transform:translateZ(0);background:linear-gradient(var(--scrim),var(--scrim)),var(--bgimg) center/cover no-repeat}
 @keyframes ledflow{to{background-position:200% 0}}
 .panel{position:relative}
 /* Üvegszerű panelek a háttérkép előtt (GPU-barát, élő backdrop blur nélkül) */
@@ -978,7 +978,7 @@ main.is-updating{filter:blur(14px) saturate(.8);pointer-events:none;user-select:
 [data-theme=light] .digits.neon .dg{color:color-mix(in srgb,var(--dc) 55%,#000);text-shadow:0 0 .2em color-mix(in srgb,var(--dc) 45%,transparent)}
 /* Központi óra a fejlécben: színváltó neon "üvegcső" keret (a színt, vagyis a --dc értékét a HeaderClock lépteti) */
 @property --dc{syntax:'<color>';inherits:true;initial-value:#2de2ff}
-.timebox{position:relative}
+.timebox{position:relative;contain:layout style paint}
 .timebox .digits.neon{--dc:#2de2ff;padding:.12em .35em .14em;border-radius:.28em;
   background:radial-gradient(120% 140% at 50% 0%,color-mix(in srgb,var(--dc) 14%,transparent),transparent 70%);
   border:1px solid color-mix(in srgb,var(--dc) 55%,transparent);
@@ -1180,6 +1180,8 @@ main.tv{padding:clamp(6px,.9vh,14px) clamp(10px,1.2vw,20px);gap:clamp(7px,1vh,13
 
 /* ==================== GPU RÉTEG OPTIMALIZÁLÁS ==================== */
 .viz-disc.spin,.xmas-sleigh-runner,.xmas-peek-actor{will-change:transform}
+.panel,.ev,.bento-hdr,.ticker,.ring,.viz-canvas-wrap{contain:layout style}
+.kofi-panel{contain:layout style paint}
 @media (pointer:coarse){body::before{animation:none}}
 [data-perf=lite] .panel,[data-perf=lite] .bento-hdr,[data-perf=lite] .ev,[data-perf=lite] .ticker,[data-perf=lite] .admin{-webkit-backdrop-filter:none;backdrop-filter:none;background:color-mix(in srgb,var(--panel) 86%,var(--bg, #0b0e1f))}
 [data-perf=lite] .ring-ticks{animation:none}
@@ -1508,11 +1510,9 @@ main.tv{padding:clamp(6px,.9vh,14px) clamp(10px,1.2vw,20px);gap:clamp(7px,1vh,13
   border-radius: 999px;
   font: 700 0.86rem/1.25 var(--f);
   color: var(--fg);
-  background: color-mix(in srgb, var(--panel) 92%, #0a1026);
+  background: color-mix(in srgb, var(--panel) 95%, #0a1026);
   border: 1.5px solid color-mix(in srgb, var(--n-cyan, var(--break)) 60%, var(--line));
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 22px -4px color-mix(in srgb, var(--n-cyan, var(--break)) 45%, transparent);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
 }
 .scroll-cue:hover:not(:disabled) {
   transform: translateY(-2px);

@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import { readAudioMetrics } from './lib/audioVisualizer'
+import { computeSleepDelayMs, POTATO_MAX_FPS, resolveCanvasDpr, shouldRenderFrame } from './lib/perfFrame'
 
 export type VisualizerMode = 'particles' | 'halo'
 
@@ -185,7 +186,7 @@ export const MusicCanvasVisualizer = memo(function MusicCanvasVisualizer({
       const rect = wrap.getBoundingClientRect()
       width = Math.max(180, Math.floor(rect.width))
       height = Math.max(96, Math.floor(rect.height))
-      const dpr = potatoRef.current ? 1 : Math.min(window.devicePixelRatio || 1, 2)
+      const dpr = resolveCanvasDpr(potatoRef.current, 1.5)
       canvas.width = Math.floor(width * dpr)
       canvas.height = Math.floor(height * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -525,21 +526,59 @@ export const MusicCanvasVisualizer = memo(function MusicCanvasVisualizer({
       }
     }
 
-    const tick = (ts: number) => {
-      if (document.hidden) {
-        lastTs = ts
-        rafId = requestAnimationFrame(tick)
-        return
+    let visible = true
+    let nap = 0
+    let disposed = false
+
+    const scheduleNext = (nowTs: number) => {
+      if (disposed || reducedMotion || document.hidden || !visible) return
+      if (potatoRef.current) {
+        const delay = computeSleepDelayMs(nowTs, lastDrawTs, POTATO_MAX_FPS)
+        if (delay > 1) {
+          nap = window.setTimeout(() => {
+            nap = 0
+            if (!disposed && !document.hidden && visible) rafId = requestAnimationFrame(tick)
+          }, delay)
+          return
+        }
       }
-      if (potatoRef.current && ts - lastDrawTs < 80) {
-        rafId = requestAnimationFrame(tick)
+      rafId = requestAnimationFrame(tick)
+    }
+
+    const tick = (ts: number) => {
+      rafId = 0
+      if (disposed || document.hidden || !visible) return
+      if (potatoRef.current && !shouldRenderFrame(ts, lastDrawTs, POTATO_MAX_FPS)) {
+        scheduleNext(ts)
         return
       }
       const dt = Math.min(0.08, Math.max(0, (ts - lastTs) / 1000))
       lastTs = ts
       lastDrawTs = ts
       renderFrame(dt)
+      scheduleNext(ts)
+    }
+
+    const wakeLoop = () => {
+      if (disposed || reducedMotion || document.hidden || !visible || rafId || nap) return
+      lastTs = performance.now()
       rafId = requestAnimationFrame(tick)
+    }
+
+    const stopLoop = () => {
+      if (rafId) {
+        cancelAnimationFrame(rafId)
+        rafId = 0
+      }
+      if (nap) {
+        window.clearTimeout(nap)
+        nap = 0
+      }
+    }
+
+    const onVis = () => {
+      if (document.hidden) stopLoop()
+      else wakeLoop()
     }
 
     resize()
@@ -556,12 +595,24 @@ export const MusicCanvasVisualizer = memo(function MusicCanvasVisualizer({
       window.addEventListener('resize', resize)
     }
 
-    if (!reducedMotion) {
-      rafId = requestAnimationFrame(tick)
+    let io: IntersectionObserver | null = null
+    if (typeof IntersectionObserver !== 'undefined') {
+      io = new IntersectionObserver(entries => {
+        visible = entries.some(en => en.isIntersecting)
+        if (visible) wakeLoop()
+        else stopLoop()
+      })
+      io.observe(wrap)
     }
 
+    document.addEventListener('visibilitychange', onVis)
+    wakeLoop()
+
     return () => {
-      if (rafId) cancelAnimationFrame(rafId)
+      disposed = true
+      stopLoop()
+      io?.disconnect()
+      document.removeEventListener('visibilitychange', onVis)
       if (ro) ro.disconnect()
       else window.removeEventListener('resize', resize)
     }

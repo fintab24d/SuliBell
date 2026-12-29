@@ -8,6 +8,7 @@ import { BETA_FEATURES, isBetaFeatureEnabled, parseBetaLiveIds } from './lib/bet
 import { ownerSetLiveMaint, saveBetaLiveIds } from './lib/betaRelease'
 import { toSec } from './lib/engine'
 import { DEFAULT_MAINT, useMaintenance, type MaintState } from './lib/maintenance'
+import { isPotatoActive, POTATO_MAX_FPS } from './lib/perfFrame'
 import { hasTestLabRole } from './lib/ranks'
 import { resetSandbox, updateSandbox, useSandbox } from './lib/sandbox'
 import { enableAudio, ring, type BellSoundStyle } from './lib/sound'
@@ -190,16 +191,32 @@ function SandboxWorkspace({
     let last = performance.now()
     let raf = 0
     const tick = (now: number) => {
+      if (document.hidden) { raf = 0; return }
       frames += 1
       if (now - last >= 1000) {
-        setFps(Math.round((frames * 1000) / (now - last)))
+        const measured = Math.round((frames * 1000) / (now - last))
+        setFps(isPotatoActive() ? Math.min(measured, POTATO_MAX_FPS) : measured)
         frames = 0
         last = now
       }
       raf = requestAnimationFrame(tick)
     }
+    const onVis = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(raf)
+        raf = 0
+      } else if (!raf) {
+        frames = 0
+        last = performance.now()
+        raf = requestAnimationFrame(tick)
+      }
+    }
+    document.addEventListener('visibilitychange', onVis)
     raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
+    return () => {
+      cancelAnimationFrame(raf)
+      document.removeEventListener('visibilitychange', onVis)
+    }
   }, [])
 
   useEffect(() => {
@@ -266,7 +283,9 @@ function SandboxWorkspace({
             <b>{roleLabel}: {playerName}</b>
             <small style={{ opacity: 0.78 }}>• Csak helyi szimuláció, az éles oldalt nem módosítja</small>
             {fps !== null && (
-              <span className="testlab-fps" title="Élő képfrissítés (FPS)">{fps} FPS</span>
+              <span className="testlab-fps" title={potato ? 'Potato PC mód: 30 FPS felső korlát aktív' : 'Élő képfrissítés (FPS)'}>
+                {potato ? `${Math.min(fps, POTATO_MAX_FPS)} FPS • 🥔` : `${fps} FPS`}
+              </span>
             )}
             <button
               type="button"

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as PE } from 'react'
 import { ACCOUNT_SYNC_EVENT, recordBestScore } from './lib/accountSync'
 import { useAnimatedGameFocus, useBetaFeature } from './lib/gameFocus'
+import { computeSleepDelayMs, isPotatoActive, POTATO_MAX_FPS, resolveCanvasDpr, shouldRenderFrame } from './lib/perfFrame'
 import { fxSound, type FxSoundKind } from './lib/sound'
 import { getWeekendGameMeta, type WeekendGameId } from './lib/weekendGames'
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
@@ -1282,7 +1283,13 @@ export default function WeekendArcade({
 
     let raf = 0
     let last = performance.now()
+    let lastDraw = 0
     let wait = 0
+    let cssW = cv.current?.clientWidth || 440
+    const ro = typeof ResizeObserver !== 'undefined' && cv.current
+      ? new ResizeObserver(() => { cssW = cv.current?.clientWidth || 440 })
+      : null
+    if (cv.current) ro?.observe(cv.current)
     // Képernyőn kívül a bemutató pihen (kör közben mindig fut)
     let visible = true, parked = false, nap = 0
     const io = typeof IntersectionObserver !== 'undefined' && cv.current ? new IntersectionObserver(en => {
@@ -1290,14 +1297,25 @@ export default function WeekendArcade({
       if (visible && parked) { parked = false; last = performance.now(); raf = requestAnimationFrame(loop) }
     }) : null
     if (cv.current) io?.observe(cv.current)
+    const onVis = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(raf); raf = 0
+        window.clearTimeout(nap); nap = 0
+        return
+      }
+      if (!parked && !raf && !nap) {
+        last = performance.now()
+        raf = requestAnimationFrame(loop)
+      }
+    }
+    document.addEventListener('visibilitychange', onVis)
 
     const renderFrame = () => {
       const el = cv.current
       if (!el) return
-      const w = el.clientWidth || 440
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.35)
-      const targetW = Math.round(w * dpr)
-      const targetH = Math.round(w * (H / W) * dpr)
+      const dpr = resolveCanvasDpr(isPotatoActive(), 1.35)
+      const targetW = Math.round(cssW * dpr)
+      const targetH = Math.round(cssW * (H / W) * dpr)
       if (el.width !== targetW || el.height !== targetH) {
         el.width = targetW
         el.height = targetH
@@ -1311,12 +1329,26 @@ export default function WeekendArcade({
     }
 
     const loop = (now: number) => {
+      raf = 0
+      if (document.hidden) return
       if (modeRef.current === 'demo' && !visible) { parked = true; return }
-      if (modeRef.current === 'demo') nap = window.setTimeout(() => { raf = requestAnimationFrame(loop) }, 12) // bemutató: legfeljebb 60 kép/mp
-      else raf = requestAnimationFrame(loop)
+      const potato = isPotatoActive()
+      if (potato && !shouldRenderFrame(now, lastDraw, POTATO_MAX_FPS)) {
+        const delay = computeSleepDelayMs(now, lastDraw, POTATO_MAX_FPS)
+        if (delay > 1) nap = window.setTimeout(() => { nap = 0; if (!document.hidden && !parked) raf = requestAnimationFrame(loop) }, delay)
+        else raf = requestAnimationFrame(loop)
+        return
+      }
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
-      if (document.hidden) return
+      lastDraw = now
+      if (potato) {
+        const delay = computeSleepDelayMs(now, lastDraw, POTATO_MAX_FPS)
+        if (delay > 1) nap = window.setTimeout(() => { nap = 0; if (!document.hidden && !parked) raf = requestAnimationFrame(loop) }, delay)
+        else raf = requestAnimationFrame(loop)
+      } else {
+        raf = requestAnimationFrame(loop)
+      }
 
       const isDemo = modeRef.current === 'demo'
       if (modeRef.current === 'over') {
@@ -1350,7 +1382,7 @@ export default function WeekendArcade({
     }
 
     raf = requestAnimationFrame(loop)
-    return () => { cancelAnimationFrame(raf); window.clearTimeout(nap); io?.disconnect() }
+    return () => { cancelAnimationFrame(raf); window.clearTimeout(nap); document.removeEventListener('visibilitychange', onVis); ro?.disconnect(); io?.disconnect() }
   }, [gameId, effDiff, startLivesForMode])
 
   useEffect(() => {

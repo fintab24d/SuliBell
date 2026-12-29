@@ -148,13 +148,15 @@ export function useMaintenance(
       return inflight
     }
 
-    if (!Array.isArray(initAnnRef.current)) {
+    const hasParentFeed = Array.isArray(initAnnRef.current)
+    if (!hasParentFeed) {
       void fetchLatest(true)
     } else {
       lastFetchAt = Date.now()
     }
-    // A Realtime broadcast + postgres_changes azonnal jelez, a 60 mp-es lekérés csak tartalék
-    const timer = setInterval(() => { void fetchLatest(false) }, 60_000)
+    // Ha a szülő komponens (useSchool) már adja és figyeli az announcements táblát,
+    // nem nyitunk dupla postgres_changes csatornát és dupla 60 mp-es REST pollt.
+    const timer = hasParentFeed ? 0 : setInterval(() => { void fetchLatest(false) }, 60_000)
 
     const ch = supabase.channel(`sulibell-maint-${schoolId}`, {
       config: { broadcast: { self: false } },
@@ -163,12 +165,14 @@ export function useMaintenance(
       if (!alive || !msg?.payload) return
       apply(normalize(msg.payload))
     }).subscribe()
-    const pgCh = supabase
-      .channel(`sulibell-maint-pg-${schoolId}-${Math.random().toString(36).slice(2, 8)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'announcements', filter: `school_id=eq.${schoolId}` }, () => {
-        void fetchLatest(true)
-      })
-      .subscribe()
+    const pgCh = hasParentFeed
+      ? null
+      : supabase
+          .channel(`sulibell-maint-pg-${schoolId}-${Math.random().toString(36).slice(2, 8)}`)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'announcements', filter: `school_id=eq.${schoolId}` }, () => {
+            void fetchLatest(true)
+          })
+          .subscribe()
     chanRef.current = ch
 
     let bc: BroadcastChannel | null = null
@@ -182,13 +186,15 @@ export function useMaintenance(
     } catch { /* ignore */ }
 
     const onWake = () => {
-      if (document.hidden) return
+      if (hasParentFeed || document.hidden) return
       const now = Date.now()
-      if (now - lastWakeAt < 2500) return
+      if (now - lastWakeAt < 5000) return
       lastWakeAt = now
       void fetchLatest(false)
     }
-    const onRefresh = () => { void fetchLatest(false) }
+    const onRefresh = () => {
+      if (!hasParentFeed) void fetchLatest(false)
+    }
     window.addEventListener('sulibell:refresh', onRefresh)
     document.addEventListener('visibilitychange', onWake)
     document.addEventListener('resume', onWake)
@@ -197,14 +203,14 @@ export function useMaintenance(
 
     return () => {
       alive = false
-      clearInterval(timer)
+      if (timer) clearInterval(timer)
       window.removeEventListener('sulibell:refresh', onRefresh)
       document.removeEventListener('visibilitychange', onWake)
       document.removeEventListener('resume', onWake)
       window.removeEventListener('focus', onWake)
       window.removeEventListener('pageshow', onWake)
       supabase.removeChannel(ch)
-      supabase.removeChannel(pgCh)
+      if (pgCh) supabase.removeChannel(pgCh)
       chanRef.current = null
       try { bc?.close() } catch { /* ignore */ }
       bcRef.current = null

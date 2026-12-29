@@ -77,6 +77,7 @@ const SCHOOL_TABLES = new Set([
 ])
 
 let inflightSchoolFetch: Promise<SchoolData | null> | null = null
+let lastSavedSchoolRaw = ''
 
 async function fetchFreshSchool(): Promise<SchoolData | null> {
   if (inflightSchoolFetch) return inflightSchoolFetch
@@ -90,7 +91,11 @@ async function fetchFreshSchool(): Promise<SchoolData | null> {
       if (error || !row) return null
       const d = normalizeRow(row)
       try {
-        localStorage.setItem(KEY, JSON.stringify(d))
+        const raw = JSON.stringify(d)
+        if (raw !== lastSavedSchoolRaw) {
+          lastSavedSchoolRaw = raw
+          localStorage.setItem(KEY, raw)
+        }
       } catch { /* ignore */ }
       return d
     } finally {
@@ -163,6 +168,7 @@ export function useSchool() {
   const [offline, setOffline] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const fingerprintRef = useRef<string>('')
+  const hasLoadedOnceRef = useRef<boolean>(false)
   const bootVersionRef = useRef<VersionSnapshot | null>(null)
 
   useEffect(() => {
@@ -201,7 +207,10 @@ export function useSchool() {
       const changed = fingerprintRef.current !== nextFp
       fingerprintRef.current = nextFp
 
-      setData(effectiveData)
+      if (changed || !hasLoadedOnceRef.current) {
+        hasLoadedOnceRef.current = true
+        setData(effectiveData)
+      }
       setOffline(false)
       setError(null)
       if (changed || broadcastRefresh) {
@@ -214,15 +223,15 @@ export function useSchool() {
 
     load(true, true)
 
-    // 30 másodpercenként háttér-ellenőrzés (a Realtime csatornák azonnal szinkronizálnak, ez csak biztonsági tartalék)
+    // 90 másodpercenként háttér-ellenőrzés (a Realtime csatornák azonnal szinkronizálnak, ez csak biztonsági tartalék)
     const t = setInterval(() => {
       if (!document.hidden) void load(false)
-    }, 30_000)
+    }, 90_000)
 
     const onResume = () => {
       if (document.hidden) return
       const now = Date.now()
-      if (now - lastResumeAt < 2500) return
+      if (now - lastResumeAt < 5000) return
       lastResumeAt = now
       void load(true, true)
     }
