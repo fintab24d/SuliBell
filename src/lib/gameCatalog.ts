@@ -249,9 +249,9 @@ export const TEST_GAME_CATALOG: readonly TestGameCatalogItem[] = [
     title: 'Büfé Tycoon',
     versionLabel: 'Tesztelői kiadás',
     tagline:
-      'Több iskolapálya, karrier-szintezés, műhely minijátékok, kávégép, melegszendvics és bővített gazdaság!',
+      'Új animált főmenü, három iskola pályacélokkal, konyhás, minijátékok és kibővített személyzet!',
     description:
-      'Ez a Büfé Tycoon új, tesztelői változata három különböző iskolával (Klasszikus 2. emelet, Liget Gimnázium, Duna Technikum), közös karrier-szintezéssel és új képességekkel.\n\nPróbáld ki a kávé- és melegszendvics-készítést, a műhely minijátékokat, a nagyker rendelést, az ingyenes áthelyezést és a kibővített iskolai életet (mosdók, tanárok, törzsvásárlók). Ha valami hibát vagy fura viselkedést találsz, jelezd!',
+      'A Büfé Tycoon legfrissebb tesztelői kiadása új, animált főmenüvel, iskolaválasztással és pályánkénti célokkal (Klasszikus 2. emelet, Liget Gimnázium, Duna Technikum).\n\nPróbáld ki a konyhás szerepkört és a friss rendeléseket, a minijátékokat és az XP-fejlesztéseket, valamint a tartósan felvehető személyzetet. Ha hibát vagy furcsaságot találsz, jelezd!',
     platform: 'pc',
     status: 'beta',
     genre: '2D menedzsment, tycoon',
@@ -271,14 +271,14 @@ export const TEST_GAME_CATALOG: readonly TestGameCatalogItem[] = [
       { keys: 'P / Esc', action: 'Azonnali megállítás és mentés' },
     ],
     features: [
-      'Három iskola (Klasszikus, Liget Gimnázium, Duna Technikum) közös karrier-szinttel',
-      'Új berendezések, kávé és melegszendvics, nagyker rendelés és ingyenes áthelyezés',
-      'Műhely minijátékok, képességek és bővített iskolai élet (mosdó, tanárok, törzsvásárlók)',
+      'Új animált főmenü, iskolaválasztás és pályánkénti fejlődés/célok',
+      'Konyhás dolgozó, friss készítés (csiga, szendvics, melegszendvics, kávé) és jegestea',
+      'Minijátékok napi XP-jutalommal, képességfejlesztések és tartós személyzet',
     ],
     testNotes: [
-      'Három iskola (Klasszikus, Liget Gimnázium, Duna Technikum) közös karrier-szinttel',
-      'Új berendezések, kávé és melegszendvics, nagyker rendelés és ingyenes áthelyezés',
-      'Műhely minijátékok, képességek és bővített iskolai élet (mosdó, tanárok, törzsvásárlók)',
+      'Új animált főmenü, iskolaválasztás és pályánkénti fejlődés/célok',
+      'Konyhás dolgozó, friss készítés (csiga, szendvics, melegszendvics, kávé) és jegestea',
+      'Minijátékok napi XP-jutalommal, képességfejlesztések és tartós személyzet',
     ],
     playersLabel: '1 játékos',
     estSession: '5–15 perc (menthető)',
