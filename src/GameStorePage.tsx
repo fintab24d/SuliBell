@@ -296,7 +296,9 @@ function GameCard({
 }) {
   const ctaLabel =
     game.platform === 'mobile'
-      ? '📲 Töltsd le az appot és játssz! →'
+      ? game.status === 'live'
+        ? '📱 Elérhető az appban • Képek →'
+        : '📲 Hamarosan az appban →'
       : isMobileDevice
         ? '💻 Gépen játszható • Részletek →'
         : game.status === 'live' && game.playUrl
@@ -359,6 +361,7 @@ export default function GameStorePage() {
   const [appCfg, setAppCfg] = useState<AppRemoteConfig>(loadCachedAppConfig)
   const [copied, setCopied] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
+  const [lightboxShot, setLightboxShot] = useState<{ src: string; caption: string } | null>(null)
   const stageRef = useRef<HTMLDivElement>(null)
 
   const isMobileDevice = useIsMobileDevice()
@@ -435,6 +438,15 @@ export default function GameStorePage() {
     }
   }, [loadConfig])
 
+  useEffect(() => {
+    if (!lightboxShot) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxShot(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [lightboxShot])
+
   const selectedGame = useMemo(() => findGameBySlug(slug), [slug])
 
   useEffect(() => {
@@ -456,6 +468,7 @@ export default function GameStorePage() {
     }
     setSlug(nextSlug)
     setCopied(false)
+    setLightboxShot(null)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
@@ -859,71 +872,126 @@ export default function GameStorePage() {
             </>
           ) : (
             /* ==================== MOBILOS / APP-EXKLUZÍV JÁTÉKOLDAL ==================== */
-            <div className="gamestore-mobile-grid">
-              <section className="panel gamestore-info-box">
-                <GameCoverArt game={selectedGame} large />
-                <div className="tag" style={{ marginTop: 6 }}>📱 Csak a SuliBell appban</div>
-                <h1>{selectedGame.title}</h1>
-                <p className="gamestore-info-desc">{selectedGame.description}</p>
-                <div className="gamestore-spec-row">
-                  <span>🎯 {selectedGame.genre}</span>
-                  <span>👤 {selectedGame.playersLabel}</span>
-                  <span>⏱️ {selectedGame.estSession}</span>
-                </div>
-                <ul className="gamestore-feature-list">
-                  {selectedGame.features.map(f => (
-                    <li key={f}>{f}</li>
-                  ))}
-                </ul>
-              </section>
-
-              <section className="panel gamestore-app-box">
-                <div className="tag">📲 Töltsd le az appot és játssz!</div>
-                <h2>Indítsd el telefonon</h2>
-                <p className="gamestore-info-desc">
-                  Ez a játék kifejezetten érintőképernyőre és gyors mobilos menetekre készült — gépen nem indul, csak a SuliBell alkalmazásban érhető el.
-                </p>
-
-                {!isMobileDevice ? (
-                  <div className="gamestore-qr-wrap">
-                    {qrSrc && (
-                      <img
-                        className="gamestore-qr-img"
-                        src={qrSrc}
-                        alt="QR-kód a SuliBell app telepítéséhez"
-                      />
-                    )}
-                    <p className="meta" style={{ margin: 0 }}>
-                      Olvasd be a telefonoddal, vagy nyisd meg a telepítő oldalt:
-                    </p>
-                    <a className="cta" href="/telepites">
-                      📲 SuliBell App letöltése →
-                    </a>
+            <>
+              <div className="gamestore-mobile-grid">
+                <section className="panel gamestore-info-box">
+                  <GameCoverArt game={selectedGame} large />
+                  <div className="tag" style={{ marginTop: 6 }}>📱 Csak a SuliBell appban</div>
+                  <h1>{selectedGame.title}</h1>
+                  <p className="gamestore-info-desc">{selectedGame.description}</p>
+                  <div className="gamestore-spec-row">
+                    <span>🎯 {selectedGame.genre}</span>
+                    <span>👤 {selectedGame.playersLabel}</span>
+                    <span>⏱️ {selectedGame.estSession}</span>
                   </div>
-                ) : standalone ? (
-                  <div className="gamestore-app-status">
-                    <b>✅ Már a telepített SuliBell appból nézed!</b>
-                    <p className="meta" style={{ margin: 0 }}>
-                      Amint megjelenik a játék, itt egyetlen érintéssel elindíthatod.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="gamestore-app-actions">
-                    <a className="cta" href="/telepites">
-                      📲 SuliBell App beszerzése →
-                    </a>
-                    {appCfg.status === 'live' && (
-                      <a
-                        className="btn"
-                        href={appCfg.apkUrl}
-                        download={appCfg.apkUrl.startsWith('/') ? 'SuliBell.apk' : undefined}
-                      >
-                        ⬇ Közvetlen APK letöltés
+                  <ul className="gamestore-feature-list">
+                    {selectedGame.features.map(f => (
+                      <li key={f}>{f}</li>
+                    ))}
+                  </ul>
+                </section>
+
+                <section className="panel gamestore-app-box">
+                  <div className="tag">📲 Töltsd le az appot és játssz!</div>
+                  <h2>Indítsd el telefonon</h2>
+                  <p className="gamestore-info-desc">
+                    Ez a játék kifejezetten érintőképernyőre és gyors mobilos menetekre készült — gépen nem indul, csak a SuliBell alkalmazásban érhető el.
+                  </p>
+
+                  {!isMobileDevice ? (
+                    <div className="gamestore-qr-wrap">
+                      {qrSrc && (
+                        <img
+                          className="gamestore-qr-img"
+                          src={qrSrc}
+                          alt="QR-kód a SuliBell app telepítéséhez"
+                        />
+                      )}
+                      <p className="meta" style={{ margin: 0 }}>
+                        Olvasd be a telefonoddal, vagy nyisd meg a telepítő oldalt:
+                      </p>
+                      <a className="cta" href="/telepites">
+                        📲 SuliBell App letöltése →
                       </a>
-                    )}
+                    </div>
+                  ) : standalone ? (
+                    <div className="gamestore-app-status">
+                      <b>✅ Már a telepített SuliBell appból nézed!</b>
+                      <p className="meta" style={{ margin: 0 }}>
+                        {selectedGame.status === 'live'
+                          ? 'Ez a játék már elérhető a SuliBell Android alkalmazásban — a Ranglista fülről rögtön elindíthatod.'
+                          : 'Amint megjelenik a játék, itt egyetlen érintéssel elindíthatod.'}
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="gamestore-app-actions">
+                      <a className="cta" href="/telepites">
+                        📲 SuliBell App beszerzése →
+                      </a>
+                      {appCfg.status === 'live' && (
+                        <a
+                          className="btn"
+                          href={appCfg.apkUrl}
+                          download={appCfg.apkUrl.startsWith('/') ? 'SuliBell.apk' : undefined}
+                        >
+                          ⬇ Közvetlen APK letöltés
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </section>
+              </div>
+
+              {selectedGame.screenshots && selectedGame.screenshots.length > 0 && (
+                <section className="panel gamestore-shots-panel">
+                  <div className="tag">📸 Képek a játékból</div>
+                  <div className="gamestore-shots-grid">
+                    {selectedGame.screenshots.map(shot => (
+                      <button
+                        key={shot.src}
+                        type="button"
+                        className="gamestore-shot-btn"
+                        onClick={() => setLightboxShot(shot)}
+                        aria-label={`Nagyítás: ${shot.caption}`}
+                      >
+                        <img
+                          className="gamestore-shot-img"
+                          src={shot.src}
+                          alt={shot.caption}
+                          loading="lazy"
+                        />
+                        <span className="gamestore-shot-cap">{shot.caption}</span>
+                      </button>
+                    ))}
                   </div>
-                )}
-              </section>
+                </section>
+              )}
+            </>
+          )}
+
+          {lightboxShot && (
+            <div
+              className="gamestore-lightbox"
+              role="dialog"
+              aria-modal="true"
+              aria-label={lightboxShot.caption}
+              onClick={() => setLightboxShot(null)}
+            >
+              <div className="gamestore-lightbox-inner" onClick={e => e.stopPropagation()}>
+                <button
+                  type="button"
+                  className="btn gamestore-lightbox-close"
+                  onClick={() => setLightboxShot(null)}
+                >
+                  ✕ Bezárás
+                </button>
+                <img
+                  className="gamestore-lightbox-img"
+                  src={lightboxShot.src}
+                  alt={lightboxShot.caption}
+                />
+                <p className="gamestore-lightbox-cap">{lightboxShot.caption}</p>
+              </div>
             </div>
           )}
 

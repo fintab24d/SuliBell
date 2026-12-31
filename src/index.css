@@ -9467,6 +9467,81 @@ html.cursor-on .dodgescreen.is-play canvas {
   margin-top: 6px;
 }
 
+.gamestore-shots-panel {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+}
+.gamestore-shots-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.gamestore-shot-btn {
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  color: inherit;
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.gamestore-shot-btn:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--brand) 60%, var(--line));
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+}
+.gamestore-shot-img {
+  width: 100%;
+  aspect-ratio: 9 / 19.5;
+  object-fit: cover;
+  border-radius: 10px;
+  display: block;
+}
+.gamestore-shot-cap {
+  font-size: 0.84rem;
+  color: var(--mut);
+  line-height: 1.35;
+}
+.gamestore-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(6, 9, 20, 0.86);
+  backdrop-filter: blur(6px);
+}
+.gamestore-lightbox-inner {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  max-width: min(92vw, 460px);
+  max-height: 92dvh;
+}
+.gamestore-lightbox-close {
+  justify-self: end;
+}
+.gamestore-lightbox-img {
+  max-width: 100%;
+  max-height: 78dvh;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+.gamestore-lightbox-cap {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #e2e8f0;
+  text-align: center;
+}
+
 html[data-theme="light"] .gamestore-badge.status.coming_soon {
   color: #7c4d00;
   background: rgba(255, 176, 46, 0.24);
@@ -9500,6 +9575,14 @@ html[data-potato="1"] .gamestore-card:hover .gamestore-art-wrap {
   .gamestore-toolbar,
   .gamestore-detail-grid,
   .gamestore-mobile-grid {
+    grid-template-columns: 1fr;
+  }
+  .gamestore-shots-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .gamestore-shots-grid {
     grid-template-columns: 1fr;
   }
 }

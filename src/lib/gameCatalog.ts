@@ -21,6 +21,11 @@ export interface GameControlHint {
   action: string
 }
 
+export interface GameScreenshot {
+  src: string
+  caption: string
+}
+
 export interface GameCatalogItem {
   slug: string
   title: string
@@ -35,6 +40,7 @@ export interface GameCatalogItem {
   icon: string
   artPattern: GameArtPattern
   coverUrl?: string
+  screenshots?: GameScreenshot[]
   logoUrl?: string
   playUrl?: string
   controls?: GameControlHint[]
@@ -219,23 +225,29 @@ export const GAME_CATALOG: readonly GameCatalogItem[] = [
     baseHype: 0,
   },
   {
-    slug: 'papirkosar-pro',
-    title: 'Papírkosár Pro',
+    slug: 'papirkosar',
+    title: 'Papírkosár',
     tagline:
-      'Húzd hátra, célozz, és pökkentsd be a gyűrt papírgolyót a kukába — szélfúvással, falról pattintással és mozgó akadályokkal!',
+      'Húzd hátra, célozz, és pökkentsd be a gyűrt papírgolyót a kukába — egy kézzel, akár offline is!',
     description:
-      'Egyetlen húzó mozdulatra épülő dobálós játék, ahol virtuális joystick és extra gombok nélkül állítod be az irányt és az erőt. A sima tantermi dobások után hamar bejön a kereszthuzat, a forgó ventilátor, a szekrényekről való pattintás, a mozgó szemetes és az extra távoli bónuszdobások.\n\nRövid, egykezes menetekre és hibátlan dobássorozatok (kombók) gyűjtésére készült a SuliBell ranglistájához.',
+      'Egyetlen húzó mozdulatra épülő, egykezes tantermi dobálós játék a SuliBell Android appban. Offline is gond nélkül játszható, és a folyamatban lévő menet automatikusan mentődik.\n\nHárom játékmód vár: a Széria, a 60 másodperces Időfutam és a naponta változó Napi szél — fokozatosan nehezedő kihívásokkal és saját, közös toplistával.',
     platform: 'mobile',
-    status: 'coming_soon',
+    status: 'live',
     genre: 'Egyujjas fizikai ügyességi',
     accent: '#2de2ff',
     accentSecondary: '#8a5cff',
     icon: '🗑️',
     artPattern: 'toss',
+    coverUrl: '/games/papirkosar/cover.png',
+    screenshots: [
+      { src: '/games/papirkosar/menu.png', caption: 'Főmenü és az utoljára játszott mód' },
+      { src: '/games/papirkosar/gameplay.png', caption: 'Egykezes célzás és dobás a tanteremben' },
+      { src: '/games/papirkosar/modes.png', caption: 'Széria, Időfutam és Napi szél játékmódok' },
+    ],
     features: [
-      'Egyujjas húzó-célzó irányítás virtuális gombok nélkül',
-      'Kereszthuzat, forgó ventilátor, falról pattintás és mozgó szemetes',
-      'Hibátlan dobássorozatok (kombók) és SuliBell ranglista',
+      'Egyujjas húzó-célzó irányítás és offline is működő játékmenet',
+      'Három játékmód: Széria, Időfutam és Napi szél',
+      'Fokozatos nehezítés és közös Papírkosár-toplista',
     ],
     playersLabel: '1 játékos (Álló nézet, egykezes érintés)',
     estSession: '1–4 perc',
@@ -357,7 +369,8 @@ export function findGameBySlug(
   items: readonly GameCatalogItem[] = GAME_CATALOG,
 ): GameCatalogItem | undefined {
   if (!slug) return undefined
-  const needle = slug.trim().toLowerCase()
+  const raw = slug.trim().toLowerCase()
+  const needle = raw === 'papirkosar-pro' ? 'papirkosar' : raw
   return items.find(item => item.slug.toLowerCase() === needle)
 }
 
