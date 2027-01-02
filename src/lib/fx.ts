@@ -1,5 +1,5 @@
-// Neon részecske-motor: három rétegen dolgozik, adaptív "potato PC" optimalizációval:
-// 1. Háttér (fxcanvas-bg, fixed, z-index: -1): lebegő bokeh gömbök, csillogó por, csengetéskori gyűrű-hullámok,
+// Effekt-motor (eseményvezérelt, alvó módban 0% CPU): három rétegen dolgozik, adaptív teljesítményszabályozással:
+// 1. Háttér (fxcanvas-bg, fixed, z-index: -1): csengetéskori gyűrű-hullámok,
 //    napsugárzás (derült), sodródó felhők (borult/részben felhős), több rétegű köd (ködös), villámcsapások és égi villanás (vihar).
 // 2. Kártyákhoz kötött réteg (fx-ledges-root, absolute dokumentum-réteg, z-index: 10): a látható kártyák tetején megmaradó
 //    hósapka és becsapódó eső-fröccsenések/vízgyűrűk — görgetéskor nulla elcsúszással és nulla layout-thrashinggel.
@@ -25,9 +25,9 @@ function parseColor(s: string): RGB | null {
   const r = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/.exec(s)
   return r ? [+r[1], +r[2], +r[3]] : null
 }
-const FALLBACK: RGB[] = [[255, 79, 195], [45, 226, 255], [255, 176, 46], [57, 255, 122]]
-const VARS = ['--n-pink', '--n-cyan', '--n-amber', '--n-green']
-/** Az állapothoz tartozó hangsúlyszín indexe a palettán (óra: rózsaszín, szünet: cián, tanítás előtt: borostyán). */
+const FALLBACK: RGB[] = [[216, 108, 140], [90, 169, 214], [217, 155, 78], [78, 186, 143]]
+const VARS = ['--lesson', '--break', '--next', '--brand']
+/** Az állapothoz tartozó hangsúlyszín indexe a palettán (óra: rózsa, szünet: kék, tanítás előtt: borostyán). */
 export const PHASE_FOCUS: Record<string, number> = { lesson: 0, break: 1, before: 2, after: 3, closed: 3 }
 
 function makeSprite([r, g, b]: RGB) {
@@ -194,8 +194,6 @@ export type CelebrateKind =
 
 interface FestiveFlake { x: number; y: number; vy: number; r: number; a: number; ph: number; sway: number }
 
-interface Orb { x: number; y: number; vx: number; vy: number; r: number; a: number; ci: number; cj: number; t: number; ph: number }
-interface Dust { x: number; y: number; vx: number; vy: number; r: number; a: number; ci: number; ph: number; sp: number }
 interface Spark { x: number; y: number; vx: number; vy: number; r: number; life: number; max: number; ci: number }
 interface Sticker { x: number; y: number; vx: number; vy: number; g: number; rot: number; vr: number; size: number; life: number; max: number; glyph: string; glow?: string }
 interface PixelSpark { x: number; y: number; vx: number; vy: number; size: number; life: number; max: number; col: string }
@@ -262,8 +260,6 @@ export class FxEngine {
   private sc = 1
   private scrollX = 0
   private scrollY = 0
-  private orbs: Orb[] = []
-  private dust: Dust[] = []
   private sparks: Spark[] = []
   private waves: Wave[] = []
   private pal: RGB[] = []
@@ -319,6 +315,7 @@ export class FxEngine {
   private currentMaxFps: number
   private ambientMaxFps: number
   private fgDirty = false
+  private bgDirty = false
   private perfScale = 1
   private avgWorkMs = 4
   private lastPerfAdjust = 0
@@ -336,6 +333,7 @@ export class FxEngine {
       this.ctxFg = canvasFg.getContext('2d', ctxOpts) ?? canvasFg.getContext('2d')
       canvasFg.style.visibility = 'hidden'
     }
+    canvasBg.style.visibility = 'hidden'
     const cores = typeof navigator !== 'undefined' ? (navigator.hardwareConcurrency || 4) : 4
     const mem = typeof navigator !== 'undefined' ? ((navigator as { deviceMemory?: number }).deviceMemory || 8) : 8
     this.isTouch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
@@ -367,11 +365,46 @@ export class FxEngine {
 
   private syncPerfAttr() {
     if (typeof document === 'undefined') return
-    if (this.lowSpec || this.level >= 3 || this.perfScale <= 0.68) {
+    if (this.lowSpec || this.perfScale <= 0.68) {
       document.documentElement.dataset.perf = 'lite'
     } else {
       delete document.documentElement.dataset.perf
     }
+  }
+
+  private hasActiveBg(): boolean {
+    return (
+      this.waves.length > 0 ||
+      this.wkind === 'clear' ||
+      this.mists.some(m => !m.fg) ||
+      this.bolts.length > 0 ||
+      this.flash > 0.02 ||
+      (this.festiveFlakes.length > 0 && this.wkind !== 'snow')
+    )
+  }
+
+  private hasActiveFg(): boolean {
+    return (
+      this.mists.some(m => m.fg) ||
+      this.drops.length > 0 ||
+      this.sparks.length > 0 ||
+      this.pixels.length > 0 ||
+      this.matrixCols.length > 0 ||
+      this.stickers.length > 0 ||
+      this.rockets.length > 0 ||
+      this.papers.length > 0
+    )
+  }
+
+  private hasActiveWork(): boolean {
+    return this.hasActiveBg() || this.hasActiveFg() || this.hasLedgeActivity || this.queue.length > 0
+  }
+
+  private wakeLoop() {
+    if (!this.running || (typeof document !== 'undefined' && document.hidden)) return
+    if (this.raf || this.wake) return
+    this.last = performance.now()
+    this.raf = requestAnimationFrame(this.tick)
   }
 
   start() {
@@ -402,14 +435,18 @@ export class FxEngine {
     window.addEventListener('focus', this.onVis)
     window.addEventListener('pageshow', this.onVis)
     this.last = performance.now()
-    this.raf = requestAnimationFrame(this.tick)
-    this.scheduleProbe(4500) // betöltés közben ne ítéljen
+    if (this.hasActiveWork()) {
+      this.raf = requestAnimationFrame(this.tick)
+    }
   }
 
   stop() {
     this.running = false
-    window.clearTimeout(this.probeTimer); cancelAnimationFrame(this.probeRaf)
     cancelAnimationFrame(this.raf); window.clearTimeout(this.wake)
+    this.raf = 0
+    this.wake = 0
+    this.bgDirty = false
+    this.fgDirty = false
     this.resizeObs?.disconnect()
     this.resizeObs = null
     window.removeEventListener('resize', this.onResize)
@@ -419,9 +456,13 @@ export class FxEngine {
     document.removeEventListener('resume', this.onVis)
     window.removeEventListener('focus', this.onVis)
     window.removeEventListener('pageshow', this.onVis)
+    this.ctxBg.setTransform(1, 0, 0, 1, 0, 0)
     this.ctxBg.clearRect(0, 0, this.canvasBg.width, this.canvasBg.height)
+    this.canvasBg.style.visibility = 'hidden'
     if (this.ctxFg && this.canvasFg) {
+      this.ctxFg.setTransform(1, 0, 0, 1, 0, 0)
       this.ctxFg.clearRect(0, 0, this.canvasFg.width, this.canvasFg.height)
+      this.canvasFg.style.visibility = 'hidden'
     }
     for (const l of this.ledges) l.canvas.remove()
     this.ledges = []
@@ -431,12 +472,11 @@ export class FxEngine {
     if (typeof document !== 'undefined') delete document.documentElement.dataset.perf
   }
 
-  /** Az állapotváltáskor a gömbök fokozatosan átveszik az új állapot színét. */
+  /** Az állapotváltáskor eltároljuk a hangsúlyszín indexét (csengetés, gyűrűk, szikrák). */
   setPhase(phase: string) {
     const f = PHASE_FOCUS[phase] ?? 3
     if (f === this.focus) return
     this.focus = f
-    for (const o of this.orbs) if (Math.random() < 0.7) { o.ci = o.t >= 1 ? o.cj : o.ci; o.cj = f; o.t = 0 }
   }
 
   /** Csengetés: gyűrű-hullámok és szikra-robbanás a számlap körül (x, y, a számlap sugara). */
@@ -449,6 +489,7 @@ export class FxEngine {
       this.sparks.push({ x: x + Math.cos(a) * rad, y: y + Math.sin(a) * rad, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: rnd(3, 8), life: rnd(0.7, 1.6), max: 1.6, ci: this.pick(0.6) })
     }
     this.capSparks()
+    this.wakeLoop()
   }
 
   /** Napszak beállítása: nappal Nap sugarakkal, este Hold és csillagok. */
@@ -461,6 +502,7 @@ export class FxEngine {
     if (this.festiveSnow === on) return
     this.festiveSnow = on
     this.fitFestiveFlakes()
+    this.wakeLoop()
   }
 
   private fitFestiveFlakes() {
@@ -503,6 +545,7 @@ export class FxEngine {
     this.fitDrops()
     this.fitMists()
     this.fitFestiveFlakes()
+    this.wakeLoop()
   }
 
   private getStickerSprite(glyph: string, glow?: string): HTMLCanvasElement {
@@ -544,6 +587,7 @@ export class FxEngine {
   /** Nagy pillanat vagy Easter Egg: mindegyik típushoz egyedi vizuális effekt tartozik. */
   celebrate(kind: CelebrateKind = 'both', power = 1, ox?: number, oy?: number) {
     if (typeof document !== 'undefined' && document.hidden) return
+    try {
     const k = (this.tv ? 0.7 : 1) * this.perfScale
     const cx = ox ?? this.w * 0.5
     const cy = oy ?? this.h * 0.45
@@ -767,6 +811,9 @@ export class FxEngine {
       for (let i = 0; i < n; i++) this.queue.push({ t: this.time + rnd(0, 2.0), fn: () => this.papers.push(this.newPaper()) })
       for (const at of [0, 0.35, 0.8]) this.queue.push({ t: this.time + at, fn: () => this.onSound?.('pop', rnd(-0.8, 0.8)) })
     }
+    } finally {
+      this.wakeLoop()
+    }
   }
 
   private launch(fx: number) {
@@ -922,6 +969,7 @@ export class FxEngine {
       this.sparks.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: rnd(2.5, 6), life: rnd(0.5, 1.2), max: 1.2, ci: this.pick(0.45) })
     }
     this.capSparks()
+    this.wakeLoop()
   }
 
   // ---- kártya-peremek szkennelése (nulla layout thrashing: először minden DOM-olvasás, utána az írások!) ----
@@ -1115,21 +1163,27 @@ export class FxEngine {
   private onVis = () => {
     if (document.hidden) {
       cancelAnimationFrame(this.raf); window.clearTimeout(this.wake)
+      this.raf = 0
+      this.wake = 0
       if (!this.hiddenAt) this.hiddenAt = performance.now()
       this.queue.length = 0
     } else if (this.running) {
       cancelAnimationFrame(this.raf); window.clearTimeout(this.wake)
+      this.raf = 0
+      this.wake = 0
       const now = performance.now()
       const awaySec = this.hiddenAt ? Math.max(0, (now - this.hiddenAt) / 1000) : 0
       this.hiddenAt = 0
       if (awaySec > 0.25) this.expireTransient(awaySec)
       this.last = now
-      this.raf = requestAnimationFrame(this.tick)
-      this.slow = 0; this.good = 0
-      this.scheduleProbe(2500)
+      if (this.hasActiveWork()) {
+        this.wakeLoop()
+      }
     }
   }
-  private onDown = (e: PointerEvent) => { this.burst(e.clientX, e.clientY, 16, 1); if (this.running) { window.clearTimeout(this.wake); cancelAnimationFrame(this.raf); this.raf = requestAnimationFrame(this.tick) } }
+  private onDown = (e: PointerEvent) => {
+    this.burst(e.clientX, e.clientY, 16, 1)
+  }
   private pick(focusWeight: number) { return Math.random() < focusWeight ? this.focus : (Math.random() * this.pal.length) | 0 }
   private capSparks() {
     const maxSparks = this.lowSpec ? 180 : 420
@@ -1142,10 +1196,12 @@ export class FxEngine {
     this.dpr = this.tv || this.lowSpec || this.isTouch ? 1 : this.midSpec ? Math.min(rawDpr, 1.1) : Math.min(rawDpr, 1.15)
     this.ledgeDpr = this.tv || this.lowSpec || this.isTouch ? 1 : Math.min(rawDpr, 1.15)
 
-    if (this.level >= 1) this.dpr *= 0.5
-    this.bgDpr = this.level >= 1 ? 0.5 : 1
+    this.bgDpr = 1
     this.canvasBg.width = Math.round(w * this.bgDpr)
     this.canvasBg.height = Math.round(h * this.bgDpr)
+    this.ctxBg.setTransform(1, 0, 0, 1, 0, 0)
+    this.ctxBg.clearRect(0, 0, this.canvasBg.width, this.canvasBg.height)
+    this.bgDirty = false
     if (this.canvasFg) {
       this.canvasFg.width = Math.round(w * this.dpr)
       this.canvasFg.height = Math.round(h * this.dpr)
@@ -1157,95 +1213,56 @@ export class FxEngine {
     }
     this.w = w; this.h = h
     this.sc = Math.max(0.6, Math.min(1.5, Math.min(w, h) / 900))
-    const k = Math.min(1.35, Math.max(0.55, (w * h) / (1920 * 1080))) * (this.tv ? 0.6 : 1) * this.perfScale
-    const no = Math.max(6, Math.round(10 * k)), nd = Math.max(14, Math.round(34 * k))
-    while (this.orbs.length < no) this.orbs.push(this.newOrb())
-    this.orbs.length = Math.min(this.orbs.length, no)
-    while (this.dust.length < nd) this.dust.push(this.newDust())
-    this.dust.length = Math.min(this.dust.length, nd)
     this.scanLedges(true)
     this.fitDrops()
     this.fitMists()
     this.fitFestiveFlakes()
-  }
-
-  private newOrb(): Orb {
-    const c = this.pick(0.5)
-    return { x: rnd(0, this.w), y: rnd(0, this.h), vx: rnd(-18, 18), vy: rnd(-14, 14), r: rnd(70, 170) * this.sc, a: rnd(0.05, 0.12), ci: c, cj: c, t: 1, ph: rnd(0, TAU) }
-  }
-  private newDust(): Dust {
-    return { x: rnd(0, this.w), y: rnd(0, this.h), vx: rnd(-6, 6), vy: rnd(-26, -6), r: rnd(2, 6), a: rnd(0.25, 0.8), ci: this.pick(0.4), ph: rnd(0, TAU), sp: rnd(0.8, 2.6) }
-  }
-
-  /**
-   * Gyenge gép felismerése a képkockák valódi üteméből (a rajzolás grafikai része a JS-időben nem látszik).
-   * 0: teljes minőség • 1: félfelbontású részecske-vászon (elmosódott fények, alig látszik) • 2: a lebegő részecskék pihennek (a csengetés, szikrák stb. megmaradnak) • 3: „lite” stílus
-   */
-  private level = 0
-  private slow = 0
-  private good = 0
-  private probeTimer = 0
-  private probeRaf = 0
-  private fastDisplay = false
-  private retryAt = 0
-  private retryWait = 600_000
-  private setLevel(level: number) {
-    this.level = level
-    this.slow = 0
-    this.good = 0
-    this.retryAt = performance.now() + this.retryWait
-    this.syncPerfAttr()
-    this.resize()
-  }
-  /**
-   * Pár másodpercenként 24 képkockányi mintát vesz; két egymást követő lassú minta után lép eggyel könnyebbre. Négy jó minta után abbahagyja.
-   * Ha egyszerűsített, tíz perc múlva újra kipróbálja a teljes minőséget (lehet, hogy csak átmenetileg volt lassú a gép), utána mindig kétszer annyit vár.
-   */
-  private scheduleProbe(delay: number) {
-    window.clearTimeout(this.probeTimer)
-    cancelAnimationFrame(this.probeRaf)
-    if (this.level >= 3 || this.good >= 4) {
-      if (this.level) this.probeTimer = window.setTimeout(() => {
-        this.retryWait *= 2
-        this.setLevel(0)
-        this.scheduleProbe(2500)
-      }, Math.max(0, this.retryAt - performance.now()))
-      return
+    if (this.hasActiveWork()) {
+      this.wakeLoop()
     }
-    this.probeTimer = window.setTimeout(() => {
-      let first = 0, prev = 0, n = 0, min = 1e9
-      const frame = (ts: number) => {
-        if (!this.running || document.hidden) return
-        if (!first) first = ts
-        else { n += 1; min = Math.min(min, ts - prev) }
-        if (n && min > 2) this.vsync = Math.min(this.vsync, min)
-        prev = ts
-        if (n < 24) { this.probeRaf = requestAnimationFrame(frame); return }
-        const avg = (prev - first) / n
-        // 50 kép/mp alatt lassú. Amíg 26 ms-nál rövidebb közt nem láttunk, a kijelző 30 Hz-es is lehet: ott csak 25 kép/mp alatt az.
-        if (min < 26) this.fastDisplay = true
-        if (avg > (this.fastDisplay ? 20 : 40)) { this.slow += 1; this.good = 0 } else { this.slow = 0; this.good += 1 }
-        if (this.slow >= 2) this.setLevel(this.level + 1)
-        this.scheduleProbe(2500)
-      }
-      this.probeRaf = requestAnimationFrame(frame)
-    }, delay)
   }
-  /** A kijelző képkockaköze (ms), a legrövidebb mért közből (60 Hz: 16,7 • 240 Hz: 4,2). */
+
+  /** A kijelző képkockaköze (ms). */
   private vsync = 16.7
   private wake = 0
   /** A következő rajzolásig alszik: két rajzolás közt nem ébreszti fel feleslegesen az egész oldalt. */
   private sleepUntilNext(targetFps: number) {
     window.clearTimeout(this.wake)
+    this.wake = 0
     if (targetFps >= 58) { this.raf = requestAnimationFrame(this.tick); return }
     const wait = this.last + 1000 / targetFps - 1 - performance.now()
     const lead = this.vsync * 0.5 + 0.5 // fél képkockával a rajzolás előtt ébred, így egyetlen felesleges képkockát sem kér
     if (wait <= lead + 1) { this.raf = requestAnimationFrame(this.tick); return }
-    this.wake = window.setTimeout(() => { if (this.running) this.raf = requestAnimationFrame(this.tick) }, wait - lead)
+    this.wake = window.setTimeout(() => {
+      this.wake = 0
+      if (this.running) this.raf = requestAnimationFrame(this.tick)
+    }, wait - lead)
   }
 
   private tick = (now: number) => {
+    this.raf = 0
     if (!this.running || document.hidden) return
+    const hasWork = this.hasActiveWork()
+    if (!hasWork) {
+      if (this.bgDirty) {
+        this.ctxBg.setTransform(1, 0, 0, 1, 0, 0)
+        this.ctxBg.clearRect(0, 0, this.canvasBg.width, this.canvasBg.height)
+        this.bgDirty = false
+      }
+      if (this.canvasBg.style.visibility !== 'hidden') {
+        this.canvasBg.style.visibility = 'hidden'
+      }
+      if (this.fgDirty && this.ctxFg && this.canvasFg) {
+        this.ctxFg.setTransform(1, 0, 0, 1, 0, 0)
+        this.ctxFg.clearRect(0, 0, this.canvasFg.width, this.canvasFg.height)
+        this.fgDirty = false
+      }
+      if (this.canvasFg && this.canvasFg.style.visibility !== 'hidden') {
+        this.canvasFg.style.visibility = 'hidden'
+      }
+      this.last = now
+      return
+    }
     const hasBurst =
       this.rockets.length > 0 ||
       this.sparks.length > 0 ||
@@ -1256,15 +1273,6 @@ export class FxEngine {
       this.stickers.length > 0 ||
       this.matrixCols.length > 0 ||
       this.flash > 0.02
-    if (this.level >= 2 && !hasBurst && !this.queue.length) {
-      // Pihenő részecskék: a vásznak eltűnnek, és csak ötödmásodpercenként nézünk rá, van-e új (vagy időzített) effekt
-      this.canvasBg.style.visibility = 'hidden'
-      if (this.canvasFg) this.canvasFg.style.visibility = 'hidden'
-      this.last = now
-      this.wake = window.setTimeout(() => this.tick(performance.now()), 200)
-      return
-    }
-    if (this.canvasBg.style.visibility) this.canvasBg.style.visibility = ''
     const baseTargetFps = hasBurst ? this.currentMaxFps : Math.min(this.currentMaxFps, this.ambientMaxFps)
     const targetFps = isPotatoActive() ? Math.min(baseTargetFps, POTATO_MAX_FPS) : baseTargetFps
     if (now - this.last < 1000 / targetFps - 1.2) { this.sleepUntilNext(targetFps); return }
@@ -1277,7 +1285,9 @@ export class FxEngine {
     this.step(dt)
     this.draw()
     const workMs = performance.now() - t0
-    this.sleepUntilNext(targetFps)
+    if (this.hasActiveWork()) {
+      this.sleepUntilNext(targetFps)
+    }
     this.avgWorkMs = this.avgWorkMs * 0.92 + workMs * 0.08
 
     // Adaptív teljesítmény-figyelő: először részecske-sűrűséget csökkent, csak extrém lassulásnál vesz vissza FPS-t
@@ -1303,17 +1313,6 @@ export class FxEngine {
 
   private step(dt: number) {
     const { w, h } = this
-    for (const o of this.orbs) {
-      o.x += o.vx * dt; o.y += o.vy * dt
-      if (o.t < 1) { o.t = Math.min(1, o.t + dt / 1.4); if (o.t >= 1) o.ci = o.cj }
-      if (o.x < -o.r) o.x = w + o.r; else if (o.x > w + o.r) o.x = -o.r
-      if (o.y < -o.r) o.y = h + o.r; else if (o.y > h + o.r) o.y = -o.r
-    }
-    for (const d of this.dust) {
-      d.x += d.vx * dt; d.y += d.vy * dt
-      if (d.y < -10) { d.y = h + 10; d.x = rnd(0, w) }
-      if (d.x < -10) d.x = w + 10; else if (d.x > w + 10) d.x = -10
-    }
     for (let i = this.queue.length - 1; i >= 0; i--) {
       if (this.queue[i].t <= this.time) {
         const q = this.queue[i]
@@ -1823,59 +1822,61 @@ export class FxEngine {
     const t = this.time
     const isDark = this.additive
 
-    // 1. Háttér canvas (orbs, dust, hullámok, időjárási égbolt — elmosódott réteg, bgDpr felbontáson)
-    cBg.setTransform(this.bgDpr, 0, 0, this.bgDpr, 0, 0)
-    cBg.clearRect(0, 0, this.w, this.h)
-    cBg.globalCompositeOperation = isDark ? 'lighter' : 'source-over'
-    const k = isDark ? 1 : 0.75
+    // 1. Háttér canvas (hullámok, időjárási égbolt, ünnepi hóesés — üresjáratban rejtett, nulla törlés)
+    const hasBg = this.hasActiveBg()
+    if (!hasBg) {
+      if (this.bgDirty) {
+        cBg.setTransform(1, 0, 0, 1, 0, 0)
+        cBg.clearRect(0, 0, this.canvasBg.width, this.canvasBg.height)
+        this.bgDirty = false
+      }
+      if (this.canvasBg.style.visibility !== 'hidden') {
+        this.canvasBg.style.visibility = 'hidden'
+      }
+    } else {
+      this.bgDirty = true
+      if (this.canvasBg.style.visibility !== 'visible') {
+        this.canvasBg.style.visibility = 'visible'
+      }
+      cBg.setTransform(this.bgDpr, 0, 0, this.bgDpr, 0, 0)
+      cBg.clearRect(0, 0, this.w, this.h)
+      cBg.globalCompositeOperation = isDark ? 'lighter' : 'source-over'
+      const kBg = isDark ? 1 : 0.75
 
-    for (const o of this.orbs) {
-      const a = o.a * (0.8 + 0.2 * Math.sin(t * 0.5 + o.ph)) * k
-      if (o.t >= 1) this.spr(cBg, o.ci, o.x, o.y, o.r, a)
-      else { this.spr(cBg, o.ci, o.x, o.y, o.r, a * (1 - o.t)); this.spr(cBg, o.cj, o.x, o.y, o.r, a * o.t) }
-    }
-    for (const d of this.dust) this.spr(cBg, d.ci, d.x, d.y, d.r * 2.2, d.a * (0.55 + 0.45 * Math.sin(t * d.sp + d.ph)) * k)
-
-    for (const wv of this.waves) {
-      if (wv.t < 0) continue
-      const p = wv.t / wv.max, e = 1 - (1 - p) * (1 - p) * (1 - p)
-      cBg.beginPath()
-      cBg.arc(wv.x, wv.y, wv.r0 + (wv.r1 - wv.r0) * e, 0, TAU)
-      cBg.globalAlpha = (1 - p) * 0.85 * k
-      cBg.strokeStyle = this.palCss[wv.ci]
-      cBg.lineWidth = 2 + 6 * (1 - p)
-      cBg.stroke()
-    }
-    cBg.globalAlpha = 1
-
-    this.drawWeatherBg(cBg, isDark)
-
-    // Finom, nem zavaró ünnepi hóesés a háttérrétegen (előre renderelt sprite-tal, nulla shadowBlur)
-    if (this.festiveFlakes.length && this.wkind !== 'snow') {
-      cBg.globalCompositeOperation = 'source-over'
-      const spr = isDark ? this.snowSprite : this.sprites[1]
-      for (const fl of this.festiveFlakes) {
-        cBg.globalAlpha = isDark ? fl.a : fl.a * 0.72
-        const sz = fl.r * 2.8
-        cBg.drawImage(spr, fl.x - sz * 0.5, fl.y - sz * 0.5, sz, sz)
+      for (const wv of this.waves) {
+        if (wv.t < 0) continue
+        const p = wv.t / wv.max, e = 1 - (1 - p) * (1 - p) * (1 - p)
+        cBg.beginPath()
+        cBg.arc(wv.x, wv.y, wv.r0 + (wv.r1 - wv.r0) * e, 0, TAU)
+        cBg.globalAlpha = (1 - p) * 0.85 * kBg
+        cBg.strokeStyle = this.palCss[wv.ci]
+        cBg.lineWidth = 2 + 6 * (1 - p)
+        cBg.stroke()
       }
       cBg.globalAlpha = 1
+
+      this.drawWeatherBg(cBg, isDark)
+
+      // Finom, nem zavaró ünnepi hóesés a háttérrétegen (előre renderelt sprite-tal, nulla shadowBlur)
+      if (this.festiveFlakes.length && this.wkind !== 'snow') {
+        cBg.globalCompositeOperation = 'source-over'
+        const spr = isDark ? this.snowSprite : this.sprites[1]
+        for (const fl of this.festiveFlakes) {
+          cBg.globalAlpha = isDark ? fl.a : fl.a * 0.72
+          const sz = fl.r * 2.8
+          cBg.drawImage(spr, fl.x - sz * 0.5, fl.y - sz * 0.5, sz, sz)
+        }
+        cBg.globalAlpha = 1
+      }
     }
+
+    const k = isDark ? 1 : 0.75
 
     // 2. Kártyákhoz rögzített hósapkák és becsapódások
     this.drawLedges()
 
     // 3. Előtér canvas (köd-pára, hulló csapadék, szikrák, konfetti — üresjáratban nulla törlés!)
-    const hasFgMist = this.mists.some(m => m.fg)
-    const hasFg =
-      hasFgMist ||
-      this.drops.length > 0 ||
-      this.sparks.length > 0 ||
-      this.pixels.length > 0 ||
-      this.matrixCols.length > 0 ||
-      this.stickers.length > 0 ||
-      this.rockets.length > 0 ||
-      this.papers.length > 0
+    const hasFg = this.hasActiveFg()
 
     if (!hasFg) {
       if (this.fgDirty && this.ctxFg && this.canvasFg) {

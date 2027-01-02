@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as PE } from 'react'
+import { memo, useEffect, useRef, useState, type PointerEvent as PE } from 'react'
 import { IconMaximize, IconMinimize, IconX } from './components/Icons'
 import { ACCOUNT_SYNC_EVENT, recordBestScore } from './lib/accountSync'
 import { calcDodgePoints } from './lib/arenaScore'
@@ -138,7 +138,7 @@ interface RunResult {
 }
 
 /** 🌀 Neon Kitérő: egérrel (telefonon ujjal) irányított pötty, kerüld a pálya széleiről beúszó neon gömböket! */
-export default function DodgeGame({
+export default memo(function DodgeGame({
   schoolId,
   day,
   forbidPlay = false,
@@ -211,6 +211,7 @@ export default function DodgeGame({
     setMode(m)
   }
 
+  const wakeLoopRef = useRef<() => void>(() => {})
   const resetToDemo = () => {
     g.current = newDodge(diffRef.current)
     particles.current = []
@@ -219,6 +220,7 @@ export default function DodgeGame({
     touchAnchor.current = null
     setHudMs(0)
     setModeBoth('demo')
+    wakeLoopRef.current()
   }
 
   const {
@@ -356,6 +358,7 @@ export default function DodgeGame({
     setResult(null)
     setHudMs(0)
     setModeBoth('play')
+    wakeLoopRef.current()
     if (soundRef.current) fxSound('launch', 0)
     return true
   }
@@ -421,10 +424,18 @@ export default function DodgeGame({
     window.addEventListener('resize', measure)
     window.addEventListener('scroll', forgetRect, { passive: true, capture: true })
     const ctx = cv.current?.getContext('2d') ?? null
+    const wakeLoop = () => {
+      if (document.hidden || raf || nap) return
+      parked = false
+      last = performance.now()
+      lastDraw = 0
+      raf = requestAnimationFrame(frame)
+    }
+    wakeLoopRef.current = wakeLoop
     if (typeof IntersectionObserver !== 'undefined' && cv.current) {
       io = new IntersectionObserver(entries => {
         visible = entries.some(en => en.isIntersecting)
-        if (visible && parked) { parked = false; last = performance.now(); raf = requestAnimationFrame(frame) }
+        if (visible && parked && modeRef.current === 'demo') { parked = false; last = performance.now(); raf = requestAnimationFrame(frame) }
       })
       io.observe(cv.current)
     }
@@ -692,11 +703,18 @@ export default function DodgeGame({
     const frame = (now: number) => {
       raf = 0
       if (document.hidden) return
+      const curMode = modeRef.current
       // Képernyőn kívül a bemutató tényleg megáll (nem csak a rajzolást hagyja ki), és nem ébreszti fel az oldalt
-      if (modeRef.current !== 'play' && !visible && !focusRef.current) { parked = true; return }
+      if (curMode !== 'play' && !visible && !focusRef.current) { parked = true; return }
+      if (curMode === 'over') {
+        draw(now)
+        parked = true
+        return
+      }
       const potato = isPotatoActive()
-      if (potato && !shouldRenderFrame(now, lastDraw, POTATO_MAX_FPS)) {
-        const delay = computeSleepDelayMs(now, lastDraw, POTATO_MAX_FPS)
+      const maxFps = curMode === 'demo' ? (potato ? 20 : 24) : (potato ? POTATO_MAX_FPS : 0)
+      if (maxFps > 0 && !shouldRenderFrame(now, lastDraw, maxFps)) {
+        const delay = computeSleepDelayMs(now, lastDraw, maxFps)
         if (delay > 1) {
           nap = window.setTimeout(() => { nap = 0; if (!document.hidden && !parked) raf = requestAnimationFrame(frame) }, delay)
         } else {
@@ -707,8 +725,8 @@ export default function DodgeGame({
       const dt = Math.min(0.05, Math.max(0, (now - last) / 1000))
       last = now
       lastDraw = now
-      if (potato) {
-        const delay = computeSleepDelayMs(now, lastDraw, POTATO_MAX_FPS)
+      if (maxFps > 0) {
+        const delay = computeSleepDelayMs(now, lastDraw, maxFps)
         if (delay > 1) {
           nap = window.setTimeout(() => { nap = 0; if (!document.hidden && !parked) raf = requestAnimationFrame(frame) }, delay)
         } else {
@@ -717,7 +735,7 @@ export default function DodgeGame({
       } else {
         raf = requestAnimationFrame(frame)
       }
-      const m = modeRef.current
+      const m = curMode
       const G = g.current
 
       if (m === 'demo') {
@@ -785,6 +803,7 @@ export default function DodgeGame({
     return () => {
       cancelAnimationFrame(raf)
       window.clearTimeout(nap)
+      wakeLoopRef.current = () => {}
       document.removeEventListener('visibilitychange', onVis)
       io?.disconnect()
       ro?.disconnect()
@@ -955,4 +974,4 @@ export default function DodgeGame({
       </div>
     </>
   )
-}
+})

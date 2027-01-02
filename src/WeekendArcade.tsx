@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as PE } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as PE } from 'react'
 import { IconMaximize, IconMinimize, IconX } from './components/Icons'
 import { ACCOUNT_SYNC_EVENT, recordBestScore } from './lib/accountSync'
 import { useAnimatedGameFocus, useBetaFeature } from './lib/gameFocus'
@@ -1168,7 +1168,7 @@ function createDriver(id: WeekendGameId, diff: ArcadeDiff = 'normal'): GameDrive
 }
 
 /** Hétvégénként rotálódó minijáték-válogatás (SuliDínó, Flappy Bell, Falbontó, Felhő-ugró, Űrvédő). */
-export default function WeekendArcade({
+export default memo(function WeekendArcade({
   gameId,
   tv,
   schoolId,
@@ -1231,6 +1231,7 @@ export default function WeekendArcade({
     if (profile.valid && nameErr) setNameErr('')
   }, [profile.valid, nameErr])
 
+  const wakeLoopRef = useRef<() => void>(() => {})
   const {
     focusOpen,
     isCompactFocus,
@@ -1247,6 +1248,7 @@ export default function WeekendArcade({
     if (modeRef.current === 'play') {
       driverRef.current.reset()
       setMode('demo')
+      wakeLoopRef.current()
     }
   })
   const focusRef = useRef(focusOpen)
@@ -1273,6 +1275,7 @@ export default function WeekendArcade({
     inputRef.current.pointerX = null
     setHud({ score: 0, lives: startLivesForMode })
     setMode('play')
+    wakeLoopRef.current()
   }
 
   useEffect(() => {
@@ -1282,22 +1285,32 @@ export default function WeekendArcade({
     setMode('demo')
     setHud({ score: 0, lives: startLivesForMode })
 
+    const canvasEl = cv.current
+    const ctx = canvasEl?.getContext('2d') ?? null
     let raf = 0
     let last = performance.now()
     let lastDraw = 0
     let wait = 0
-    let cssW = cv.current?.clientWidth || 440
-    const ro = typeof ResizeObserver !== 'undefined' && cv.current
-      ? new ResizeObserver(() => { cssW = cv.current?.clientWidth || 440 })
+    let cssW = canvasEl?.clientWidth || 440
+    const ro = typeof ResizeObserver !== 'undefined' && canvasEl
+      ? new ResizeObserver(() => { cssW = canvasEl.clientWidth || 440 })
       : null
-    if (cv.current) ro?.observe(cv.current)
+    if (canvasEl) ro?.observe(canvasEl)
     // Képernyőn kívül a bemutató pihen (kör közben mindig fut)
     let visible = true, parked = false, nap = 0
-    const io = typeof IntersectionObserver !== 'undefined' && cv.current ? new IntersectionObserver(en => {
+    const wakeLoop = () => {
+      if (document.hidden || raf || nap) return
+      parked = false
+      last = performance.now()
+      lastDraw = 0
+      raf = requestAnimationFrame(loop)
+    }
+    wakeLoopRef.current = wakeLoop
+    const io = typeof IntersectionObserver !== 'undefined' && canvasEl ? new IntersectionObserver(en => {
       visible = en.some(x => x.isIntersecting)
-      if (visible && parked) { parked = false; last = performance.now(); raf = requestAnimationFrame(loop) }
+      if (visible && parked && modeRef.current === 'demo') { parked = false; last = performance.now(); raf = requestAnimationFrame(loop) }
     }) : null
-    if (cv.current) io?.observe(cv.current)
+    if (canvasEl) io?.observe(canvasEl)
     const onVis = () => {
       if (document.hidden) {
         cancelAnimationFrame(raf); raf = 0
@@ -1313,7 +1326,7 @@ export default function WeekendArcade({
 
     const renderFrame = () => {
       const el = cv.current
-      if (!el) return
+      if (!el || !ctx) return
       const dpr = resolveCanvasDpr(isPotatoActive(), 1.35)
       const targetW = Math.round(cssW * dpr)
       const targetH = Math.round(cssW * (H / W) * dpr)
@@ -1321,8 +1334,6 @@ export default function WeekendArcade({
         el.width = targetW
         el.height = targetH
       }
-      const ctx = el.getContext('2d')
-      if (!ctx) return
       ctx.save()
       ctx.setTransform(el.width / W, 0, 0, el.height / H, 0, 0)
       driverRef.current.draw(ctx)
@@ -1332,10 +1343,12 @@ export default function WeekendArcade({
     const loop = (now: number) => {
       raf = 0
       if (document.hidden) return
-      if (modeRef.current === 'demo' && !visible) { parked = true; return }
+      const curMode = modeRef.current
+      if (curMode === 'demo' && !visible) { parked = true; return }
       const potato = isPotatoActive()
-      if (potato && !shouldRenderFrame(now, lastDraw, POTATO_MAX_FPS)) {
-        const delay = computeSleepDelayMs(now, lastDraw, POTATO_MAX_FPS)
+      const maxFps = curMode === 'demo' ? (potato ? 20 : 24) : (potato ? POTATO_MAX_FPS : 0)
+      if (maxFps > 0 && !shouldRenderFrame(now, lastDraw, maxFps)) {
+        const delay = computeSleepDelayMs(now, lastDraw, maxFps)
         if (delay > 1) nap = window.setTimeout(() => { nap = 0; if (!document.hidden && !parked) raf = requestAnimationFrame(loop) }, delay)
         else raf = requestAnimationFrame(loop)
         return
@@ -1343,18 +1356,20 @@ export default function WeekendArcade({
       const dt = Math.min(0.05, (now - last) / 1000)
       last = now
       lastDraw = now
-      if (potato) {
-        const delay = computeSleepDelayMs(now, lastDraw, POTATO_MAX_FPS)
+
+      const isDemo = curMode === 'demo'
+      if (curMode === 'over') {
+        renderFrame()
+        parked = true
+        return
+      }
+
+      if (maxFps > 0) {
+        const delay = computeSleepDelayMs(now, lastDraw, maxFps)
         if (delay > 1) nap = window.setTimeout(() => { nap = 0; if (!document.hidden && !parked) raf = requestAnimationFrame(loop) }, delay)
         else raf = requestAnimationFrame(loop)
       } else {
         raf = requestAnimationFrame(loop)
-      }
-
-      const isDemo = modeRef.current === 'demo'
-      if (modeRef.current === 'over') {
-        renderFrame()
-        return
       }
 
       const st = driverRef.current.step(dt, inputRef.current, isDemo)
@@ -1378,12 +1393,14 @@ export default function WeekendArcade({
         recordBestScore(`weekend_${gameId}`, st.score)
       }
 
-      setHud(prev => (prev.score === st.score && prev.lives === st.lives ? prev : { score: st.score, lives: st.lives }))
+      if (!isDemo) {
+        setHud(prev => (prev.score === st.score && prev.lives === st.lives ? prev : { score: st.score, lives: st.lives }))
+      }
       renderFrame()
     }
 
     raf = requestAnimationFrame(loop)
-    return () => { cancelAnimationFrame(raf); window.clearTimeout(nap); document.removeEventListener('visibilitychange', onVis); ro?.disconnect(); io?.disconnect() }
+    return () => { cancelAnimationFrame(raf); window.clearTimeout(nap); wakeLoopRef.current = () => {}; document.removeEventListener('visibilitychange', onVis); ro?.disconnect(); io?.disconnect() }
   }, [gameId, effDiff, startLivesForMode])
 
   useEffect(() => {
@@ -1569,4 +1586,4 @@ export default function WeekendArcade({
       </div>
     </>
   )
-}
+})

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as PE } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, type PointerEvent as PE } from 'react'
 import { IconCalendar, IconLock, IconMaximize, IconMinimize, IconPlay, IconRotate, IconUser, IconX } from './components/Icons'
 import { ACCOUNT_SYNC_EVENT, recordBestScore } from './lib/accountSync'
 import { botTarget, CATCH_DIFFS, H, newCatch, stepCatch, W, type C, type CatchDiff } from './lib/catch'
@@ -76,6 +76,7 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'eas
     if (profile.valid && nameErr) setNameErr('')
   }, [profile.valid, nameErr])
 
+  const wakeLoopRef = useRef<() => void>(() => {})
   const {
     focusOpen,
     isCompactFocus,
@@ -92,6 +93,7 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'eas
     if (m.current === 'play') {
       c.current = newCatch(effDiffRef.current)
       setMode('demo')
+      wakeLoopRef.current()
     }
   })
   const focusRef = useRef(focusOpen)
@@ -116,25 +118,36 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'eas
     c.current = newCatch(effDiff)
     setHud({ score: 0, lives: diffCfg.lives })
     setMode('play')
+    wakeLoopRef.current()
   }
 
   useEffect(() => {
+    const canvasEl = cv.current
+    const x = canvasEl?.getContext('2d') ?? null
     let raf = 0, last = performance.now(), lastDraw = 0
-    let cssW = cv.current?.clientWidth || 440
+    let cssW = canvasEl?.clientWidth || 440
     let gradW = 0, gradH = 0
     let bgGrad: CanvasGradient | null = null
     let glowGrad: CanvasGradient | null = null
-    const ro = typeof ResizeObserver !== 'undefined' && cv.current
-      ? new ResizeObserver(() => { cssW = cv.current?.clientWidth || 440 })
+    const ro = typeof ResizeObserver !== 'undefined' && canvasEl
+      ? new ResizeObserver(() => { cssW = canvasEl.clientWidth || 440 })
       : null
-    if (cv.current) ro?.observe(cv.current)
+    if (canvasEl) ro?.observe(canvasEl)
     // Képernyőn kívül a bemutató pihen (kör közben mindig fut)
     let visible = true, parked = false, nap = 0
-    const io = typeof IntersectionObserver !== 'undefined' && cv.current ? new IntersectionObserver(en => {
-      visible = en.some(x => x.isIntersecting)
-      if (visible && parked) { parked = false; last = performance.now(); raf = requestAnimationFrame(loop) }
+    const wakeLoop = () => {
+      if (document.hidden || raf || nap) return
+      parked = false
+      last = performance.now()
+      lastDraw = 0
+      raf = requestAnimationFrame(loop)
+    }
+    wakeLoopRef.current = wakeLoop
+    const io = typeof IntersectionObserver !== 'undefined' && canvasEl ? new IntersectionObserver(en => {
+      visible = en.some(enItem => enItem.isIntersecting)
+      if (visible && parked && m.current === 'demo') { parked = false; last = performance.now(); raf = requestAnimationFrame(loop) }
     }) : null
-    if (cv.current) io?.observe(cv.current)
+    if (canvasEl) io?.observe(canvasEl)
     const onVis = () => {
       if (document.hidden) {
         cancelAnimationFrame(raf); raf = 0
@@ -148,11 +161,11 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'eas
     }
     document.addEventListener('visibilitychange', onVis)
     const draw = () => {
-      const el = cv.current; if (!el) return
+      const el = cv.current; if (!el || !x) return
       const dpr = resolveCanvasDpr(isPotatoActive(), 1.35)
       const tw = Math.round(cssW * dpr), th = Math.round(cssW * (H / W) * dpr)
       if (el.width !== tw || el.height !== th) { el.width = tw; el.height = th }
-      const x = el.getContext('2d')!, k = el.width / W, C = c.current
+      const k = el.width / W, C = c.current
       x.setTransform(1, 0, 0, 1, 0, 0)
       if (!bgGrad || !glowGrad || gradW !== el.width || gradH !== el.height) {
         gradW = el.width
@@ -178,36 +191,43 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'eas
     const loop = (now: number) => {
       raf = 0
       if (document.hidden) return
-      if (m.current === 'demo' && !visible) { parked = true; return }
+      const curMode = m.current
+      if (curMode === 'demo' && !visible) { parked = true; return }
       const potato = isPotatoActive()
-      if (potato && !shouldRenderFrame(now, lastDraw, POTATO_MAX_FPS)) {
-        const delay = computeSleepDelayMs(now, lastDraw, POTATO_MAX_FPS)
+      const maxFps = curMode === 'demo' ? (potato ? 20 : 24) : (potato ? POTATO_MAX_FPS : 0)
+      if (maxFps > 0 && !shouldRenderFrame(now, lastDraw, maxFps)) {
+        const delay = computeSleepDelayMs(now, lastDraw, maxFps)
         if (delay > 1) nap = window.setTimeout(() => { nap = 0; if (!document.hidden && !parked) raf = requestAnimationFrame(loop) }, delay)
         else raf = requestAnimationFrame(loop)
         return
       }
       const dt = Math.min(.05, (now - last) / 1000); last = now; lastDraw = now
-      if (potato) {
-        const delay = computeSleepDelayMs(now, lastDraw, POTATO_MAX_FPS)
+      if (curMode === 'over') {
+        draw()
+        parked = true
+        return
+      }
+      if (maxFps > 0) {
+        const delay = computeSleepDelayMs(now, lastDraw, maxFps)
         if (delay > 1) nap = window.setTimeout(() => { nap = 0; if (!document.hidden && !parked) raf = requestAnimationFrame(loop) }, delay)
         else raf = requestAnimationFrame(loop)
       } else {
         raf = requestAnimationFrame(loop)
       }
       const C = c.current
-      if (m.current === 'demo') {
+      if (curMode === 'demo') {
         if (C.dead) { if ((wait.current += dt) > 1.2) { wait.current = 0; c.current = newCatch(effDiffRef.current) } }
         else { C.tx = botTarget(C); stepCatch(C, dt, Math.random, effDiffRef.current) }
-      } else if (m.current === 'play') {
+      } else if (curMode === 'play') {
         if (keys.current.l || keys.current.r) C.tx = C.cx + (keys.current.r ? 1 : 0) * 120 - (keys.current.l ? 1 : 0) * 120
         stepCatch(C, dt, Math.random, effDiffRef.current)
         if (C.dead) { setMode('over'); setBest(b => Math.max(b, C.score)); recordBestScore(`catch_${theme}`, C.score) }
+        setHud(h => h.score === C.score && h.lives === C.lives ? h : { score: C.score, lives: C.lives })
       }
-      setHud(h => h.score === C.score && h.lives === C.lives ? h : { score: C.score, lives: C.lives })
       draw()
     }
     raf = requestAnimationFrame(loop)
-    return () => { cancelAnimationFrame(raf); window.clearTimeout(nap); document.removeEventListener('visibilitychange', onVis); ro?.disconnect(); io?.disconnect() }
+    return () => { cancelAnimationFrame(raf); window.clearTimeout(nap); wakeLoopRef.current = () => {}; document.removeEventListener('visibilitychange', onVis); ro?.disconnect(); io?.disconnect() }
   }, [theme])
 
   useEffect(() => {
@@ -329,7 +349,7 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'eas
 const QUIPS = ['Pihenj egy nagyot', 'Ma nincs csengő, csak nyugi', 'Tölts fel, jön az új hét', 'Az ágy ma erősebb, mint a csengő', 'Játssz egyet, a házi úgyis ráér', 'Szünet van, a csengő is alszik']
 
 /** Pihenő mód: ha nincs tanítás (hétvége, ünnep, szünet), vicces üzenet, visszaszámláló és hetente rotálódó hétvégi minijáték (/display nézeten változatlanul Snake toplistával). */
-export default function RestMode({
+export default memo(function RestMode({
   tv,
   reason,
   day,
@@ -395,4 +415,4 @@ export default function RestMode({
       </div>
     </section>
   )
-}
+})

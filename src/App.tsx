@@ -137,7 +137,7 @@ function formatHuDate(d: string, o: Intl.DateTimeFormatOptions): string {
 
 const Digits = memo(function Digits({ text }: { text: string }) {
   return <span className="digits neon" role="img" aria-label={text}>
-    {text.split('').map((c, i) => c === ':' ? <i key={i} className="dg-sep">:</i> : <span key={`${i}${c}`} className="dg">{c}</span>)}</span>
+    {text.split('').map((c, i) => c === ':' ? <i key={i} className="dg-sep">:</i> : <span key={i} className="dg">{c}</span>)}</span>
 })
 
 /** Központi óra: nyugodt, jól olvasható tabular-nums digitális kijelző (színes vibrálás nélkül). */
@@ -584,8 +584,11 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     : (theme || data?.settings.theme || 'dark')
   useEffect(() => { document.documentElement.dataset.theme = effectiveTheme }, [effectiveTheme])
   useEffect(() => { document.documentElement.dataset.phase = state?.phase ?? '' }, [state?.phase])
+  const titleBuilderRef = useRef<((left: number) => string) | null>(null)
+  const titleBaseRef = useRef<{ remaining: number; nowMs: number }>({ remaining: 0, nowMs: 0 })
   useEffect(() => {
     if (!betaTabTimer || !state) {
+      titleBuilderRef.current = null
       document.title = sandbox
         ? `${APP_NAME} – 🧪 Tesztelő Labor (/teszteles)`
         : `${APP_NAME} – Élő iskolai csengetési rend, visszaszámláló és szüneti zenegép`
@@ -602,18 +605,26 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     } else if (state.phase === 'before') {
       title = left => `${pfx}🌅 ${fmtCount(left)} • 1. óráig | ${APP_NAME}`
     } else {
+      titleBuilderRef.current = null
       const phaseTitle = TITLE[state.phase as BellState['phase']]
       document.title = `${pfx}${APP_NAME} – ${state.reason || phaseTitle || 'Pihenő'}`
       return
     }
+    titleBuilderRef.current = title
+    titleBaseRef.current = { remaining: state.remaining, nowMs: now.getTime() }
     document.title = title(state.remaining)
-    if (sandbox && sb.simSecs !== null) return
+  }, [betaTabTimer, sandbox, tv, state?.phase, state?.remaining, state?.current?.label, state?.current?.position, state?.reason, z?.weekday, getEntry, now])
+  useEffect(() => {
+    if (!betaTabTimer || (sandbox && sb.simSecs !== null)) return
     // Nagy játékablak mögött az oldal órája csak ritkán lép (lásd useBell), a fül címében viszont ekkor is másodpercre pontosan pereg az idő.
     const t = window.setInterval(() => {
-      if (isPageCovered()) document.title = title(Math.max(0, state.remaining - Math.floor((serverNowMs() - now.getTime()) / 1000)))
+      if (isPageCovered() && titleBuilderRef.current) {
+        const base = titleBaseRef.current
+        document.title = titleBuilderRef.current(Math.max(0, base.remaining - Math.floor((serverNowMs() - base.nowMs) / 1000)))
+      }
     }, 1000)
     return () => window.clearInterval(t)
-  }, [betaTabTimer, sandbox, tv, state?.phase, state?.remaining, state?.current?.label, state?.current?.position, state?.reason, z?.weekday, getEntry])
+  }, [betaTabTimer, sandbox, sb.simSecs, tv, state?.phase])
   useEffect(() => {
     document.documentElement.classList.toggle('tv-lock', tv)
     return () => document.documentElement.classList.remove('tv-lock')
@@ -1111,6 +1122,51 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     if (!maintTargetOn) setTesterMaintBypass(false)
   }, [maintTargetOn])
 
+  const nowMs = now ? now.getTime() : 0
+  const until = dayDerived?.pv && dayDerived.first ? Math.round((dayDerived.pvStartInstant - nowMs) / 1000) : 0
+  const events = dayDerived
+    ? dayDerived.countdownMeta
+        .map(c => ({ ...c, left: Math.round((c.targetMs - nowMs) / 1000) }))
+        .filter(c => c.left > 0)
+        .sort((x, y) => x.left - y.left)
+        .slice(0, 4)
+    : []
+  const e0 = events[0]
+  const pvUntilMin = until > 0 ? Math.floor(until / 60) : 0
+  const e0LeftMin = e0 ? Math.floor(e0.left / 60) : 0
+  const restEv = useMemo(() => {
+    if (!dayDerived) return undefined
+    const pv = dayDerived.pv
+    const first = dayDerived.first
+    if (pv && first && pvUntilMin > 0) {
+      const rsn = state?.reason ?? ''
+      return {
+        icon: /ősz/i.test(rsn) ? '🍂' : /tél/i.test(rsn) ? '❄️' : /nyár/i.test(rsn) ? '☀️' : /tavasz/i.test(rsn) ? '🌷' : '😴',
+        days: Math.floor(pvUntilMin / 1440),
+        hours: Math.floor((pvUntilMin % 1440) / 60),
+        mins: pvUntilMin % 60,
+        note: `Ennyi van még hátra a pihenésből! Tanítás újra: ${dayDerived.pvWeekdayLabel}, ${fmtHM(first.start_time)}`,
+      }
+    }
+    if (e0) {
+      return {
+        icon: resolveEventStyle(e0.title, e0.kind).icon,
+        days: Math.floor(e0LeftMin / 1440),
+        hours: Math.floor((e0LeftMin % 1440) / 60),
+        mins: e0LeftMin % 60,
+        note: e0.title,
+      }
+    }
+    return undefined
+  }, [dayDerived?.pv?.date, dayDerived?.first?.start_time, dayDerived?.pvWeekdayLabel, pvUntilMin, state?.reason, e0?.id, e0?.title, e0?.kind, e0LeftMin])
+  const celebrateKey = events.map(e => `${e.id}:${e.left > 0 ? 1 : 0}`).join('|')
+  const celebrateEvents = useMemo(
+    () => events.map(e => ({ id: e.id, title: e.title, left: e.left })),
+    // Csak akkor frissül, amikor egy visszaszámláló átvált nullára (nem másodpercenként)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [celebrateKey]
+  )
+
   if (!data || !dayDerived) return <main><div className="panel"><div className="title">{offline ? 'Nincs kapcsolat és nincs mentett adat.' : 'Betöltés…'}</div></div></main>
   const s: BellState = state
   const lastMinuteGlow = !tv && vip.status.active && vip.prefs.lastMinuteEffect && s.phase === 'lesson' && s.remaining > 0 && s.remaining <= 60 && !effectivePotato
@@ -1121,7 +1177,6 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     L,
     boardWeekday,
     first,
-    pvStartInstant,
     pvWeekdayLabel,
     pvFullLabel,
     awayDays,
@@ -1130,7 +1185,6 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     T,
     allBellPoints,
     notes,
-    countdownMeta,
     chgs,
     menu,
     lunchTime,
@@ -1139,14 +1193,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   } = dayDerived
   const myCur = !tv ? getEntry(z.weekday, s.current?.position) : undefined
   const myNext = !tv ? getEntry(z.weekday, s.next?.position) : undefined
-  const until = pv && first ? Math.round((pvStartInstant - now.getTime()) / 1000) : 0
   const dayName = formatHuDate
-  const nowMs = now.getTime()
-  const events = countdownMeta
-    .map(c => ({ ...c, left: Math.round((c.targetMs - nowMs) / 1000) }))
-    .filter(c => c.left > 0)
-    .sort((x, y) => x.left - y.left)
-    .slice(0, 4)
 
   const p = (on: boolean) => (on ? ({ '--p': `${s.progress * 100}%` } as CSSProperties) : undefined)
 
@@ -1212,7 +1259,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     <p className="meta" style={{ marginBottom: 0 }}>{yp}%, még {yearDaysLeft} tanítási nap a tanév végéig</p></div>
   const tvInfoCard = tv && (
     <section className="panel tv-info-card">
-      <div className="tag">📅 Közelgő &amp; Tanév</div>
+      <div className="tag">Közelgő és tanév</div>
       {events.length > 0 ? (
         <ul className="tv-info-list">
           {events.slice(0, 2).map((e: any) => {
@@ -1402,12 +1449,6 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       />
     </Suspense>
   )
-  const e0 = events[0]
-  const restEv = pv && first && until > 0
-    ? { icon: /ősz/i.test(s.reason ?? '') ? '🍂' : /tél/i.test(s.reason ?? '') ? '❄️' : /nyár/i.test(s.reason ?? '') ? '☀️' : /tavasz/i.test(s.reason ?? '') ? '🌷' : '😴',
-        days: Math.floor(until / 86400), hours: Math.floor((until % 86400) / 3600), mins: Math.floor((until % 3600) / 60),
-        note: `Ennyi van még hátra a pihenésből! Tanítás újra: ${pvWeekdayLabel}, ${fmtHM(first.start_time)}` }
-    : e0 ? { icon: resolveEventStyle(e0.title, e0.kind).icon, days: Math.floor(e0.left / 86400), hours: Math.floor((e0.left % 86400) / 3600), mins: Math.floor((e0.left % 3600) / 60), note: e0.title } : undefined
   const restBox = (tv || layoutMode === 'classic') && s.phase === 'closed' && data.settings.rest_mode !== false && <Suspense fallback={null}><RestMode tv={tv} schoolId={data.id} reason={s.reason} day={z.date} ev={restEv} sound={!!data.settings.sound_enabled && audioOn} /></Suspense>
   const pollCard = poll && <PollCard poll={poll} counts={counts} tv={tv} qr={tv ? pollQr : undefined} />
   const brandLogoContent = (
@@ -1443,9 +1484,8 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                 <div className="date">{dateText}</div>
                 {wx && (
                   <div className="wx">
-                    <span>{WX(wx.c, isNight)[0]}</span>
                     <b>{wx.t}°C, {WX(wx.c, isNight)[1]}</b>
-                    <small>{data.settings.weather_city} ({wx.min}–{wx.max}°C, 💧{wx.p}%)</small>
+                    <small>{data.settings.weather_city} ({wx.min}–{wx.max}°C • csap. {wx.p}%)</small>
                   </div>
                 )}
               </div>
@@ -1491,9 +1531,8 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               <div className="date">{dateText}</div>
               {wx && (
                 <div className="wx">
-                  <span>{WX(wx.c, isNight)[0]}</span>
                   <b>{wx.t}°C, {WX(wx.c, isNight)[1]}</b>
-                  <small>{data.settings.weather_city} ({wx.min}–{wx.max}°C, 💧{wx.p}%)</small>
+                  <small>{data.settings.weather_city} ({wx.min}–{wx.max}°C • csap. {wx.p}%)</small>
                 </div>
               )}
             </div>
@@ -1508,7 +1547,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               )}
               {showTvInstallLink && (
                 <a href="/telepites" className="tv-install-box">
-                  <small>📲 Telepítsd telefonra</small>
+                  <small>Telepítsd telefonra</small>
                   <b>{tvInstallUrlLabel}</b>
                 </a>
               )}
@@ -1610,7 +1649,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       {maintBypassPill}
         {!effectivePotato && <VibeOverlay floats={vibeFloats} />}
         {fx && <Fx phase={s.phase} bellKey={key} elapsed={s.elapsed} day={z.date} tv={tv} wx={wx?.c} night={isNight} sound={!!data.settings.sound_enabled && audioOn} festiveSnow={false} />}
-        <Celebrate enabled={fx} sound={!!data.settings.sound_enabled && audioOn} phase={s.phase} elapsed={s.elapsed} day={z.date} awayDays={awayDays} events={events} allowEasterEggs={false} />
+        <Celebrate enabled={fx} sound={!!data.settings.sound_enabled && audioOn} phase={s.phase} elapsed={s.elapsed} day={z.date} awayDays={awayDays} events={celebrateEvents} allowEasterEggs={false} />
         {isNewYearWindow && (
           <Suspense fallback={null}>
             <NewYearEffect date={z.date} secs={z.secs} tv={tv} enabled={fx && !effectivePotato} sound={!!data.settings.sound_enabled && audioOn} preview={nyePreviewActive} />
@@ -1764,7 +1803,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                       }}
                     >
                       <IconSparkles size={16} />
-                      <span>Háttéreffektek</span>
+                      <span>Effektek</span>
                       <small>{fxOn && !potato ? 'Be' : 'Ki'}</small>
                     </button>
                   )}
@@ -2470,7 +2509,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       )}
       {!effectivePotato && !gameFocusActive && (layoutMode === 'classic' || activeTab === 'home') && <VibeOverlay floats={vibeFloats} />}
       {fx && <Fx phase={s.phase} bellKey={key} elapsed={s.elapsed} day={z.date} tv={tv} wx={wx?.c} night={isNight} sound={!!data.settings.sound_enabled && audioOn} festiveSnow={false} />}
-      <Celebrate enabled={fx} sound={!!data.settings.sound_enabled && audioOn} phase={s.phase} elapsed={s.elapsed} day={z.date} awayDays={awayDays} events={events} />
+      <Celebrate enabled={fx} sound={!!data.settings.sound_enabled && audioOn} phase={s.phase} elapsed={s.elapsed} day={z.date} awayDays={awayDays} events={celebrateEvents} />
       {isNewYearWindow && (
         <Suspense fallback={null}>
           <NewYearEffect date={z.date} secs={z.secs} tv={tv} enabled={fx && !effectivePotato && !gameFocusActive} sound={!!data.settings.sound_enabled && audioOn} preview={nyePreviewActive} />

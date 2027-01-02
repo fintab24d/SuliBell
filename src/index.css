@@ -9612,6 +9612,8 @@ html[data-potato="1"] .gamestore-card:hover .gamestore-art-wrap {
   --accent-indigo: #7c89d6;
   --tile: #232b40;
   --tilefg: #eef2fa;
+  --bgimg: url(/bg-dark.jpg);
+  --scrim: rgba(12, 16, 28, 0.32);
   --glow: transparent;
   --spot: transparent;
 }
@@ -9633,6 +9635,8 @@ html[data-potato="1"] .gamestore-card:hover .gamestore-art-wrap {
   --accent-indigo: #4f5db3;
   --tile: #e6ecf5;
   --tilefg: #182030;
+  --bgimg: url(/bg-light.jpg);
+  --scrim: rgba(238, 242, 248, 0.28);
   --glow: transparent;
   --spot: transparent;
 }
@@ -9655,23 +9659,29 @@ html[data-potato="1"] .gamestore-card:hover .gamestore-art-wrap {
   color: var(--next);
 }
 
-/* ---------- Backdrop (quiet Ink canvas, no radial blobs) ---------- */
-html:not(.tv-lock) body {
+/* ---------- Backdrop (quiet matte static wallpaper, no radial blobs) ---------- */
+body {
   background-color: var(--bg);
   background-image: none;
   color: var(--fg);
   font-variant-numeric: tabular-nums;
 }
-html:not(.tv-lock) body::before {
+body::before {
   display: none !important;
   animation: none !important;
 }
-html:not(.tv-lock) body::after {
-  opacity: 0.08;
-  filter: saturate(0.2);
+body::after {
+  opacity: 1;
+  filter: none;
+  will-change: transform;
+  contain: strict;
+  background: linear-gradient(var(--scrim), var(--scrim)), var(--bgimg) center / cover no-repeat;
 }
-[data-theme="light"]:not(.tv-lock) body::after {
-  opacity: 0.04;
+html.tv-lock {
+  --scrim: rgba(12, 16, 28, 0.42);
+}
+html.tv-lock[data-theme="light"] {
+  --scrim: rgba(238, 242, 248, 0.38);
 }
 
 /* ---------- Layout & 4px spacing scale (consistent across monitors) ---------- */
@@ -9722,10 +9732,13 @@ main:not(.tv) {
   padding: 12px 20px;
   gap: 12px 16px;
   border-radius: 16px;
-  background: var(--panel);
+  background: rgba(22, 28, 44, 0.87);
   border: 1px solid var(--line);
   box-shadow: none;
   background-image: none !important;
+}
+[data-theme="light"] .bento-hdr {
+  background: rgba(255, 255, 255, 0.89);
 }
 @media (min-width: 1160px) {
   .bento-hdr {
@@ -10019,16 +10032,35 @@ main:not(.tv) .survivor-pill {
 main:not(.tv) .panel {
   border-radius: 16px;
   padding: clamp(14px, 1.4vw, 20px);
-  background: var(--panel);
+  background: rgba(22, 28, 44, 0.87);
   border: 1px solid var(--line);
   box-shadow: none !important;
   background-image: none !important;
+  contain: layout style paint;
+  transition: none;
+}
+[data-theme="light"] main:not(.tv) .panel {
+  background: rgba(255, 255, 255, 0.89);
+}
+main:not(.tv) :is(.week-panel, .daily, .events-side, .partners-panel, .feedback-panel) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 280px;
+}
+.hex-greet,
+.arena-over,
+.maint-prep-banner,
+.maint-overlay,
+.vip-modal-bg,
+.profile-modal-bg,
+.quick-admin-bg {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 [data-theme="light"] main:not(.tv) .panel,
 [data-theme="light"] .bento-hdr {
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
 }
-[data-style="neon"] main:not(.tv) :is(.panel, .bento-hdr, .ev, .stat, .wd):hover {
+[data-style="neon"] :is(.panel, .bento-hdr, .ev, .stat, .wd):hover {
   background-image: none !important;
 }
 main:not(.tv) .panel.now.lesson,
@@ -10093,6 +10125,7 @@ main:not(.tv) .ring .ticks {
 }
 main:not(.tv) .ring-ticks {
   animation: none !important;
+  will-change: auto !important;
 }
 main:not(.tv) .ring .track {
   stroke: color-mix(in srgb, var(--a, var(--break)) 14%, var(--line));
@@ -10898,6 +10931,7 @@ html:not(.tv-lock) :is(main:not(.tv), .game-focus-shell, .mymodal, .vip-modal, .
 }
 .game-focus-shell .ring-ticks {
   animation: none !important;
+  will-change: auto !important;
 }
 .game-focus-shell .ring .track {
   stroke: color-mix(in srgb, var(--a, var(--break)) 14%, var(--line));
@@ -11245,4 +11279,295 @@ html:not(.tv-lock) :is(.gamestore-badge, .study-chip, .study-badge, .extras-badg
 html:not(.tv-lock) :is(.study-card, .gamestore-card, .extras-card, .legal-card) :is(h1, h2, h3) {
   font-weight: 500;
   letter-spacing: -0.015em;
+}
+
+/* =====================================================================
+   TV / DISPLAY MATTE DESIGN SYSTEM (/display)
+   Preserves 100svh scroll lock, 44fr/56fr layout & hallway readability
+   ===================================================================== */
+main.tv {
+  --tv-card-bg: rgba(22, 28, 44, 0.90);
+  --tv-border: rgba(226, 232, 245, 0.14);
+  --mut: #9aa7c4;
+}
+[data-theme="light"] main.tv {
+  --tv-card-bg: rgba(255, 255, 255, 0.91);
+  --tv-border: rgba(30, 41, 59, 0.14);
+  --mut: #475469;
+}
+main.tv > * {
+  animation: none !important;
+}
+
+/* Header */
+.tv-hdr {
+  background: var(--tv-card-bg);
+  border: 1px solid var(--tv-border);
+  border-radius: 16px;
+  box-shadow: none !important;
+}
+[data-theme="light"] .tv-hdr {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
+}
+.tv-hdr-left .brand {
+  text-shadow: none !important;
+  color: var(--fg);
+  letter-spacing: -0.01em;
+}
+.tv-hdr-left .logo {
+  filter: none !important;
+}
+.tv-hdr-left .date {
+  color: var(--fg-2);
+}
+.tv-hdr-left .wx {
+  color: var(--mut);
+}
+.tv-hdr-left .wx b {
+  color: var(--fg);
+}
+
+/* Header clock (matte cerulean-tinted box, zero neon glow) */
+.tv .timebox .digits.neon {
+  background: color-mix(in srgb, var(--break) 12%, var(--surface-deep));
+  border: 1px solid color-mix(in srgb, var(--break) 32%, var(--tv-border));
+  border-radius: 14px;
+  box-shadow: none !important;
+  color: var(--fg);
+  padding: 0.1em 0.34em 0.12em;
+}
+.tv .timebox .digits.neon .dg,
+.tv .timebox .digits.neon .dg-sep {
+  color: var(--fg) !important;
+  text-shadow: none !important;
+  animation: none !important;
+  opacity: 1;
+}
+.tv .timebox .digits.neon .dg-sep {
+  color: var(--break) !important;
+}
+
+/* Install badge */
+.tv-install-box {
+  background: color-mix(in srgb, var(--brand) 12%, var(--surface-deep));
+  border: 1px solid color-mix(in srgb, var(--brand) 36%, var(--tv-border));
+  border-radius: 12px;
+  box-shadow: none;
+}
+.tv-install-box small {
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--fg-2);
+}
+.tv-install-box b {
+  color: var(--brand);
+}
+
+/* Hero countdown card & ring */
+.tv .panel.now {
+  background: var(--tv-card-bg);
+  border: 1px solid var(--tv-border);
+  border-radius: 18px;
+  box-shadow: none !important;
+}
+[data-theme="light"] .tv .panel.now {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
+}
+.tv .ring.lesson { --a: var(--lesson); }
+.tv .ring.break { --a: var(--break); }
+.tv .ring.before { --a: var(--next); }
+.tv .ring.closed { --a: var(--break); }
+.tv .ring-ticks {
+  animation: none !important;
+  will-change: auto !important;
+}
+.tv .ring .ticks {
+  color: color-mix(in srgb, var(--a, var(--break)) 38%, var(--edge));
+  opacity: 0.9;
+}
+.tv .ring .track {
+  stroke: color-mix(in srgb, var(--a, var(--break)) 16%, var(--line));
+}
+.tv .ring .arc {
+  filter: none !important;
+}
+.tv .ring .title {
+  text-shadow: none !important;
+  letter-spacing: -0.02em;
+}
+.tv .ring .tile {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  text-shadow: none !important;
+  color: var(--fg);
+  animation: none !important;
+}
+.tv .ring .tile::after {
+  display: none;
+}
+.tv .digits.neon .dg,
+.tv .digits.neon .dg-sep {
+  text-shadow: none !important;
+}
+.tv .count.soon .tile {
+  outline: none;
+  animation: none;
+  color: var(--lesson);
+}
+
+/* Next lesson / next day strips */
+.tv .next,
+.tv .nextday {
+  border: 1px solid color-mix(in srgb, var(--next) 28%, var(--tv-border));
+  border-left: 5px solid var(--next);
+  background: color-mix(in srgb, var(--next) 12%, var(--surface-deep));
+  border-radius: 12px;
+}
+.tv .nextday {
+  border-color: color-mix(in srgb, var(--lesson) 28%, var(--tv-border));
+  border-left-color: var(--lesson);
+  background: color-mix(in srgb, var(--lesson) 12%, var(--surface-deep));
+}
+
+/* Side panels & cards */
+.tv .bells,
+.tv .stat,
+.tv .lunch,
+.tv .chg,
+.tv .poll,
+.tv .rest,
+.tv .arena-tv,
+.tv .jukebox-tv,
+.tv .vibe-tv,
+.tv .kofi-tv,
+.tv .tv-info-card,
+.tv .ev {
+  background: var(--tv-card-bg) !important;
+  border: 1px solid var(--tv-border) !important;
+  border-radius: 16px !important;
+  box-shadow: none !important;
+  background-image: none !important;
+}
+[data-theme="light"] :is(.tv .bells, .tv .stat, .tv .lunch, .tv .chg, .tv .poll, .tv .rest, .tv .arena-tv, .tv .jukebox-tv, .tv .vibe-tv, .tv .kofi-tv, .tv .tv-info-card, .tv .ev) {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+}
+.tv .ev::after {
+  display: none !important;
+}
+.tv .tag {
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  color: var(--fg-2) !important;
+}
+.tv .tag::before {
+  box-shadow: none !important;
+  background: var(--a, var(--break));
+}
+.tv .bells .tag::before,
+.tv .rest .tag::before { background: var(--break); }
+.tv .vibe-tv .tag::before { background: var(--next); }
+.tv .jukebox-tv .tag::before { background: var(--lesson); }
+.tv .arena-tv .tag::before,
+.tv .tv-info-card .tag::before { background: var(--brand); }
+.tv .lunch .tag::before,
+.tv .poll .tag::before { background: var(--accent-indigo); }
+
+/* Lists inside TV cards */
+.tv .bells li,
+.tv .tv-jb li,
+.tv .arena-lb li,
+.tv .tv-info-list li,
+.tv .chg li {
+  background: var(--surface-deep);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.tv .bells li:first-child {
+  outline: none;
+  border-color: color-mix(in srgb, var(--brand) 42%, var(--line));
+}
+.tv .tv-jb li.lead {
+  border-color: color-mix(in srgb, var(--lesson) 45%, var(--line));
+  background: color-mix(in srgb, var(--lesson) 12%, var(--surface-deep));
+}
+.tv .tv-jb .jb-votes {
+  color: var(--lesson);
+}
+.tv .tv-info-list li small {
+  color: var(--break);
+}
+.tv .yearbar {
+  border-radius: 6px;
+  background: var(--key);
+}
+.tv .yearbar i {
+  background: var(--brand);
+  border-radius: 6px;
+}
+.tv .yearbar i::before {
+  display: none !important;
+  animation: none !important;
+}
+.tv .kofi-tv {
+  border: 1px solid color-mix(in srgb, var(--next) 34%, var(--tv-border)) !important;
+  background: color-mix(in srgb, var(--next) 8%, var(--tv-card-bg)) !important;
+  box-shadow: none !important;
+}
+.tv .restcount b {
+  text-shadow: none !important;
+  color: var(--next);
+}
+.tv .tv-weekend-card {
+  background: var(--tv-card-bg) !important;
+  border: 1px solid var(--tv-border) !important;
+  border-radius: 20px;
+  box-shadow: none !important;
+}
+.tv-weekend-card h1 {
+  text-shadow: none !important;
+  color: var(--brand);
+}
+.tv .music-viz {
+  background: var(--tv-card-bg);
+  border: 1px solid var(--tv-border);
+  box-shadow: none !important;
+}
+.tv .vibe-meter {
+  background: var(--surface-deep);
+  border: 1px solid var(--line);
+}
+
+/* Bottom day strip & ticker */
+.tv .strip .bar {
+  background: color-mix(in srgb, var(--break) 14%, var(--surface-deep));
+  border: 1px solid var(--tv-border);
+  border-radius: 12px;
+  box-shadow: none;
+}
+.tv .seg {
+  background: color-mix(in srgb, var(--lesson) 26%, var(--surface-deep));
+  border-radius: 8px;
+}
+.tv .seg.on {
+  background: var(--lesson);
+  color: #ffffff;
+}
+.tv .mark {
+  animation: none !important;
+  background: var(--fg);
+}
+.tv .ticker {
+  background: var(--tv-card-bg);
+  border: 1px solid var(--tv-border);
+  border-radius: 14px;
+  box-shadow: none;
+}
+.tv .ticker span {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  color: var(--next);
+}
+[data-theme="light"] .tv .ticker {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
 }

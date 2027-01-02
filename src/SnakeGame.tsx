@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as PE } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, type PointerEvent as PE } from 'react'
 import { IconMaximize, IconMinimize, IconX } from './components/Icons'
 import { ACCOUNT_SYNC_EVENT, recordBestScore } from './lib/accountSync'
 import { calcSnakePoints, SNAKE_PTS_PER_APPLE } from './lib/arenaScore'
+import { isPotatoActive } from './lib/perfFrame'
 import { botDir, drawSnakeBoard, newGame, step, type G, type P, type SnakeSkin } from './lib/snake'
 import type { ChampionTier } from './lib/champions'
 import { useAnimatedGameFocus } from './lib/gameFocus'
@@ -71,7 +72,7 @@ export interface SnakeGameProps {
 }
 
 /** Neon Snake (bővített pontszorzós + Arany Bajnok skinnel és toplista beküldéssel). */
-export default function SnakeGame({
+export default memo(function SnakeGame({
   tv = false,
   championTier = null,
   forbidPlay = false,
@@ -164,6 +165,7 @@ export default function SnakeGame({
     q.current.push(d)
     if (q.current.length === 1) nudgeRef.current()
   }
+  const wakeRef = useRef<() => void>(() => {})
   const {
     focusOpen,
     isCompactFocus,
@@ -182,6 +184,7 @@ export default function SnakeGame({
       q.current = []
       setApples(0)
       setMode('demo')
+      wakeRef.current()
     }
   })
   const focusRef = useRef(focusOpen)
@@ -225,70 +228,124 @@ export default function SnakeGame({
     q.current = []
     setApples(0)
     setMode('play')
+    wakeRef.current()
   }
 
   useEffect(() => {
+    const el = cv.current
+    const ctx = el?.getContext('2d') ?? null
+    let cssW = el?.clientWidth || 440
+    const ro = typeof ResizeObserver !== 'undefined' && el
+      ? new ResizeObserver(() => { cssW = el.clientWidth || 440 })
+      : null
+    if (el) ro?.observe(el)
+
+    let visible = true
+    let parked = false
+    let t = 0
+    const speedMs = tv ? 85 : (SNAKE_DIFFS.find(d => d.id === diff)?.ms ?? 95)
+    let last = performance.now()
+    let due = last + speedMs
+
+    const stepDelay = () => (m.current === 'demo' ? Math.max(speedMs, isPotatoActive() ? 220 : 170) : speedMs)
+
     const draw = () => {
       const c = cv.current
-      if (!c) return
-      const w = c.clientWidth || 440
+      if (!c || !ctx) return
       const dpr = Math.min(window.devicePixelRatio || 1, focusRef.current ? 1.35 : 1.5)
-      const targetW = Math.round(w * dpr)
-      const targetH = Math.round((w * ROWS / COLS) * dpr)
+      const targetW = Math.round(cssW * dpr)
+      const targetH = Math.round((cssW * ROWS / COLS) * dpr)
       if (c.width !== targetW || c.height !== targetH) {
         c.width = targetW
         c.height = targetH
       }
-      const x = c.getContext('2d')!
-      drawSnakeBoard(x, c.width, c.height, g.current, skinRef.current, performance.now())
+      drawSnakeBoard(ctx, c.width, c.height, g.current, skinRef.current, performance.now())
     }
-    const tick = () => {
-      if (document.hidden) return
+    const tick = (): boolean => {
+      if (document.hidden) return false
       const G = g.current
       if (m.current === 'over') {
         draw()
-        return
+        parked = true
+        return false
       }
       if (m.current === 'demo') {
+        if (!visible && !focusRef.current) {
+          parked = true
+          return false
+        }
         if (G.dead) {
-          if (++wait.current > 10) {
+          if (++wait.current > 6) {
             wait.current = 0
             g.current = newGame(COLS, ROWS)
           }
         } else {
           step(G, botDir(G))
         }
-        setApples(G.score)
-      } else {
-        step(G, q.current.shift())
-        setApples(G.score)
-        if (G.dead) {
-          setMode('over')
-          const pts = calcPoints(G.score, diffRef.current)
-          setBest(b => Math.max(b, pts))
-          recordBestScore('snake', pts)
-          if (!deadSentRef.current) {
-            deadSentRef.current = true
-            if (pts > 0) onOverRef.current?.(pts, G.score, diffRef.current, playerNameRef.current)
-          }
+        draw()
+        return true
+      }
+      step(G, q.current.shift())
+      setApples(G.score)
+      if (G.dead) {
+        setMode('over')
+        const pts = calcPoints(G.score, diffRef.current)
+        setBest(b => Math.max(b, pts))
+        recordBestScore('snake', pts)
+        if (!deadSentRef.current) {
+          deadSentRef.current = true
+          if (pts > 0) onOverRef.current?.(pts, G.score, diffRef.current, playerNameRef.current)
         }
+        draw()
+        parked = true
+        return false
       }
       draw()
+      return true
     }
-    draw()
-    const speedMs = tv ? 85 : (SNAKE_DIFFS.find(d => d.id === diff)?.ms ?? 95)
-    let last = performance.now()
-    let due = last + speedMs
-    let t = 0
     const run = () => {
+      t = 0
       const now = performance.now()
       last = now
-      due = Math.max(now, due + speedMs) // tartja az ütemet, nem csúszik el
-      tick()
+      const curStep = stepDelay()
+      due = Math.max(now, due + curStep)
+      if (!tick()) return
       t = window.setTimeout(run, Math.max(0, due - performance.now()))
     }
-    t = window.setTimeout(run, speedMs)
+    const wake = () => {
+      if (document.hidden) return
+      parked = false
+      window.clearTimeout(t)
+      last = performance.now()
+      const d = stepDelay()
+      due = last + d
+      draw()
+      t = window.setTimeout(run, d)
+    }
+    wakeRef.current = wake
+
+    const io = typeof IntersectionObserver !== 'undefined' && el
+      ? new IntersectionObserver(en => {
+          visible = en.some(x => x.isIntersecting)
+          if (visible && parked && m.current === 'demo') wake()
+        })
+      : null
+    if (el) io?.observe(el)
+
+    const onVis = () => {
+      if (document.hidden) {
+        window.clearTimeout(t)
+        t = 0
+      } else if (!t && (!parked || m.current === 'play')) {
+        wake()
+      }
+    }
+    document.addEventListener('visibilitychange', onVis)
+
+    draw()
+    t = window.setTimeout(run, stepDelay())
     nudgeRef.current = () => {
+      if (m.current !== 'play') return
       const now = performance.now()
       const early = Math.max(now, last + speedMs * 0.5)
       if (early >= due) return
@@ -300,7 +357,11 @@ export default function SnakeGame({
     return () => {
       window.clearTimeout(t)
       nudgeRef.current = () => {}
+      wakeRef.current = () => {}
+      document.removeEventListener('visibilitychange', onVis)
       window.removeEventListener('resize', draw)
+      ro?.disconnect()
+      io?.disconnect()
     }
   }, [tv, diff])
 
@@ -487,4 +548,4 @@ export default function SnakeGame({
       </div>
     </>
   )
-}
+})

@@ -127,46 +127,7 @@ const Fx = memo(function Fx({ phase, bellKey, elapsed, day, tv, wx, night, sound
     return () => document.removeEventListener('visibilitychange', onVis)
   }, [triggerBellBurst])
 
-  // Fényfolt: a panelek az egér alatt finoman felfénylenek (csak egérrel, cache-elt recttel, nulla layout thrashinggel).
-  useEffect(() => {
-    if (off || !matchMedia('(hover: hover)').matches) return
-    let raf = 0
-    let cachedEl: HTMLElement | null = null
-    let cachedRect: DOMRect | null = null
-    let cachedAt = 0
-    const invalidate = () => { cachedRect = null }
-    const on = (ev: PointerEvent) => {
-      if (raf) return
-      const ds = document.documentElement.dataset
-      if (ds.potato === '1' || ds.perf === 'lite') return
-      const clientX = ev.clientX
-      const clientY = ev.clientY
-      const target = ev.target as HTMLElement | null
-      raf = requestAnimationFrame(() => {
-        raf = 0
-        const el = target?.closest?.('.panel, .ev, .stat, .wd') as HTMLElement | null
-        if (!el) return
-        const now = performance.now()
-        if (el !== cachedEl || !cachedRect || now - cachedAt > 250) {
-          cachedEl = el
-          cachedRect = el.getBoundingClientRect()
-          cachedAt = now
-        }
-        el.style.setProperty('--mx', `${Math.round(clientX - cachedRect.left)}px`)
-        el.style.setProperty('--my', `${Math.round(clientY - cachedRect.top)}px`)
-      })
-    }
-    window.addEventListener('pointermove', on, { passive: true })
-    window.addEventListener('scroll', invalidate, { passive: true })
-    window.addEventListener('resize', invalidate, { passive: true })
-    return () => {
-      window.removeEventListener('pointermove', on)
-      window.removeEventListener('scroll', invalidate)
-      window.removeEventListener('resize', invalidate)
-      cancelAnimationFrame(raf)
-    }
-  }, [off])
-
+    // Fényfolt eltávolítva — a matt kártyák nem használnak egérkövető neon fényfoltot.
   return off ? null : (
     <>
       <canvas ref={refBg} className="fxcanvas fxcanvas-bg" aria-hidden="true" />
