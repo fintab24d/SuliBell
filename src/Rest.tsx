@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as PE } from 'react'
+import { IconCalendar, IconLock, IconMaximize, IconMinimize, IconPlay, IconRotate, IconUser, IconX } from './components/Icons'
 import { ACCOUNT_SYNC_EVENT, recordBestScore } from './lib/accountSync'
 import { botTarget, CATCH_DIFFS, H, newCatch, stepCatch, W, type C, type CatchDiff } from './lib/catch'
 import { computeSleepDelayMs, isPotatoActive, POTATO_MAX_FPS, resolveCanvasDpr, shouldRenderFrame } from './lib/perfFrame'
@@ -8,15 +9,14 @@ import { WEEKEND_GAMES, nextWeekendGameForDay, weekendGameForDay } from './lib/w
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
 
 
-export type Game = 'weekend' | 'halloween' | 'christmas' | 'easter' | 'none'
+export type Game = 'weekend' | 'halloween' | 'easter' | 'none'
 /** A szünet megnevezéséből dönti el, melyik játék jár hozzá (nyáron nincs játék). */
 export function gameFor(reason?: string): Game {
   const r = reason ?? ''
-  return /nyár/i.test(r) ? 'none' : /ősz|halloween|mindenszent/i.test(r) ? 'halloween' : /tél|karácsony/i.test(r) ? 'christmas' : /tavasz|húsvét/i.test(r) ? 'easter' : 'weekend'
+  return /nyár/i.test(r) ? 'none' : /ősz|halloween|mindenszent/i.test(r) ? 'halloween' : /tavasz|húsvét/i.test(r) ? 'easter' : 'weekend'
 }
 const TH = {
   halloween: { title: 'Halloween: édességfogó', catcher: '🧙', good: ['🍬', '🍭', '🍫'], gold: '🎃', bad: '🕷️', bg: ['#150a26', '#3a1450'], glow: '#ff7a2e', hint: 'Kapd el az édességet, kerüld a pókokat' },
-  christmas: { title: 'Karácsony: ajándékfogó', catcher: '🎅', good: ['🎁', '🍪', '⭐'], gold: '🎄', bad: '🧊', bg: ['#0a1a2c', '#12331f'], glow: '#ff4f6a', hint: 'Kapd el az ajándékokat, kerüld a jégkockákat' },
   easter: { title: 'Húsvét: tojásvadászat', catcher: '🐰', good: ['🥚', '🐣', '🌷'], gold: '🍫', bad: '🐛', bg: ['#1a1030', '#12304a'], glow: '#ff9ad5', hint: 'Kapd el a tojásokat, kerüld a hernyókat' },
 } as const
 
@@ -29,8 +29,8 @@ function loadCatchDiff(): CatchDiff {
   return 'normal'
 }
 
-/** Ünnepi fogó-játék (Halloween, Karácsony, Húsvét). Egér / ujj / nyilak mozgatják a szereplőt; a TV-n és amíg senki nem játszik, a gép játszik. */
-function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'christmas' | 'easter'; schoolId?: string }) {
+/** Ünnepi fogó-játék (Halloween, Húsvét). Egér / ujj / nyilak mozgatják a szereplőt; a TV-n és amíg senki nem játszik, a gép játszik. */
+function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'easter'; schoolId?: string }) {
   const T = TH[theme]
   const cv = useRef<HTMLCanvasElement>(null)
   const showGameDiffs = useBetaFeature('game-difficulties')
@@ -248,7 +248,7 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
             >
               <div className="game-focus-title">
                 <span>{T.title}</span>
-                <small className="game-focus-pill">⚡ Fókusz mód • háttér-animációk szünetelve</small>
+                <small className="game-focus-pill">Fókusz mód • háttér-animációk szünetelve</small>
               </div>
               <div className="game-focus-actions">
                 {canToggleSize && (
@@ -258,11 +258,11 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
                     onClick={toggleFocusSize}
                     title={isCompactFocus ? 'Nagy, teljes képernyős fókusz nézet' : 'Kompakt, kis ablakos fókusz nézet'}
                   >
-                    {isCompactFocus ? '⛶ Nagy' : '🗗 Kicsi'}
+                    {isCompactFocus ? <><IconMaximize size={14} /> Nagy</> : <><IconMinimize size={14} /> Kicsi</>}
                   </button>
                 )}
                 <button type="button" className="game-focus-close" onClick={closeFocus}>
-                  ✕ Kilépés
+                  <IconX size={14} /> Kilépés
                 </button>
               </div>
             </div>
@@ -299,21 +299,21 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
                 {mode === 'over' && <b>Vége! {hud.score} pont</b>}
                 {!profile.valid && (
                   <div style={{ margin: '6px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-                    <small style={{ color: '#ffb02e' }}>
-                      🔒 {nameErr || 'A játékhoz előbb állítsd be a neved a Játékosprofil kártyán!'}
+                    <small className="inline-lock-note">
+                      <IconLock size={13} /> {nameErr || 'A játékhoz előbb állítsd be a neved a Játékosprofil kártyán.'}
                     </small>
                     <button type="button" className="profile-chip-cta" onClick={() => focusPlayerProfile()}>
-                      👤 Név megadása
+                      <IconUser size={14} /> Név megadása
                     </button>
                   </div>
                 )}
                 <div className="game-over-actions">
                   <button className="cta" onClick={start}>
-                    {!inFocus ? '⛶ Megnyitás Fókusz módban' : mode === 'over' ? '🔄 Újra' : '▶ Játék indítása'}
+                    {!inFocus ? <><IconMaximize size={15} /> Megnyitás fókusz módban</> : mode === 'over' ? <><IconRotate size={15} /> Újra</> : <><IconPlay size={15} /> Játék indítása</>}
                   </button>
                   {inFocus && (
                     <button type="button" className="game-exit-btn" onClick={closeFocus}>
-                      ✕ Kilépés
+                      <IconX size={14} /> Kilépés
                     </button>
                   )}
                 </div>
@@ -326,7 +326,7 @@ function Catch({ tv, theme, schoolId }: { tv: boolean; theme: 'halloween' | 'chr
   )
 }
 
-const QUIPS = ['Pihenj egy nagyot!', 'Ma nincs csengő, csak nyugi.', 'Tölts fel, jön az új hét!', 'Az ágy ma erősebb, mint a csengő.', 'Játsz egyet, a házi úgyis ráér.', 'Szünet van, a csengő is alszik.']
+const QUIPS = ['Pihenj egy nagyot', 'Ma nincs csengő, csak nyugi', 'Tölts fel, jön az új hét', 'Az ágy ma erősebb, mint a csengő', 'Játssz egyet, a házi úgyis ráér', 'Szünet van, a csengő is alszik']
 
 /** Pihenő mód: ha nincs tanítás (hétvége, ünnep, szünet), vicces üzenet, visszaszámláló és hetente rotálódó hétvégi minijáték (/display nézeten változatlanul Snake toplistával). */
 export default function RestMode({
@@ -365,8 +365,8 @@ export default function RestMode({
           {game === 'weekend' && !tv && (
             <div className="weekend-rot">
               <div className="weekend-rot-head">
-                <span>🗓️ Heti rotáló hétvégi játék</span>
-                <small>Jövő héten: {nextWk.icon} {nextWk.shortTitle}</small>
+                <span className="inline-ico-lbl"><IconCalendar size={14} /> Heti rotáló hétvégi játék</span>
+                <small>Jövő héten: {nextWk.shortTitle}</small>
               </div>
               <div className="weekend-rot-pills">
                 {WEEKEND_GAMES.map(g => {
@@ -391,7 +391,7 @@ export default function RestMode({
         {game === 'weekend' && !tv && (
           <WeekendArcade gameId={wkId} tv={false} schoolId={schoolId} sound={sound} />
         )}
-        {!tv && (game === 'halloween' || game === 'christmas' || game === 'easter') && <Catch tv={false} theme={game} schoolId={schoolId} />}
+        {!tv && (game === 'halloween' || game === 'easter') && <Catch tv={false} theme={game} schoolId={schoolId} />}
       </div>
     </section>
   )

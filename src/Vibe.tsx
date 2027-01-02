@@ -11,17 +11,17 @@ export interface VibeItem {
 
 export const VIBES: VibeItem[] = [
   { id: 'fire', emoji: '🔥', label: 'Pörgés', color: '#ff4fc3' },
-  { id: 'party', emoji: '🎉', label: 'Szünet!', color: '#39ff7a' },
+  { id: 'party', emoji: '🎉', label: 'Szünet', color: '#39ff7a' },
   { id: 'sleep', emoji: '😴', label: 'Álmos', color: '#8a5cff' },
   { id: 'mind', emoji: '🤯', label: 'Kemény', color: '#ffb02e' },
-  { id: 'coffee', emoji: '☕', label: 'Kávét!', color: '#2de2ff' },
+  { id: 'coffee', emoji: '☕', label: 'Kávét', color: '#2de2ff' },
   { id: 'love', emoji: '❤️', label: 'Szuper', color: '#ff4f6a' },
 ]
 
 /** Karácsonyi / Adventi témához tartozó ünnepi hangulat-megjelenés (ugyanazokkal a DB-kompatibilis azonosítókkal). */
 export const CHRISTMAS_VIBES: VibeItem[] = [
   { id: 'fire', emoji: '🎄', label: 'Ünnepi', color: '#2ecc71' },
-  { id: 'party', emoji: '🎁', label: 'Szünet!', color: '#e63946' },
+  { id: 'party', emoji: '🎁', label: 'Szünet', color: '#e63946' },
   { id: 'sleep', emoji: '❄️', label: 'Fázom', color: '#7dd3fc' },
   { id: 'mind', emoji: '🎅', label: 'Mikulás', color: '#ff4d6d' },
   { id: 'coffee', emoji: '☕', label: 'Forró csoki', color: '#ffd166' },
@@ -274,7 +274,7 @@ export const VibePanel = memo(function VibePanel({
     return (
       <section className="panel vibe-tv">
         <div className="vibe-tv-row">
-          <div className="tag" style={{ margin: 0 }}>{christmas ? '🎄 Ünnepi iskolai hangulat' : 'Élő iskolai hangulat'}</div>
+          <div className="tag" style={{ margin: 0 }}>{christmas ? 'Ünnepi iskolai hangulat' : 'Élő iskolai hangulat'}</div>
           {topVibe && (
             <span className="vibe-topbadge" style={{ '--vc': topVibe.color } as CSSProperties}>
               {topVibe.emoji} {topVibe.label} ({topPct}%) • {total} reakció ma
@@ -303,10 +303,10 @@ export const VibePanel = memo(function VibePanel({
       <div className="vibe-head">
         <div>
           <div className="tag" style={{ marginBottom: 4 }}>
-            {christmas ? '🎄 Ünnepi Hangulat- és Reakciófal' : 'Élő Hangulat- és Reakciófal'}
+            {christmas ? 'Ünnepi hangulatfal' : 'Élő hangulatfal'}
           </div>
           <p className="meta" style={{ margin: 0 }}>
-            Küldj egy reakciót – élőben felrepül mindenkinél és a folyosói TV-n is!
+            Küldj egy reakciót — élőben megjelenik mindenkinél és a folyosói TV-n is.
           </p>
         </div>
         {topVibe && (

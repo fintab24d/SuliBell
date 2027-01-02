@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as PE } from 'react'
+import { IconMaximize, IconMinimize, IconX } from './components/Icons'
 import { ACCOUNT_SYNC_EVENT, recordBestScore } from './lib/accountSync'
 import { useAnimatedGameFocus, useBetaFeature } from './lib/gameFocus'
 import { computeSleepDelayMs, isPotatoActive, POTATO_MAX_FPS, resolveCanvasDpr, shouldRenderFrame } from './lib/perfFrame'
@@ -1463,7 +1464,7 @@ export default function WeekendArcade({
             >
               <div className="game-focus-title">
                 <span>{meta.icon} {meta.title}</span>
-                <small className="game-focus-pill">⚡ Fókusz mód • háttér-animációk szünetelve</small>
+                <small className="game-focus-pill">Fókusz mód • háttér-animációk szünetelve</small>
               </div>
               <div className="game-focus-actions">
                 {canToggleSize && (
@@ -1473,11 +1474,11 @@ export default function WeekendArcade({
                     onClick={toggleFocusSize}
                     title={isCompactFocus ? 'Nagy, teljes képernyős fókusz nézet' : 'Kompakt, kis ablakos fókusz nézet'}
                   >
-                    {isCompactFocus ? '⛶ Nagy' : '🗗 Kicsi'}
+                    {isCompactFocus ? <><IconMaximize size={14} /> Nagy</> : <><IconMinimize size={14} /> Kicsi</>}
                   </button>
                 )}
                 <button type="button" className="game-focus-close" onClick={closeFocus}>
-                  ✕ Kilépés
+                  <IconX size={14} /> Kilépés
                 </button>
               </div>
             </div>

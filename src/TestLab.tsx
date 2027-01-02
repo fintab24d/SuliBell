@@ -3,7 +3,6 @@ import App from './App'
 import { HEX_MOOD_META, type HexMood } from './HexCica'
 import { PlayerProfileCard } from './PlayerProfileCard'
 import { pullAccountState, readProfileFlags, readSessionToken } from './lib/accountSync'
-import { useAdvent, type HolidayThemeMode } from './lib/advent'
 import { BETA_FEATURES, isBetaFeatureEnabled, parseBetaLiveIds } from './lib/betaFeatures'
 import { ownerSetLiveMaint, saveBetaLiveIds } from './lib/betaRelease'
 import { toSec } from './lib/engine'
@@ -126,7 +125,6 @@ function SandboxWorkspace({
 }) {
   const sb = useSandbox(true)
   const vip = useVip(schoolId)
-  const advent = useAdvent(vip.status.active && vip.prefs.theme !== 'neon-green')
   const { maint: liveMaint } = useMaintenance(schoolId, announcements)
   const { notifyAllClients } = useAdminBroadcaster()
 
@@ -564,20 +562,11 @@ function SandboxWorkspace({
                 <div className="testlab-card">
                   <h3>📅 Szezon, Ünnep &amp; Hétvégi Játék Időutazás</h3>
                   <div className="testlab-btns">
-                    <button type="button" className={sb.simDate === '2026-12-06' ? 'active' : ''} onClick={() => updateSandbox({ simDate: '2026-12-06', forceXmasAfterDec5: true })}>
-                      🎅 Mikulás (dec. 6.)
-                    </button>
-                    <button type="button" className={sb.simDate === '2026-12-18' ? 'active' : ''} onClick={() => updateSandbox({ simDate: '2026-12-18' })}>
-                      🎄 Téli szünet vége (dec. 18.)
-                    </button>
                     <button type="button" className={sb.simDate === '2026-12-31' ? 'active' : ''} onClick={() => setSimTime('23:59:50', { simDate: '2026-12-31' })}>
                       🎆 Szilveszter (dec. 31. 23:59:50)
                     </button>
                     <button type="button" onClick={() => updateSandbox({ simDate: '2026-10-31', simClosedReason: 'Őszi szünet (Halloween)' })}>
                       🎃 Halloween fogó
-                    </button>
-                    <button type="button" onClick={() => updateSandbox({ simDate: '2026-12-23', simClosedReason: 'Téli szünet (Karácsony)' })}>
-                      🎁 Karácsonyi fogó
                     </button>
                     <button type="button" onClick={() => updateSandbox({ simDate: '2026-04-05', simClosedReason: 'Tavaszi szünet (Húsvét)' })}>
                       🐰 Húsvéti fogó
@@ -618,38 +607,11 @@ function SandboxWorkspace({
                         className={vip.prefs.theme === th.id ? 'active' : ''}
                         onClick={() => {
                           vip.updatePrefs({ theme: th.id })
-                          if (th.id !== 'neon-green') advent.setThemeMode('off')
                         }}
                       >
                         {th.name}
                       </button>
                     ))}
-                  </div>
-                  <div className="testlab-btns">
-                    {([
-                      ['off', 'Alap'],
-                      ['christmas', '🎄 Karácsony'],
-                      ['aurora', '🌌 Aurora'],
-                      ['gingerbread', '🍪 Mézeskalács'],
-                    ] as [HolidayThemeMode, string][]).map(([m, lbl]) => (
-                      <button
-                        key={m}
-                        type="button"
-                        className={advent.activeTheme === m ? 'active' : ''}
-                        onClick={() => {
-                          advent.setThemeMode(m)
-                          if (m !== 'off' && vip.prefs.theme !== 'neon-green') vip.updatePrefs({ theme: 'neon-green' })
-                        }}
-                      >
-                        {lbl}
-                      </button>
-                    ))}
-                    <button type="button" className={advent.santaFrameActive ? 'active' : ''} onClick={() => advent.toggleSantaFrame()}>
-                      🎅 Mikulás keret
-                    </button>
-                    <button type="button" className={advent.state.snowEnabled ? 'active' : ''} onClick={() => advent.toggleSnow()}>
-                      ❄️ Hóesés
-                    </button>
                   </div>
                 </div>
 
@@ -666,9 +628,6 @@ function SandboxWorkspace({
                       ['default', 'out', '🎉 Alap Ki'],
                       ['retro-8bit', 'in', '🕹️ 8-bit Be'],
                       ['soft-chord', 'out', '🎹 Lágy Akkord'],
-                      ['sleigh-bells', 'out', '🛷 Száncsengő'],
-                      ['jingle-8bit', 'out', '🎄 8-bit Jingle'],
-                      ['hohoho', 'out', '🎅 Ho-ho-ho'],
                     ] as [BellSoundStyle, 'in' | 'out', string][]).map(([style, kind, label]) => (
                       <button
                         key={`${style}-${kind}`}
@@ -724,13 +683,6 @@ function SandboxWorkspace({
                     <button type="button" onClick={() => triggerCelebrate('fireworks')}>🎇 Tűzijáték lövés</button>
                     <button type="button" onClick={() => triggerCelebrate('confetti')}>🎊 Konfetti eső</button>
                     <button type="button" onClick={() => triggerCelebrate('both')}>🥳 Nagy Ünneplés (Mindkettő)</button>
-                    <button
-                      type="button"
-                      className={sb.forceXmasAfterDec5 ? 'active' : ''}
-                      onClick={() => updateSandbox({ forceXmasAfterDec5: !sb.forceXmasAfterDec5 })}
-                    >
-                      🎅 Dec. 6+ Mikulás &amp; Szán
-                    </button>
                     <button
                       type="button"
                       className={sb.forceNewYear ? 'active' : ''}

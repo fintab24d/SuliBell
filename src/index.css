@@ -9586,3 +9586,1663 @@ html[data-potato="1"] .gamestore-card:hover .gamestore-art-wrap {
     grid-template-columns: 1fr;
   }
 }
+
+
+/* =====================================================================
+   UNSLOP DESIGN SYSTEM — INK NEUTRAL RAMP (SCOPED AWAY FROM TV MODE)
+   Passes: Spacing (4px) · Color · Icons · Copy · Type · Layout ·
+           Details (nested radii) · Visuals · Motion
+   ===================================================================== */
+
+:root {
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --surface-deep: #141926;
+  --fg-2: #b4bed4;
+  --bg: #131722;
+  --panel: #1a2030;
+  --key: #232b40;
+  --line: rgba(226, 232, 245, 0.10);
+  --edge: rgba(226, 232, 245, 0.19);
+  --fg: #eef2fa;
+  --mut: #8894b0;
+  --brand: #4eba8f;
+  --lesson: #d86c8c;
+  --break: #5aa9d6;
+  --next: #d99b4e;
+  --accent-indigo: #7c89d6;
+  --tile: #232b40;
+  --tilefg: #eef2fa;
+  --glow: transparent;
+  --spot: transparent;
+}
+
+[data-theme="light"] {
+  --surface-deep: #f4f7fb;
+  --fg-2: #475469;
+  --bg: #eef2f8;
+  --panel: #ffffff;
+  --key: #e6ecf5;
+  --line: rgba(30, 41, 59, 0.10);
+  --edge: rgba(30, 41, 59, 0.18);
+  --fg: #182030;
+  --mut: #68758b;
+  --brand: #1f8a65;
+  --lesson: #b83d64;
+  --break: #1e76a8;
+  --next: #b5741d;
+  --accent-indigo: #4f5db3;
+  --tile: #e6ecf5;
+  --tilefg: #182030;
+  --glow: transparent;
+  --spot: transparent;
+}
+
+/* ---------- Icons ---------- */
+.ui-ico {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  display: inline-block;
+  vertical-align: middle;
+}
+.inline-ico-lbl,
+.inline-lock-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.inline-lock-note {
+  color: var(--next);
+}
+
+/* ---------- Backdrop (quiet Ink canvas, no radial blobs) ---------- */
+html:not(.tv-lock) body {
+  background-color: var(--bg);
+  background-image: none;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+html:not(.tv-lock) body::before {
+  display: none !important;
+  animation: none !important;
+}
+html:not(.tv-lock) body::after {
+  opacity: 0.08;
+  filter: saturate(0.2);
+}
+[data-theme="light"]:not(.tv-lock) body::after {
+  opacity: 0.04;
+}
+
+/* ---------- Layout & 4px spacing scale (consistent across monitors) ---------- */
+main:not(.tv) {
+  max-width: 1480px;
+  padding: clamp(14px, 1.6vw, 24px) clamp(14px, 1.6vw, 24px) 72px;
+  gap: clamp(14px, 1.3vw, 20px);
+}
+@media (max-width: 720px) {
+  main:not(.tv) {
+    padding: 12px 12px 84px;
+    gap: 12px;
+  }
+}
+
+.dash-grid {
+  gap: clamp(12px, 1.2vw, 18px);
+}
+.dash-col {
+  gap: clamp(12px, 1.2vw, 16px);
+}
+.home-grid {
+  gap: clamp(12px, 1.2vw, 18px);
+}
+
+@media (min-width: 1160px) {
+  .dash-grid {
+    grid-template-columns: minmax(270px, 3.3fr) minmax(350px, 4.6fr) minmax(300px, 3.9fr);
+    gap: clamp(12px, 1.2vw, 18px);
+  }
+  .col-hero {
+    position: sticky;
+    top: 16px;
+  }
+  .col-side {
+    grid-column: auto;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(12px, 1.2vw, 16px);
+  }
+}
+
+/* ---------- Single-row calm header & Settings popover ---------- */
+.bento-hdr {
+  position: relative;
+  z-index: 40;
+  overflow: visible !important;
+  padding: 12px 20px;
+  gap: 12px 16px;
+  border-radius: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  background-image: none !important;
+}
+@media (min-width: 1160px) {
+  .bento-hdr {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+  }
+  .bento-hdr .timebox {
+    grid-column: 2;
+    justify-self: center;
+    order: 0;
+  }
+  .bento-hdr .tools {
+    grid-column: 3;
+    justify-self: end;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    padding-top: 0;
+    border-top: 0;
+  }
+  .hdr-brand-col {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+}
+.bento-hdr .brand {
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-shadow: none !important;
+  color: var(--fg);
+}
+.bento-hdr .logo {
+  height: 28px;
+  width: auto;
+  filter: none !important;
+}
+.bento-hdr .hdr-meta {
+  gap: 4px 12px;
+  font-size: 0.8125rem;
+  color: var(--mut);
+}
+.bento-hdr .date {
+  color: var(--fg-2);
+  font-weight: 400;
+}
+.bento-hdr .wx {
+  gap: 4px 6px;
+  color: var(--mut);
+}
+.bento-hdr .wx b {
+  font-weight: 500;
+  color: var(--fg-2);
+}
+.bento-hdr .wx small {
+  font-size: 0.8125rem;
+  color: var(--mut);
+}
+.bento-hdr .tools {
+  gap: 6px;
+  align-items: center;
+}
+.hdr-status-text {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--next);
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+/* Header Clock — calm matte cerulean-tinted display */
+main:not(.tv) .timebox .digits,
+main:not(.tv) .timebox .digits.neon {
+  font-size: clamp(1.375rem, 2.2vw, 1.875rem) !important;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--break) 10%, var(--surface-deep));
+  border: 1px solid color-mix(in srgb, var(--break) 28%, var(--line));
+  box-shadow: none !important;
+  color: var(--fg);
+  letter-spacing: 0.02em;
+}
+main:not(.tv) .timebox .digits.neon .dg,
+main:not(.tv) .timebox .digits.neon .dg-sep {
+  color: var(--fg) !important;
+  text-shadow: none !important;
+  animation: none !important;
+  opacity: 1;
+}
+main:not(.tv) .timebox .digits.neon .dg-sep {
+  color: var(--break) !important;
+  width: 0.28em;
+  transform: translateY(-0.04em);
+}
+
+/* ---------- Buttons (quiet raised controls, 8px radius, no 3D shadow/glow) ---------- */
+main:not(.tv) button,
+main:not(.tv) a.btn,
+main:not(.tv) label.btn {
+  overflow: visible;
+  border-radius: 8px;
+  border: 1px solid var(--edge);
+  background: var(--key);
+  color: var(--fg);
+  font-weight: 500;
+  box-shadow: none !important;
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), transform 120ms var(--ease);
+}
+main:not(.tv) button::before {
+  display: none !important;
+}
+main:not(.tv) button:hover:not(:disabled),
+main:not(.tv) a.btn:hover,
+main:not(.tv) label.btn:hover {
+  transform: none;
+  border-color: color-mix(in srgb, var(--fg) 26%, transparent);
+  background: color-mix(in srgb, var(--fg) 8%, var(--key));
+  box-shadow: none !important;
+}
+main:not(.tv) button:active:not(:disabled),
+main:not(.tv) a.btn:active {
+  transform: scale(0.98);
+  box-shadow: none !important;
+}
+main:not(.tv) button:focus-visible,
+main:not(.tv) a:focus-visible {
+  outline: 2px solid var(--break);
+  outline-offset: 2px;
+}
+main:not(.tv) button.cta {
+  animation: none !important;
+  background: var(--brand);
+  color: #0c1713;
+  border-color: transparent;
+  font-weight: 500;
+}
+main:not(.tv) button.cta:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--brand) 88%, #ffffff);
+  border-color: transparent;
+}
+[data-theme="light"] main:not(.tv) button.cta {
+  background: #1f8a65;
+  color: #ffffff;
+}
+[data-theme="light"] main:not(.tv) button.cta:hover:not(:disabled) {
+  background: #197455;
+}
+
+.bento-hdr .hdr-btn {
+  min-height: 36px;
+  height: auto;
+  padding: 6px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  line-height: 1.25;
+  white-space: normal;
+  border-radius: 8px;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--fg-2);
+}
+.bento-hdr .hdr-btn:hover:not(:disabled) {
+  background: var(--key);
+  border-color: var(--line);
+  color: var(--fg);
+}
+.bento-hdr .hdr-btn.on {
+  background: color-mix(in srgb, var(--brand) 14%, var(--key));
+  border-color: color-mix(in srgb, var(--brand) 36%, var(--line));
+  color: var(--fg);
+}
+.bento-hdr .hdr-btn.on .ui-ico {
+  color: var(--brand);
+}
+.bento-hdr .settings-trigger {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+}
+.adv-count {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+main:not(.tv) .survivor-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  background: color-mix(in srgb, var(--break) 14%, var(--key));
+  border: 1px solid color-mix(in srgb, var(--break) 34%, var(--line));
+  color: var(--fg);
+  box-shadow: none !important;
+  text-shadow: none !important;
+  letter-spacing: 0;
+}
+
+/* Header Settings Popover */
+.hdr-settings-wrap {
+  position: relative;
+}
+.hdr-settings-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  width: 248px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.36);
+  display: grid;
+  gap: 2px;
+  z-index: 90;
+  animation: hdrMenuIn 160ms var(--ease) both;
+}
+[data-theme="light"] .hdr-settings-menu {
+  box-shadow: 0 8px 24px rgba(17, 24, 39, 0.12);
+}
+@keyframes hdrMenuIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.hdr-menu-item {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 8px;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--fg-2) !important;
+  font-size: 0.875rem;
+  font-weight: 400;
+  text-align: left;
+}
+.hdr-menu-item:hover:not(:disabled) {
+  background: var(--key) !important;
+  color: var(--fg) !important;
+  border-color: transparent !important;
+}
+.hdr-menu-item.is-active {
+  color: var(--fg) !important;
+}
+.hdr-menu-item span {
+  flex: 1 1 auto;
+}
+.hdr-menu-item small {
+  font-size: 0.75rem;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+.hdr-menu-sep {
+  height: 1px;
+  margin: 4px 4px;
+  background: var(--line);
+}
+.hdr-menu-notify {
+  display: grid;
+  gap: 4px;
+}
+.hdr-menu-notify > button {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 8px;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: var(--fg-2) !important;
+  font-size: 0.875rem;
+  font-weight: 400;
+  justify-content: flex-start;
+}
+.hdr-menu-notify > button:hover:not(:disabled) {
+  background: var(--key) !important;
+  color: var(--fg) !important;
+}
+
+/* ---------- Panels & Cards (quiet matte raised surfaces, hairlines) ---------- */
+main:not(.tv) .panel {
+  border-radius: 16px;
+  padding: clamp(14px, 1.4vw, 20px);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: none !important;
+  background-image: none !important;
+}
+[data-theme="light"] main:not(.tv) .panel,
+[data-theme="light"] .bento-hdr {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+}
+[data-style="neon"] main:not(.tv) :is(.panel, .bento-hdr, .ev, .stat, .wd):hover {
+  background-image: none !important;
+}
+main:not(.tv) .panel.now.lesson,
+main:not(.tv) .panel.now.break,
+main:not(.tv) .panel.now.before {
+  border-color: var(--line);
+  box-shadow: none !important;
+}
+
+/* ---------- Section Tags (sentence case, calm muted hierarchy) ---------- */
+main:not(.tv) .tag {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--fg-2);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+main:not(.tv) .tag::before {
+  width: 6px;
+  height: 6px;
+  box-shadow: none !important;
+  background: var(--a, var(--break));
+}
+main:not(.tv) .board .tag::before { background: var(--break); }
+main:not(.tv) .week-panel .tag::before { background: var(--accent-indigo); }
+main:not(.tv) .vibe-panel .tag::before { background: var(--next); }
+main:not(.tv) .jukebox .tag::before { background: var(--lesson); }
+main:not(.tv) .arena .tag::before { background: var(--brand); }
+main:not(.tv) .feedback-panel .tag::before { background: var(--brand); }
+main:not(.tv) .daily .tag::before { background: var(--accent-indigo); }
+main:not(.tv) .rest .tag::before { background: var(--break); }
+
+/* ---------- Typography (400 / 500 / 600, no italic emphasis) ---------- */
+main:not(.tv) h2,
+main:not(.tv) h3,
+main:not(.tv) .board h2,
+main:not(.tv) .rest h2 {
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: var(--fg);
+}
+main:not(.tv) b,
+main:not(.tv) strong {
+  font-weight: 600;
+}
+main:not(.tv) .kofi-donor-msg,
+main:not(.tv) .sup-ticker-msg,
+main:not(.tv) .daily-quote p,
+main:not(.tv) .daily-quote cite,
+main:not(.tv) .restcount em {
+  font-style: normal;
+}
+
+/* ---------- Hero Ring (matte focal element) ---------- */
+main:not(.tv) .ring .ticks {
+  color: color-mix(in srgb, var(--a, var(--break)) 34%, var(--edge));
+  stroke-width: 2.75;
+  stroke-dasharray: 1.8 8.25;
+  opacity: 0.9;
+}
+main:not(.tv) .ring-ticks {
+  animation: none !important;
+}
+main:not(.tv) .ring .track {
+  stroke: color-mix(in srgb, var(--a, var(--break)) 14%, var(--line));
+  stroke-width: 5.5;
+}
+main:not(.tv) .ring.lesson { --a: var(--lesson); }
+main:not(.tv) .ring.break { --a: var(--break); }
+main:not(.tv) .ring.before { --a: var(--next); }
+main:not(.tv) .ring.closed { --a: var(--break); }
+main:not(.tv) .ring.closed .ticks {
+  opacity: 0.95;
+  color: color-mix(in srgb, var(--break) 44%, var(--edge));
+}
+main:not(.tv) .ring.closed .track {
+  stroke: color-mix(in srgb, var(--break) 16%, var(--line));
+}
+main:not(.tv) .ring .arc {
+  filter: none !important;
+  stroke-width: 5;
+}
+main:not(.tv) .ring .title {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+}
+main:not(.tv) .ring.lesson .title { color: var(--lesson); }
+main:not(.tv) .ring.break .title { color: var(--break); }
+main:not(.tv) .ring.before .title { color: var(--next); }
+main:not(.tv) .ring .tile {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  text-shadow: none !important;
+  color: var(--fg);
+  animation: none !important;
+}
+main:not(.tv) .ring .tile::after {
+  display: none;
+}
+main:not(.tv) .digits.neon .dg,
+main:not(.tv) .digits.neon .dg-sep {
+  text-shadow: none !important;
+}
+main:not(.tv) .count.soon .tile {
+  outline: none;
+  animation: none;
+  color: var(--lesson);
+}
+main:not(.tv) .zen-clock-btn {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  background: var(--key);
+  border: 1px solid var(--line);
+  color: var(--fg-2);
+  box-shadow: none !important;
+}
+main:not(.tv) .zen-clock-btn:hover {
+  color: var(--fg);
+  border-color: var(--edge);
+}
+
+/* Next lesson strip & Supporter ticker (matte tinted accents) */
+main:not(.tv) .next,
+main:not(.tv) .nextday {
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--next) 24%, var(--line));
+  border-left: 3px solid var(--next);
+  background: color-mix(in srgb, var(--next) 11%, var(--surface-deep));
+}
+main:not(.tv) .nextday {
+  border-color: color-mix(in srgb, var(--lesson) 24%, var(--line));
+  border-left-color: var(--lesson);
+  background: color-mix(in srgb, var(--lesson) 11%, var(--surface-deep));
+}
+main:not(.tv) .next b {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--fg);
+}
+main:not(.tv) .sup-ticker {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--brand) 26%, var(--line));
+  border-left: 3px solid var(--brand);
+  background: color-mix(in srgb, var(--brand) 11%, var(--surface-deep));
+  box-shadow: none !important;
+}
+main:not(.tv) .sup-ticker.clickable:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--brand) 44%, var(--edge));
+  border-left-color: var(--brand);
+  transform: none;
+  box-shadow: none !important;
+}
+.sup-ticker-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+main:not(.tv) .sup-ticker-cls {
+  border-radius: 6px;
+  font-weight: 500;
+  font-size: 0.75rem;
+  background: color-mix(in srgb, var(--brand) 16%, var(--key));
+  border: 1px solid color-mix(in srgb, var(--brand) 28%, var(--line));
+  color: var(--brand);
+}
+
+/* ---------- Ko-fi / Supporter Card (warm matte ochre & periwinkle) ---------- */
+main:not(.tv) .kofi-panel,
+:root[data-theme="light"] main:not(.tv) .kofi-panel {
+  padding: 20px;
+  border: 1px solid color-mix(in srgb, var(--next) 24%, var(--line)) !important;
+  background: color-mix(in srgb, var(--next) 5%, var(--panel)) !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
+[data-theme="light"] main:not(.tv) .kofi-panel {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+}
+main:not(.tv) .kofi-panel::before,
+main:not(.tv) .kofi-panel::after {
+  display: none !important;
+  animation: none !important;
+}
+main:not(.tv) .kofi-panel .tag {
+  font-size: 0.875rem;
+  color: var(--fg-2);
+  text-shadow: none !important;
+}
+main:not(.tv) .kofi-panel .tag::before {
+  background: var(--next);
+  box-shadow: none !important;
+}
+main:not(.tv) .kofi-sub {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--mut);
+  margin-bottom: 16px;
+}
+main:not(.tv) .kofi-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+main:not(.tv) .kofi-cta {
+  grid-column: 1 / -1;
+  min-height: 40px;
+  height: auto;
+  padding: 8px 16px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: normal;
+  text-align: center;
+  letter-spacing: 0;
+  color: #161108;
+  background: var(--next);
+  border: 1px solid transparent;
+  box-shadow: none !important;
+  filter: none !important;
+  transition: background-color 150ms var(--ease), transform 120ms var(--ease);
+}
+main:not(.tv) .kofi-cta:hover {
+  transform: none;
+  background: color-mix(in srgb, var(--next) 88%, #ffffff);
+  box-shadow: none !important;
+  filter: none !important;
+}
+[data-theme="light"] main:not(.tv) .kofi-cta {
+  background: #b5741d;
+  color: #ffffff;
+}
+[data-theme="light"] main:not(.tv) .kofi-cta:hover {
+  background: #9c6216;
+}
+main:not(.tv) .kofi-dc-btn,
+main:not(.tv) .kofi-sup-btn,
+main:not(.tv) .kofi-vip-open-btn {
+  min-height: 36px;
+  height: auto;
+  padding: 8px 12px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--fg-2);
+  background: var(--key);
+  border: 1px solid var(--line);
+  box-shadow: none !important;
+  text-decoration: none;
+  white-space: normal;
+}
+main:not(.tv) .kofi-sup-btn,
+main:not(.tv) .kofi-vip-open-btn {
+  grid-column: auto;
+}
+main:not(.tv) .kofi-dc-btn {
+  grid-column: 1 / -1;
+  background: color-mix(in srgb, var(--accent-indigo) 18%, var(--key));
+  border-color: color-mix(in srgb, var(--accent-indigo) 38%, var(--line));
+  color: var(--fg);
+}
+main:not(.tv) .kofi-dc-btn:hover {
+  transform: none;
+  background: color-mix(in srgb, var(--accent-indigo) 26%, var(--key));
+  border-color: color-mix(in srgb, var(--accent-indigo) 52%, var(--line));
+  color: var(--fg);
+  box-shadow: none !important;
+}
+main:not(.tv) .kofi-sup-btn:hover,
+main:not(.tv) .kofi-vip-open-btn:hover {
+  transform: none;
+  color: var(--fg);
+  border-color: var(--edge);
+  background: color-mix(in srgb, var(--fg) 8%, var(--key));
+  box-shadow: none !important;
+}
+main:not(.tv) .kofi-topclass-bar {
+  width: 100%;
+  min-height: 36px;
+  height: auto;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  text-align: left;
+  line-height: 1.3;
+  background: color-mix(in srgb, var(--brand) 10%, var(--surface-deep));
+  border: 1px solid color-mix(in srgb, var(--brand) 26%, var(--line));
+  color: var(--fg-2);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.kofi-topclass-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+main:not(.tv) .kofi-topclass-bar b {
+  color: var(--brand);
+  font-weight: 500;
+}
+main:not(.tv) .kofi-topclass-bar small {
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+main:not(.tv) .kofi-board {
+  background: var(--surface-deep);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+}
+main:not(.tv) .kofi-board-title {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--fg-2);
+  margin-bottom: 8px;
+}
+main:not(.tv) .kofi-list {
+  gap: 4px;
+}
+main:not(.tv) .kofi-item {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: none !important;
+}
+main:not(.tv) .kofi-item.kofi-top-1 {
+  background: color-mix(in srgb, var(--next) 10%, var(--panel));
+  border-color: color-mix(in srgb, var(--next) 34%, var(--line));
+  box-shadow: none !important;
+}
+main:not(.tv) .kofi-rank {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  min-width: 24px;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+main:not(.tv) .kofi-donor-name {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--fg);
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
+main:not(.tv) .kofi-donor-msg {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+main:not(.tv) .kofi-donor-badge {
+  border-radius: 6px;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  padding: 1px 6px;
+  background: var(--key);
+  border: 1px solid var(--line);
+  color: var(--fg-2);
+}
+main:not(.tv) .kofi-donor-amt,
+:root[data-theme="light"] main:not(.tv) .kofi-donor-amt {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--next) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Game canvas overlays (always high contrast on dark canvas in both themes) ---------- */
+main:not(.tv) .snakeover .inline-lock-note {
+  color: #fde68a !important;
+}
+main:not(.tv) .snakeover .profile-chip-cta {
+  background: rgba(17, 20, 28, 0.88) !important;
+  color: #eef0f5 !important;
+  border: 1px solid rgba(238, 240, 245, 0.24) !important;
+}
+main:not(.tv) .snakeover .profile-chip-cta:hover:not(:disabled) {
+  background: rgba(26, 30, 40, 0.96) !important;
+  border-color: rgba(238, 240, 245, 0.4) !important;
+}
+main:not(.tv) .snakeover button.cta {
+  background: #5aa9d6 !important;
+  color: #0c1420 !important;
+  border-color: transparent !important;
+}
+main:not(.tv) .snakeover button.cta:hover:not(:disabled) {
+  background: #70b7df !important;
+}
+main:not(.tv) .snakeover small {
+  color: #cbd5e1;
+}
+main:not(.tv) .snakediff button.on,
+main:not(.tv) .arena-tabs button.on {
+  border-color: color-mix(in srgb, var(--break) 55%, var(--line)) !important;
+  color: var(--fg) !important;
+  background: color-mix(in srgb, var(--break) 16%, var(--key)) !important;
+  box-shadow: none !important;
+}
+main:not(.tv) .hex-greet {
+  border: 1px solid var(--edge) !important;
+  background: var(--panel) !important;
+  color: var(--fg) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3) !important;
+}
+main:not(.tv) .hex-greet::after {
+  border-top-color: var(--panel) !important;
+}
+main:not(.tv) .ring.closed .ticks {
+  opacity: 0.9;
+  color: color-mix(in srgb, var(--fg) 22%, transparent);
+}
+main:not(.tv) .snakescreen canvas {
+  box-shadow: none !important;
+}
+main:not(.tv) .snakescreen {
+  box-shadow: none !important;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+/* ---------- Rest Mode, Schedule, Calendar, Stats ---------- */
+main:not(.tv) .restcount b {
+  color: var(--next);
+  text-shadow: none !important;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+main:not(.tv) .restcount .ico {
+  color: var(--break);
+}
+main:not(.tv) .l {
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+main:not(.tv) .l b {
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+main:not(.tv) .l .t {
+  font-size: 0.875rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+main:not(.tv) .l.now .chip {
+  animation: none !important;
+  border-radius: 6px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+main:not(.tv) .chip {
+  border-radius: 6px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 500;
+}
+main:not(.tv) .room-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 6px;
+  font-weight: 400;
+}
+main:not(.tv) .ev {
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: none !important;
+}
+main:not(.tv) .ev::before {
+  opacity: 0.78;
+}
+main:not(.tv) .ev::after {
+  display: none !important;
+}
+main:not(.tv) .ev:hover,
+main:not(.tv) .stat:hover,
+main:not(.tv) .wd:hover,
+main:not(.tv) .bells li:hover {
+  transform: none;
+  border-color: var(--edge);
+}
+main:not(.tv) .stat,
+main:not(.tv) .wd {
+  border-radius: 10px;
+  background: var(--surface-deep);
+  border: 1px solid var(--line);
+}
+main:not(.tv) .stat b {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+main:not(.tv) .mark {
+  animation: none !important;
+}
+main:not(.tv) .yearbar {
+  height: 6px;
+  border-radius: 4px;
+  background: var(--key);
+}
+main:not(.tv) .yearbar i {
+  background: var(--brand);
+  border-radius: 4px;
+}
+main:not(.tv) .yearbar i::before {
+  display: none !important;
+  animation: none !important;
+}
+
+/* ---------- Vibe Wall, Profile Card, Feedback, Nav (matte color accents) ---------- */
+main:not(.tv) .vibe-btn {
+  min-height: 40px;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--vc) 26%, var(--line));
+  background: color-mix(in srgb, var(--vc) 10%, var(--surface-deep));
+  padding: 6px 10px;
+  gap: 6px;
+}
+main:not(.tv) .vibe-lbl {
+  min-width: 0;
+  overflow-wrap: break-word;
+  line-height: 1.25;
+}
+main:not(.tv) .vibe-btn:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--vc) 42%, var(--line));
+  background: color-mix(in srgb, var(--vc) 17%, var(--surface-deep));
+  box-shadow: none !important;
+}
+main:not(.tv) .vibe-cnt {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--vc) 16%, var(--key));
+  color: var(--fg);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+main:not(.tv) .vibe-dom {
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--vc) 30%, var(--line));
+  background: color-mix(in srgb, var(--vc) 10%, var(--surface-deep));
+}
+main:not(.tv) .profile-card .panel-h h2 .ui-ico {
+  color: var(--accent-indigo);
+}
+main:not(.tv) .profile-card .badge {
+  border-radius: 6px;
+  font-weight: 500;
+}
+main:not(.tv) .profile-card .badge.warn {
+  background: color-mix(in srgb, var(--next) 16%, var(--surface-deep));
+  border-color: color-mix(in srgb, var(--next) 34%, var(--line));
+  color: var(--next);
+}
+main:not(.tv) .profile-card .badge.ok {
+  background: color-mix(in srgb, var(--brand) 16%, var(--surface-deep));
+  border-color: color-mix(in srgb, var(--brand) 34%, var(--line));
+  color: var(--brand);
+}
+main:not(.tv) .profile-link-btn {
+  color: var(--break);
+  white-space: normal;
+  text-align: left;
+  line-height: 1.35;
+}
+main:not(.tv) .profile-card.compact .profile-row > input,
+main:not(.tv) .profile-card.compact .profile-row > .profile-suggest-wrap,
+main:not(.tv) .col-side .profile-row > input,
+main:not(.tv) .col-side .profile-row > .profile-suggest-wrap {
+  flex: 1 1 100%;
+  width: 100%;
+}
+main:not(.tv) .col-side .champ-cards {
+  grid-template-columns: 1fr;
+}
+main:not(.tv) .champ-card,
+main:not(.tv) .champ-label,
+main:not(.tv) .champ-card b,
+main:not(.tv) .champ-card small {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: 1.3;
+}
+main:not(.tv) .app-nav {
+  padding: 4px;
+  gap: 4px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+main:not(.tv) .app-nav .nav-tab {
+  min-height: 36px;
+  height: auto;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-weight: 500;
+  line-height: 1.25;
+  white-space: normal;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--fg-2);
+  box-shadow: none !important;
+}
+main:not(.tv) .app-nav .nav-tab:hover:not(:disabled) {
+  transform: none;
+  color: var(--fg);
+  background: var(--key);
+  border-color: transparent;
+}
+main:not(.tv) .app-nav .nav-tab.on {
+  color: var(--fg);
+  background: var(--key);
+  border-color: var(--edge);
+  box-shadow: none !important;
+}
+main:not(.tv) .nav-badge {
+  border-radius: 6px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+main:not(.tv) .gamestore-home-cta {
+  padding: 16px 20px;
+  border-radius: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: none !important;
+}
+main:not(.tv) .gamestore-home-cta:hover {
+  transform: none;
+  border-color: var(--edge);
+  box-shadow: none !important;
+}
+
+/* ---------- Inline Scroll Cue (in left column, zero overlap) & Compact Hex Cica ---------- */
+.scroll-cue-dock,
+.scroll-cue-dock.is-inline {
+  position: static;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  z-index: auto;
+  width: 100%;
+  max-width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  pointer-events: auto;
+}
+.scroll-cue,
+.scroll-cue-fb {
+  width: 100%;
+  min-height: 36px;
+  height: auto;
+  padding: 8px 10px;
+  border-radius: 8px;
+  gap: 6px;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.25;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--fg);
+  background: var(--panel);
+  border: 1px solid color-mix(in srgb, var(--break) 30%, var(--edge));
+  box-shadow: none !important;
+}
+.scroll-cue-fb {
+  border-color: color-mix(in srgb, var(--brand) 30%, var(--edge));
+}
+.scroll-cue:hover:not(:disabled),
+.scroll-cue-fb:hover:not(:disabled) {
+  transform: none;
+  border-color: color-mix(in srgb, var(--break) 50%, var(--edge));
+  background: var(--key);
+  box-shadow: none !important;
+}
+.scroll-cue-fb:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--brand) 50%, var(--edge));
+}
+.scroll-cue-arr,
+.scroll-cue-fb .scroll-cue-arr {
+  width: 14px;
+  height: 14px;
+  background: none;
+  color: var(--mut);
+  animation: none !important;
+}
+
+.hex-fab,
+.hex-fab-radio,
+.hex-fab-soon {
+  right: 14px !important;
+  bottom: 14px !important;
+  width: 56px !important;
+  height: 56px !important;
+  padding: 4px !important;
+  border-radius: 999px !important;
+  justify-content: center !important;
+  border: 1px solid color-mix(in srgb, var(--break) 32%, var(--edge)) !important;
+  background: var(--panel) !important;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28) !important;
+  font-weight: 500;
+}
+.hex-fab .hex-fab-svg {
+  width: 46px !important;
+  height: 46px !important;
+}
+.hex-greet {
+  right: 14px !important;
+  bottom: 78px !important;
+  max-width: 220px;
+}
+.hex-fab-txt {
+  font-weight: 500;
+  font-size: 0.95rem;
+}
+
+/* ---------- Reduced clutter on lower tiles ---------- */
+main:not(.tv) .ver {
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+main:not(.tv) .pill {
+  border-radius: 6px;
+  font-weight: 500;
+}
+main:not(.tv) .panel.now,
+main:not(.tv) .panel.board,
+main:not(.tv) .panel.week-panel,
+main:not(.tv) .panel.rest,
+main:not(.tv) .panel.jukebox,
+main:not(.tv) .panel.arena,
+main:not(.tv) .panel.feedback-panel {
+  border-color: var(--line);
+}
+main:not(.tv) .feedback-actions a.btn,
+main:not(.tv) .feedback-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  height: auto;
+  padding: 8px 12px;
+  line-height: 1.25;
+  white-space: normal;
+  font-size: 0.8125rem;
+}
+main:not(.tv) .feedback-channels code {
+  border-radius: 6px;
+  font-size: 0.75rem;
+  background: var(--surface-deep);
+  border: 1px solid var(--line);
+  padding: 2px 6px;
+}
+
+/* Keep entrance gentle — single subtle fade/rise, no stagger fireworks */
+main:not(.tv) > * {
+  animation: unslopFade 280ms var(--ease) both;
+}
+@keyframes unslopFade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  main:not(.tv) > *,
+  .hdr-settings-menu {
+    animation: none !important;
+  }
+}
+
+
+/* =====================================================================
+   SITE-WIDE MATTE EXTENSION — FOCUS MODE, MODALS, DRAWER & SUBPAGES
+   Keeps hallway TV mode (`html.tv-lock` / `main.tv`) completely untouched
+   ===================================================================== */
+
+/* ---------- Global matte buttons & inputs outside TV mode ---------- */
+html:not(.tv-lock) :is(.game-focus-shell, .mymodal, .vip-modal, .profile-modal, .quick-admin-modal, .study-modal, .askbox, .hex-box) :is(button, a.btn, label.btn) {
+  overflow: visible;
+  border-radius: 8px;
+  border: 1px solid var(--edge);
+  background: var(--key);
+  color: var(--fg);
+  font-weight: 500;
+  box-shadow: none !important;
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), transform 120ms var(--ease);
+}
+html:not(.tv-lock) :is(.game-focus-shell, .mymodal, .vip-modal, .profile-modal, .quick-admin-modal, .study-modal, .askbox, .hex-box) button::before {
+  display: none !important;
+}
+html:not(.tv-lock) :is(.game-focus-shell, .mymodal, .vip-modal, .profile-modal, .quick-admin-modal, .study-modal, .askbox, .hex-box) :is(button, a.btn, label.btn):hover:not(:disabled) {
+  transform: none;
+  border-color: color-mix(in srgb, var(--fg) 26%, transparent);
+  background: color-mix(in srgb, var(--fg) 8%, var(--key));
+  box-shadow: none !important;
+}
+html:not(.tv-lock) :is(.game-focus-shell, .mymodal, .vip-modal, .profile-modal, .quick-admin-modal, .study-modal, .askbox, .hex-box) :is(button, a.btn, label.btn):active:not(:disabled) {
+  transform: scale(0.98);
+}
+html:not(.tv-lock) :is(.game-focus-shell, .mymodal, .vip-modal, .profile-modal, .quick-admin-modal, .study-modal, .askbox, .hex-box) button.cta {
+  animation: none !important;
+  background: var(--brand);
+  color: #0c1713;
+  border-color: transparent;
+  font-weight: 500;
+}
+[data-theme="light"] :is(.game-focus-shell, .mymodal, .vip-modal, .profile-modal, .quick-admin-modal, .study-modal, .askbox, .hex-box) button.cta {
+  background: #1f8a65;
+  color: #ffffff;
+}
+
+html:not(.tv-lock) :is(main:not(.tv), .game-focus-shell, .mymodal, .vip-modal, .profile-modal, .quick-admin-modal, .study-modal, .askbox, .hex-box) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+  border-radius: 8px;
+  border: 1px solid var(--edge);
+  background: var(--surface-deep);
+  color: var(--fg);
+  box-shadow: none !important;
+}
+html:not(.tv-lock) :is(main:not(.tv), .game-focus-shell, .mymodal, .vip-modal, .profile-modal, .quick-admin-modal, .study-modal, .askbox, .hex-box) :is(input, select, textarea):focus {
+  outline: none;
+  border-color: var(--break);
+}
+
+/* ---------- Shared matte ring, next strip & chips inside Zen Focus / portals ---------- */
+.game-focus-shell .ring .ticks {
+  color: color-mix(in srgb, var(--a, var(--break)) 34%, var(--edge));
+  stroke-width: 2.75;
+  stroke-dasharray: 1.8 8.25;
+  opacity: 0.9;
+}
+.game-focus-shell .ring-ticks {
+  animation: none !important;
+}
+.game-focus-shell .ring .track {
+  stroke: color-mix(in srgb, var(--a, var(--break)) 14%, var(--line));
+  stroke-width: 5.5;
+}
+.game-focus-shell .ring .arc {
+  filter: none !important;
+  stroke-width: 5.5;
+}
+.game-focus-shell .ring.lesson { --a: var(--lesson); }
+.game-focus-shell .ring.break { --a: var(--break); }
+.game-focus-shell .ring.before { --a: var(--next); }
+.game-focus-shell .ring.closed { --a: var(--break); }
+.game-focus-shell .ring.closed .ticks {
+  opacity: 0.95;
+  color: color-mix(in srgb, var(--break) 44%, var(--edge));
+}
+.game-focus-shell .ring.closed .track {
+  stroke: color-mix(in srgb, var(--break) 16%, var(--line));
+}
+.game-focus-shell .ring .title {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.game-focus-shell .ring .tile {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  text-shadow: none !important;
+  color: var(--fg);
+  animation: none !important;
+}
+.game-focus-shell .ring .tile::after {
+  display: none;
+}
+.game-focus-shell .digits.neon .dg,
+.game-focus-shell .digits.neon .dg-sep {
+  text-shadow: none !important;
+}
+.game-focus-shell .next,
+.game-focus-shell .nextday {
+  margin-top: 8px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--next) 24%, var(--line));
+  border-left: 3px solid var(--next);
+  background: color-mix(in srgb, var(--next) 11%, var(--surface-deep));
+}
+.game-focus-shell .nextday {
+  border-color: color-mix(in srgb, var(--lesson) 24%, var(--line));
+  border-left-color: var(--lesson);
+  background: color-mix(in srgb, var(--lesson) 11%, var(--surface-deep));
+}
+.game-focus-shell .next b {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--fg);
+}
+.game-focus-shell .mark {
+  animation: none !important;
+}
+
+/* ---------- Focus Mode & Zen Clock Focus (Matte dark & light) ---------- */
+.game-focus-wrap.is-open {
+  background: rgba(15, 19, 30, 0.84) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+[data-theme="light"] .game-focus-wrap.is-open {
+  background: rgba(226, 232, 244, 0.84) !important;
+}
+.game-focus-wrap.is-open.is-compact {
+  background: transparent !important;
+}
+.game-focus-shell {
+  --fg: #eef2fa;
+  --fg-2: #b4bed4;
+  --mut: #8894b0;
+  --line: rgba(226, 232, 245, 0.10);
+  --edge: rgba(226, 232, 245, 0.19);
+  --key: #232b40;
+  --panel: #1a2030;
+  --surface-deep: #141926;
+  background: var(--panel) !important;
+  border: 1px solid var(--edge) !important;
+  border-radius: 16px;
+  color: var(--fg);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.36) !important;
+}
+[data-theme="light"] .game-focus-shell {
+  --fg: #182030;
+  --fg-2: #475469;
+  --mut: #68758b;
+  --line: rgba(30, 41, 59, 0.10);
+  --edge: rgba(30, 41, 59, 0.18);
+  --key: #e6ecf5;
+  --panel: #ffffff;
+  --surface-deep: #f4f7fb;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14) !important;
+}
+.game-focus-wrap.is-open.is-compact .game-focus-shell {
+  border: 1px solid var(--edge) !important;
+  border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.38) !important;
+}
+[data-theme="light"] .game-focus-wrap.is-open.is-compact .game-focus-shell {
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16) !important;
+}
+.game-focus-shell.is-dragging {
+  border-color: color-mix(in srgb, var(--break) 60%, var(--edge)) !important;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.44) !important;
+}
+.game-focus-head {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line) !important;
+}
+.game-focus-title {
+  font-weight: 500 !important;
+  color: var(--fg);
+}
+.game-focus-wrap.is-open.is-compact .game-focus-title::before {
+  color: var(--mut) !important;
+}
+.game-focus-pill {
+  border-radius: 6px !important;
+  padding: 2px 8px !important;
+  font-weight: 500 !important;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--brand) 12%, var(--surface-deep)) !important;
+  border: 1px solid color-mix(in srgb, var(--brand) 28%, var(--line)) !important;
+  color: var(--brand) !important;
+}
+.game-focus-size {
+  min-height: 32px;
+  padding: 6px 10px !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 500 !important;
+  background: color-mix(in srgb, var(--break) 12%, var(--key)) !important;
+  border-color: color-mix(in srgb, var(--break) 32%, var(--line)) !important;
+  color: var(--fg) !important;
+}
+.game-focus-size:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--break) 20%, var(--key)) !important;
+  border-color: color-mix(in srgb, var(--break) 48%, var(--line)) !important;
+}
+.game-focus-close {
+  min-height: 32px;
+  padding: 6px 10px !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  font-weight: 500 !important;
+  background: color-mix(in srgb, var(--lesson) 14%, var(--key)) !important;
+  border-color: color-mix(in srgb, var(--lesson) 34%, var(--line)) !important;
+  color: var(--fg) !important;
+}
+.game-focus-close:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--lesson) 22%, var(--key)) !important;
+  border-color: color-mix(in srgb, var(--lesson) 50%, var(--line)) !important;
+}
+.game-focus-shell .snakescreen {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: none !important;
+}
+.game-focus-shell .snakescreen canvas {
+  box-shadow: none !important;
+}
+.game-focus-shell .snakeover .inline-lock-note {
+  color: #fde68a !important;
+}
+.game-focus-shell .snakeover button.cta {
+  background: #5aa9d6 !important;
+  color: #0c1420 !important;
+  border-color: transparent !important;
+}
+.game-focus-shell .snakeover small {
+  color: #cbd5e1;
+}
+.game-focus-shell .snakediff button.on {
+  border-color: color-mix(in srgb, var(--break) 55%, var(--line)) !important;
+  color: var(--fg) !important;
+  background: color-mix(in srgb, var(--break) 16%, var(--key)) !important;
+}
+.game-focus-shell .arena-over {
+  background: rgba(19, 23, 34, 0.92) !important;
+  color: #eef2fa;
+  border-radius: 12px;
+}
+
+/* ---------- Portaled Modals (MySchedule, VIP, Profile, QuickAdmin, Study) ---------- */
+.mymodal-bg,
+.study-modal-bg,
+.gamestore-lightbox,
+.notice-lightbox {
+  background: rgba(15, 19, 30, 0.78) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  animation: none !important;
+}
+[data-theme="light"] :is(.mymodal-bg, .study-modal-bg, .gamestore-lightbox, .notice-lightbox) {
+  background: rgba(15, 23, 42, 0.48) !important;
+}
+.mymodal,
+.vip-modal,
+.profile-modal,
+.quick-admin-modal,
+.study-modal {
+  background: var(--panel) !important;
+  border: 1px solid var(--edge) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38) !important;
+  color: var(--fg);
+}
+[data-theme="light"] :is(.mymodal, .vip-modal, .profile-modal, .quick-admin-modal, .study-modal) {
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14) !important;
+}
+.mymodal-head h2,
+.vip-modal-head h2,
+.study-modal-head h2 {
+  font-weight: 500;
+}
+.my-ai-box {
+  border-radius: 12px !important;
+  border: 1px solid color-mix(in srgb, var(--brand) 30%, var(--line)) !important;
+  background: color-mix(in srgb, var(--brand) 8%, var(--surface-deep)) !important;
+  box-shadow: none !important;
+}
+.mydays button.on {
+  border-color: color-mix(in srgb, var(--brand) 52%, var(--line)) !important;
+  background: color-mix(in srgb, var(--brand) 14%, var(--key)) !important;
+  color: var(--fg) !important;
+  box-shadow: none !important;
+}
+.myslot {
+  grid-template-columns: 5.5rem 1fr 9.25rem auto;
+  border-radius: 10px;
+  background: var(--surface-deep);
+}
+@media (max-width: 560px) {
+  .myslot {
+    grid-template-columns: 4.5rem 1fr 7rem auto;
+  }
+}
+.myslot.sel {
+  border-color: color-mix(in srgb, var(--break) 46%, var(--line)) !important;
+  background: color-mix(in srgb, var(--break) 8%, var(--surface-deep)) !important;
+}
+.myquick {
+  border-radius: 12px;
+  background: var(--surface-deep);
+}
+.mybadge,
+.qchip {
+  border-radius: 6px !important;
+}
+.study-card .study-submit-btn,
+.study-hero button.cta {
+  color: #0c1713;
+}
+[data-theme="light"] .study-card .study-submit-btn,
+[data-theme="light"] .study-hero button.cta {
+  color: #ffffff;
+}
+.page-loading,
+main:not(.tv) > .panel > .title {
+  color: var(--fg);
+}
+
+/* ---------- Hex Cica Drawer (.askbox / .hex-box) ---------- */
+.askbox,
+.hex-box {
+  right: 14px !important;
+  bottom: 80px !important;
+  background: var(--panel) !important;
+  border: 1px solid var(--edge) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.36) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: var(--fg);
+}
+[data-theme="light"] :is(.askbox, .hex-box) {
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14) !important;
+}
+.askbox header {
+  border-bottom: 1px solid var(--line) !important;
+}
+.askmsgs .u {
+  background: color-mix(in srgb, var(--break) 16%, var(--key)) !important;
+  border: 1px solid color-mix(in srgb, var(--break) 28%, var(--line));
+  color: var(--fg);
+}
+.askmsgs .m {
+  background: var(--surface-deep) !important;
+  border: 1px solid var(--line);
+  color: var(--fg);
+}
+
+/* ---------- Auto-Update Banner ---------- */
+.auto-update-banner {
+  border-radius: 10px !important;
+  background: var(--panel) !important;
+  border: 1px solid color-mix(in srgb, var(--break) 36%, var(--edge)) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  font-weight: 500 !important;
+}
+.auto-update-banner button {
+  border-radius: 8px !important;
+  background: color-mix(in srgb, var(--break) 16%, var(--key)) !important;
+  border: 1px solid color-mix(in srgb, var(--break) 38%, var(--line)) !important;
+  color: var(--fg) !important;
+  font-weight: 500 !important;
+}
+
+/* ---------- Subpages (/jatektar, /tananyagok, /extrak, /telepites, /adatkezeles, /teszteles) ---------- */
+html:not(.tv-lock) :is(.study-card, .study-hero, .gamestore-card, .gamestore-hero, .gamestore-shot-btn, .extras-card, .legal-card, .testlab-card, .install .panel, .vip-card, .sup-card) {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: none !important;
+}
+[data-theme="light"] :is(.study-card, .study-hero, .gamestore-card, .gamestore-hero, .extras-card, .legal-card, .testlab-card, .install .panel) {
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05) !important;
+}
+html:not(.tv-lock) :is(.vip-card, .sup-card, .gamestore-shot-btn) {
+  border-radius: 12px;
+}
+html:not(.tv-lock) :is(.study-card, .gamestore-card, .gamestore-shot-btn):hover {
+  transform: none !important;
+  border-color: var(--edge) !important;
+  box-shadow: none !important;
+}
+html:not(.tv-lock) :is(.gamestore-badge, .study-chip, .study-badge, .extras-badge) {
+  border-radius: 6px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+html:not(.tv-lock) :is(.study-card, .gamestore-card, .extras-card, .legal-card) :is(h1, h2, h3) {
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}

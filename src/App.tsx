@@ -1,10 +1,9 @@
-import { Fragment, Suspense, lazy, memo, useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Fragment, Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { audioReady, enableAudio, isBellRinging, preload, ring, subscribeBellRinging, type BellKind, type BellSoundStyle } from './lib/sound'
 import { useSupporters, useVip, type VipPrefs } from './lib/vip'
 import { SupporterTicker, type VipModalTab } from './SupporterTicker'
-import { applyHolidayDom, isAfterDec5, useAdvent, WINTER_BREAK_DATE, type HolidayThemeMode } from './lib/advent'
-import { AdventWreathIcon, ChristmasStockingSvg, SantaHatSvg, WinterBreakStrip, type AdventModalTab } from './AdventIcons'
+import { useAdvent } from './lib/advent'
 import NotifyButton from './Notify'
 import Fx, { BellFlash, Celebrate, FinalCount } from './Fx'
 import { PollCard, usePoll } from './Poll'
@@ -23,11 +22,8 @@ const GamesPage = lazy(() => import('./pages/GamesPage'))
 const MediaPage = lazy(() => import('./pages/MediaPage'))
 const VipModal = lazy(() => import('./VipModal'))
 const QuickAdminModal = lazy(() => import('./QuickAdminModal'))
-const AdventModal = lazy(() => import('./AdventModal'))
 const MyScheduleModal = lazy(() => import('./MySchedule'))
 const NewYearEffect = lazy(() => import('./NewYearEffect'))
-const FlyingSleighTop = lazy(() => import('./ChristmasDecor').then(m => ({ default: m.FlyingSleighTop })))
-const PeekingSantaBg = lazy(() => import('./ChristmasDecor').then(m => ({ default: m.PeekingSantaBg })))
 
 type AppTab = 'home' | 'schedule' | 'games' | 'media'
 type LayoutMode = 'classic' | 'tabbed'
@@ -72,12 +68,44 @@ import { isPageCovered, PAGE_COVER_EVENT, useAnimatedGameFocus, useGameFocusActi
 import { OPEN_QUICK_ADMIN_EVENT } from './lib/accountSync'
 import { PlayerProfileCard } from './PlayerProfileCard'
 import { DISCORD_INVITE_URL, fetchDiscordSync, type DiscordAnnouncementItem } from './lib/discord'
-import { isFestiveVibeSeason } from './lib/vibeSeason'
 import { TvMarquee, TvVerticalMarquee } from './TvMarquee'
 import { flattenTickerText, pickActiveTvNote } from './lib/tvTicker'
 import { mergeSiteAndDiscordAnnouncements, type AnnouncementNote } from './lib/announcements'
 import { updateSandbox, useSandbox, type SandboxConfig } from './lib/sandbox'
 import { useSchool } from './lib/useSchool'
+import {
+  IconArrowDown,
+  IconBook,
+  IconCalendar,
+  IconCoffee,
+  IconCpu,
+  IconCrown,
+  IconExternalLink,
+  IconGamepad,
+  IconKey,
+  IconLayoutGrid,
+  IconLink,
+  IconMapPin,
+  IconMaximize,
+  IconMessage,
+  IconMinimize,
+  IconMoon,
+  IconMusic,
+  IconPanelTop,
+  IconPencil,
+  IconShield,
+  IconSliders,
+  IconSparkles,
+  IconSun,
+  IconSwords,
+  IconTimer,
+  IconTrophy,
+  IconUser,
+  IconVolumeOff,
+  IconVolumeOn,
+  IconX,
+  IconZen,
+} from './components/Icons'
 import { serverNowMs, startServerTimeSync, subscribeServerTime } from './lib/serverTime'
 import { resolveEventStyle } from './lib/kinds'
 import { APP_NAME, resolveBrandLogoUrl } from './lib/brand'
@@ -112,28 +140,9 @@ const Digits = memo(function Digits({ text }: { text: string }) {
     {text.split('').map((c, i) => c === ':' ? <i key={i} className="dg-sep">:</i> : <span key={`${i}${c}`} className="dg">{c}</span>)}</span>
 })
 
-/** A fejléc-óra színköre: cián → lila → pink → borostyán → zöld → cián. */
-const CLOCK_HUES = [[45, 226, 255], [138, 92, 255], [255, 63, 184], [255, 176, 46], [57, 255, 122], [45, 226, 255]]
-
-/** Központi óra: a színe másodpercenként 8 apró lépésben vált, nem minden képkockán (a szem nem lát különbséget, a gép igen). */
+/** Központi óra: nyugodt, jól olvasható tabular-nums digitális kijelző (színes vibrálás nélkül). */
 const HeaderClock = memo(function HeaderClock({ text }: { text: string }) {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    let step = 0
-    const t = window.setInterval(() => {
-      const d = ref.current?.firstElementChild as HTMLElement | null
-      const ds = document.documentElement.dataset
-      if (!d || document.hidden || ds.gameFocusSize === 'large') return
-      if (ds.potato === '1' || ds.perf === 'lite') { d.style.removeProperty('--dc'); return } // gyenge gépen állandó cián
-      step = (step + 1) % 96 // egy teljes kör: 96 × 125 ms = 12 mp
-      const p = (step / 96) * 5
-      const i = Math.floor(p), k = p - i, a = CLOCK_HUES[i], b = CLOCK_HUES[i + 1]
-      d.style.setProperty('--dc', `rgb(${a.map((v, j) => Math.round(v + (b[j] - v) * k)).join(' ')})`)
-    }, 125)
-    return () => window.clearInterval(t)
-  }, [])
-  return <div className="timebox" ref={ref}><Digits text={text} /></div>
+  return <div className="timebox"><Digits text={text} /></div>
 })
 
 /** Másodperc-határra igazított időzítéssel számolja újra az állapotot az időzóna szerint (minimális CPU-ébredéssel). */
@@ -297,8 +306,7 @@ function useBell(tv: boolean, getMyEntry?: (weekday: number, pos?: number) => My
 }
 
 /** Számlap: 60 osztás, az ív az aktuális óra/szünet előrehaladása, közepén a visszaszámláló. */
-const Ring = memo(function Ring({ s, my, lastMin, christmas }: { s: BellState; my?: MyLessonEntry; lastMin?: boolean; christmas?: boolean }) {
-  const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
+const Ring = memo(function Ring({ s, my, lastMin }: { s: BellState; my?: MyLessonEntry; lastMin?: boolean }) {
   const R = 86, C = 2 * Math.PI * R
   const live = s.phase === 'lesson' || s.phase === 'break' || s.phase === 'before'
   const custom = s.phase === 'lesson' ? formatMyLesson(s.current, my) : null
@@ -311,24 +319,11 @@ const Ring = memo(function Ring({ s, my, lastMin, christmas }: { s: BellState; m
   return <div className={`ring ${s.phase}${lastMin ? ' vip-last-min' : ''}`}>
     {/* A forgó osztásgyűrű külön rétegen, pontosan a számlap alatt: így a videokártya forgatja, nem kell képkockánként újrarajzolni az egészet. */}
     <svg className="ring-ticks" viewBox="0 0 200 200" aria-hidden="true">
-      <defs>
-        <linearGradient id={`ledg${uid}`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#ff3fb8" /><stop offset="28%" stopColor="#ffb02e" />
-          <stop offset="55%" stopColor="#39ff7a" /><stop offset="80%" stopColor="#2de2ff" />
-          <stop offset="100%" stopColor="#8a5cff" />
-        </linearGradient>
-      </defs>
-      <circle className="ticks" cx="100" cy="100" r="96" stroke={`url(#ledg${uid})`} />
+      <circle className="ticks" cx="100" cy="100" r="96" stroke="currentColor" />
     </svg>
     <svg className="ring-dial" viewBox="0 0 200 200" aria-hidden="true">
-      <defs>
-        <pattern id={`candycane${uid}`} width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(42)">
-          <rect width="7" height="14" fill="#e63946" />
-          <rect x="7" width="7" height="14" fill="#f8fafc" />
-        </pattern>
-      </defs>
       <circle className="track" cx="100" cy="100" r={R} />
-      {live && <circle className={sweep ? 'arc sweep' : 'arc'} cx="100" cy="100" r={R} strokeDasharray={C} strokeDashoffset={C * (1 - s.progress)} style={christmas ? { stroke: `url(#candycane${uid})` } : undefined} />}
+      {live && <circle className={sweep ? 'arc sweep' : 'arc'} cx="100" cy="100" r={R} strokeDasharray={C} strokeDashoffset={C * (1 - s.progress)} />}
     </svg>
     <span key={`${s.phase}-${s.current?.id ?? s.next?.id}`} className="bell-fx" aria-hidden="true" />
     <div className="inner">
@@ -336,7 +331,7 @@ const Ring = memo(function Ring({ s, my, lastMin, christmas }: { s: BellState; m
       {custom && (custom.sub || custom.room) && (
         <div className="ring-my">
           {custom.sub && <span>{custom.sub}</span>}
-          {custom.room && <b>📍 {fmtRoom(custom.room)}</b>}
+          {custom.room && <b><IconMapPin size={13} /> {fmtRoom(custom.room)}</b>}
         </div>
       )}
       {live && <>
@@ -354,7 +349,7 @@ const Next = memo(function Next({ s, secs, my }: { s: BellState; secs: number; m
   const custom = formatMyLesson(s.next, my)
   return <div className="next"><span>Következő</span><b>{custom.title}</b>
     {custom.sub && <span className="my-sub">({custom.sub})</span>}
-    {custom.room && <span className="room-pill">📍 {fmtRoom(custom.room)}</span>}
+    {custom.room && <span className="room-pill"><IconMapPin size={12} /> {fmtRoom(custom.room)}</span>}
     <span>{fmtHM(s.next.start_time)}{m > 0 && m < 120 ? `, ${m} perc múlva` : ''}</span></div>
 })
 
@@ -471,7 +466,7 @@ const ScrollCue = memo(function ScrollCue({ layoutKey }: { layoutKey: string }) 
   }
 
   return (
-    <div className="scroll-cue-dock" role="navigation" aria-label="Gyors görgetés">
+    <div className="scroll-cue-dock is-inline" role="navigation" aria-label="Gyors görgetés">
       {showMedia && (
         <button
           type="button"
@@ -479,8 +474,9 @@ const ScrollCue = memo(function ScrollCue({ layoutKey }: { layoutKey: string }) 
           onClick={() => scrollTo('.jukebox, .arena')}
           title="Ugrás a zenebeküldéshez és a szüneti játékhoz"
         >
-          <span className="scroll-cue-txt">🎵 Zene beküldés &amp; játék</span>
-          <span className="scroll-cue-arr" aria-hidden="true">↓</span>
+          <IconMusic size={15} />
+          <span className="scroll-cue-txt">Zene és játék</span>
+          <IconArrowDown size={14} className="scroll-cue-arr" />
         </button>
       )}
       {showFeedback && (
@@ -490,8 +486,9 @@ const ScrollCue = memo(function ScrollCue({ layoutKey }: { layoutKey: string }) 
           onClick={() => scrollTo('.feedback-panel')}
           title="Ugrás a hibajelentéshez és ötletbeküldéshez"
         >
-          <span className="scroll-cue-txt">💬 Hibajelentés &amp; ötlet</span>
-          <span className="scroll-cue-arr" aria-hidden="true">↓</span>
+          <IconMessage size={15} />
+          <span className="scroll-cue-txt">Hibajelentés és ötlet</span>
+          <IconArrowDown size={14} className="scroll-cue-arr" />
         </button>
       )}
     </div>
@@ -632,7 +629,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     ? {
         id: 'sb-poll',
         question: '🧪 Teszt szavazás: Melyik új SuliBell funkció a kedvenced?',
-        options: ['🎮 Fókusz játékablak', '🎧 SuliDJ élő pult', '🎄 Adventi naptár & témák', '📊 Saját órarend'],
+        options: ['🎮 Fókusz játékablak', '🎧 SuliDJ élő pult', '🎵 SuliRádió & zenegép', '📊 Saját órarend'],
       }
     : realPoll
   const counts = sandbox && sb.simPoll ? [24, 19, 15, 11] : realCounts
@@ -666,14 +663,15 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   const audioOn = !muted && ctxOn
   const vip = useVip(data?.id, !tv)
   const hasCustomVipTheme = !tv && vip.status.active && vip.prefs.theme !== 'neon-green'
-  const advent = useAdvent(hasCustomVipTheme, !tv)
-  const devXmasPreview = import.meta.env.DEV && typeof location !== 'undefined' && /[?&]xmaspreview=1\b/.test(location.search)
-  const sandboxXmasPreview = !!sandbox && sb.forceXmasAfterDec5
-  const xmasPreviewActive = devXmasPreview || sandboxXmasPreview
+  const advent = useAdvent(hasCustomVipTheme, false)
   const devNyePreview = import.meta.env.DEV && typeof location !== 'undefined' && /[?&]nye=1\b/.test(location.search)
   const sandboxNyePreview = !!sandbox && sb.forceNewYear
   const nyePreviewActive = devNyePreview || sandboxNyePreview
   const tvApp = useMemo(() => resolveTvDisplayAppearance(tvDisplay, advent.serverDate), [tvDisplay, advent.serverDate])
+  useEffect(() => {
+    delete document.documentElement.dataset.holidayTheme
+    delete document.documentElement.dataset.santaFrame
+  }, [])
   useEffect(() => {
     if (!tv) return
     if (tvApp.vipTheme) {
@@ -681,48 +679,15 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     } else {
       delete document.documentElement.dataset.vipTheme
     }
-    applyHolidayDom(xmasPreviewActive ? 'christmas' : tvApp.holidayTheme, tvApp.santaFrame)
-  }, [tv, tvApp.vipTheme, tvApp.holidayTheme, tvApp.santaFrame, xmasPreviewActive])
-  const isXmasSkin = tv ? (tvApp.isXmasSkin || xmasPreviewActive) : (advent.activeTheme === 'christmas' || xmasPreviewActive)
-  const isFestiveVibes = isFestiveVibeSeason(sandbox && z?.date ? z.date : advent.serverDate) || xmasPreviewActive
-  const showBrandHoliday = tv ? (tvApp.brandHoliday || xmasPreviewActive) : (isXmasSkin || advent.santaFrameActive)
-  const showXmasAfterDec5 = tv
-    ? (!effectivePotato && (tvApp.xmasDecorAfterDec5 || (xmasPreviewActive && tvDisplay.holidayDecor)))
-    : (!effectivePotato && !gameFocusActive && isXmasSkin && (isAfterDec5(advent.serverDate) || xmasPreviewActive))
-  const effectiveSnow = tv ? tvApp.snowOn : (advent.state.snowEnabled && !effectivePotato)
-  useEffect(() => {
-    if (tv || !xmasPreviewActive) return
-    document.documentElement.dataset.holidayTheme = 'christmas'
-    return () => {
-      applyHolidayDom(advent.activeTheme, advent.santaFrameActive)
-    }
-  }, [tv, xmasPreviewActive, advent.activeTheme, advent.santaFrameActive])
-  const [adventModal, setAdventModal] = useState<{ open: boolean; tab: AdventModalTab }>({ open: false, tab: 'calendar' })
-  const openAdventCalendar = useCallback(() => setAdventModal({ open: true, tab: 'calendar' }), [])
+  }, [tv, tvApp.vipTheme])
   const handleUpdateVipPrefs = (patch: Partial<VipPrefs>) => {
     vip.updatePrefs(patch)
-    if (patch.theme && patch.theme !== 'neon-green') advent.setThemeMode('off')
-    if (patch.bellSound) advent.setHolidayBell(null)
-  }
-  const handleSetHolidayTheme = (mode: HolidayThemeMode) => {
-    advent.setThemeMode(mode)
-    if (mode !== 'off' && vip.status.active && vip.prefs.theme !== 'neon-green') {
-      vip.updatePrefs({ theme: 'neon-green' })
-    }
-  }
-  const handleToggleSnow = (force?: boolean) => {
-    const next = typeof force === 'boolean' ? force : !advent.state.snowEnabled
-    advent.toggleSnow(next)
-    if (next && !fxOn) {
-      try { localStorage.setItem('fx', '1') } catch { /* ignore */ }
-      setFxOn(true)
-    }
   }
   const { counts: vibeCounts, floats: vibeFloats, sendVibe, cooldown: vibeCooldown } = useVibe(
     needAll || (!tv && activeTab === 'home') ? data?.id : undefined,
     z?.date ?? '',
     !!data?.settings.sound_enabled && audioOn,
-    isFestiveVibes
+    false
   )
   const isWeekendDay = !!z && (z.weekday === 6 || z.weekday === 7)
   const isMorningMusic = !!state && state.phase === 'before' && !!z && z.secs >= MUSIC_MORNING_START
@@ -890,7 +855,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   const openSupporterWall = useCallback(() => setVipModal({ open: true, tab: 'supporters' }), [])
   const openVipCode = useCallback(() => setVipModal({ open: true, tab: 'vip' }), [])
   const bellStyleRef = useRef<BellSoundStyle>('default')
-  bellStyleRef.current = tv ? 'default' : (advent.effectiveBell ?? (vip.status.active ? vip.prefs.bellSound : 'default'))
+  bellStyleRef.current = tv ? 'default' : (vip.status.active ? vip.prefs.bellSound : 'default')
   const [bellRinging, setBellRinging] = useState(() => isBellRinging())
   useEffect(() => subscribeBellRinging(setBellRinging), [])
   const key = state ? `${state.phase}-${state.current?.id ?? state.next?.id}` : ''
@@ -964,13 +929,6 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     const notes: AnnouncementNote[] = mergeSiteAndDiscordAnnouncements(filteredSiteAnnouncements, discordNotes)
 
     const startDay = curPhase === 'after' || curPhase === 'closed' ? addDays(curDate, 1) : curDate
-    const isClosedOnWinterTarget = (data.closed as { day: string }[]).some(c => c.day === WINTER_BREAK_DATE)
-    const winterSch = !isClosedOnWinterTarget ? scheduleFor(WINTER_BREAK_DATE, data.schedules, ovMap) : undefined
-    const winterLessons = winterSch?.lessons?.length ? byPos(winterSch.lessons) : []
-    const winterEndSec = winterLessons.length ? toSec(winterLessons[winterLessons.length - 1].end_time) : 0
-    const winterEndMs = instantOf(WINTER_BREAK_DATE, winterEndSec, sett.timezone)
-    const winterIsLastDayCandidate = !isClosedOnWinterTarget && winterLessons.length > 0 && curDate === WINTER_BREAK_DATE
-    const winterSchoolDaysLeft = curDate > WINTER_BREAK_DATE ? 0 : schoolDaysBetween(startDay, WINTER_BREAK_DATE, data.schedules, data.closed, ovMap)
 
     const countdownMeta = ((data.countdowns ?? []) as any[]).map(c => ({
       ...c,
@@ -1004,9 +962,6 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       T,
       allBellPoints,
       notes,
-      winterEndMs,
-      winterIsLastDayCandidate,
-      winterSchoolDaysLeft,
       countdownMeta,
       chgs,
       menu,
@@ -1017,78 +972,98 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   }, [data, curDate, curWeekday, curPhase, ovMap, schedule, cancelledIds, tv, getEntry, discordNotes])
 
   // Ezek a horgok a korai visszatérés előtt vannak: különben az első (gyorsítótár nélküli) látogatáskor React #310 hibával leáll az oldal.
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const settingsRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!settingsOpen) return
+    const onDown = (e: PointerEvent) => {
+      if (settingsRef.current && !settingsRef.current.contains(e.target as Node)) {
+        setSettingsOpen(false)
+      }
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSettingsOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [settingsOpen])
   const kofiHref = kofi.url && !/^https?:\/\/(www\.)?ko-fi\.com\/?$/i.test(kofi.url) ? kofi.url : 'https://ko-fi.com/sulibell'
   const kofiBox = useMemo(() => !tv && kofi.enabled !== false && (
     <section className="panel kofi-panel">
       <div className="kofi-head">
-        <div className="tag" style={{ marginBottom: 0 }}>☕ Ko-fi Támogatás & 💎 VIP Toplista</div>
-        <span className="kofi-vip-pill">💎 Discord VIP</span>
+        <div className="tag" style={{ marginBottom: 0 }}>Támogatás és VIP</div>
       </div>
       <p className="kofi-sub">
-        Tetszik a SuliBell? Támogasd az oldal fejlesztését Ko-fi-n! A támogatók felkerülnek a <b>🏆 Támogatói Toplistára</b>, és ha az üzenetbe beírod a Discord nevedet, automatikusan megkapod a <b>💎 VIP Támogató</b> rangot, a privát VIP szobákat (<b>#💎-vip-társalgó</b>, <b>#👑-vip-zenekérés</b> — <b>2 zene/szünet</b>, soron kívüli lejátszás és 👑 VIP jelvény)!
+        Ha hasznos a SuliBell, támogathatod a fejlesztést Ko-fi-n. A támogatók felkerülnek a toplistára, a Discord neved megadásával pedig megkapod a VIP rangot, a privát VIP szobákat és a szünetenkénti 2 zenekérést.
       </p>
       <div className="kofi-actions">
         <a href={kofiHref} target="_blank" rel="noopener noreferrer" className="kofi-cta">
-          <span className="kofi-cup" aria-hidden="true">☕</span>
+          <IconCoffee size={16} />
           <span>Támogatás Ko-fi-n</span>
-          <span aria-hidden="true">↗</span>
+          <IconExternalLink size={14} />
         </a>
-        <a href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer" className="kofi-dc-btn" title="Csatlakozz a Discord szerverhez a VIP szobákért!">
-          💎 VIP Szobák (Discord)
+        <a href={DISCORD_INVITE_URL} target="_blank" rel="noopener noreferrer" className="kofi-dc-btn" title="Csatlakozás a Discord szerverhez">
+          <IconMessage size={16} />
+          <span>Discord VIP</span>
         </a>
         <button type="button" className="kofi-sup-btn" onClick={openSupporterWall}>
-          🏆 Támogatók fala{sup.supporters.length > 0 ? ` (${sup.supporters.length})` : ''}
+          <IconTrophy size={16} />
+          <span>Támogatók fala{sup.supporters.length > 0 ? ` (${sup.supporters.length})` : ''}</span>
         </button>
         <button type="button" className="kofi-vip-open-btn" onClick={openVipCode}>
-          {vip.status.active ? '👑 VIP Extrák' : '🔑 VIP kód beváltása'}
+          {vip.status.active ? <IconCrown size={16} /> : <IconKey size={16} />}
+          <span>{vip.status.active ? 'VIP extrák' : 'VIP kód beváltása'}</span>
         </button>
       </div>
       {sup.topClass && (
         <button type="button" className="kofi-topclass-bar" onClick={openSupporterWall}>
-          <span>🏆 Legtámogatóbb osztály: <b>{sup.topClass.className}</b></span>
-          <small>{sup.topClass.count} támogatás ↗</small>
+          <span className="kofi-topclass-lbl">
+            <IconTrophy size={14} />
+            Legtámogatóbb osztály: <b>{sup.topClass.className}</b>
+          </span>
+          <small>{sup.topClass.count} támogatás</small>
         </button>
       )}
       <div className="kofi-board">
         <div className="kofi-board-title">
-          <span>🏆 Támogatói Toplista</span>
+          <span>Támogatói toplista</span>
           <small>
             {kofi.donors.length > 0
               ? `${kofi.donors.length} támogató`
               : sup.supporters.length > 0
                 ? `${sup.supporters.length} támogató`
-                : 'Legyél te az első!'}
+                : 'Még nincs támogató'}
           </small>
         </div>
         {kofi.donors.length > 0 ? (
           <div className="kofi-list">
-            {kofi.donors.slice(0, 10).map((d, idx) => {
-              const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `#${idx + 1}`
-              return (
-                <div key={d.id} className={`kofi-item ${idx < 3 ? `kofi-top-${idx + 1}` : ''}`}>
-                  <span className="kofi-rank">{medal}</span>
-                  <div className="kofi-donor-main">
-                    <div className="kofi-donor-row">
-                      <b className="kofi-donor-name">{d.name}</b>
-                      <span className="kofi-donor-badge" title="Discord VIP Támogató">💎 VIP</span>
-                    </div>
-                    {d.message && <small className="kofi-donor-msg">„{d.message}”</small>}
+            {kofi.donors.slice(0, 10).map((d, idx) => (
+              <div key={d.id} className={`kofi-item${idx === 0 ? ' kofi-top-1' : ''}`}>
+                <span className="kofi-rank">{idx + 1}.</span>
+                <div className="kofi-donor-main">
+                  <div className="kofi-donor-row">
+                    <b className="kofi-donor-name">{d.name}</b>
                   </div>
-                  <span className="kofi-donor-amt">{formatDonationAmount(d.amount, d.currency)}</span>
+                  {d.message && <small className="kofi-donor-msg">„{d.message}”</small>}
                 </div>
-              )
-            })}
+                <span className="kofi-donor-amt">{formatDonationAmount(d.amount, d.currency)}</span>
+              </div>
+            ))}
           </div>
         ) : sup.supporters.length > 0 ? (
           <div className="kofi-list">
             {sup.supporters.slice(0, 6).map((sp, idx) => (
-              <div key={sp.id} className={`kofi-item ${sp.is_top_tier ? 'kofi-top-1' : idx < 3 ? `kofi-top-${idx + 1}` : ''}`}>
-                <span className="kofi-rank">{sp.is_top_tier ? '👑' : '💚'}</span>
+              <div key={sp.id} className={`kofi-item${sp.is_top_tier ? ' kofi-top-1' : ''}`}>
+                <span className="kofi-rank">{idx + 1}.</span>
                 <div className="kofi-donor-main">
                   <div className="kofi-donor-row">
                     <b className="kofi-donor-name">{sp.name}</b>
                     {sp.class_name && <span className="sup-class-pill">{sp.class_name}</span>}
-                    <span className="kofi-donor-badge">{sp.is_top_tier ? '⭐ Top' : '💎 VIP'}</span>
+                    {sp.is_top_tier && <span className="kofi-donor-badge">Top</span>}
                   </div>
                   {sp.message && <small className="kofi-donor-msg">„{sp.message}”</small>}
                 </div>
@@ -1097,14 +1072,14 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
           </div>
         ) : (
           <div className="kofi-empty">
-            🌟 Még senki sem került fel a toplistára — támogasd az oldalt Ko-fi-n, és szerezd meg elsőként a <b>💎 VIP Támogató</b> rangot!
+            Még nincs támogató a listán. A Ko-fi támogatással elsőként kerülhetsz fel.
           </div>
         )}
       </div>
     </section>
   ), [tv, kofi, kofiHref, sup.supporters, sup.topClass, vip.status.active, openSupporterWall, openVipCode])
   const offCard = useMemo(() => upcoming.length > 0 && <article key="off" className="ev" style={{ '--k': 'var(--mut)' } as CSSProperties}>
-    <div className="ev-top"><span className="ico" aria-hidden="true">📅</span><h3>Tanítás nélküli napok</h3></div>
+    <div className="ev-top"><span className="ico" aria-hidden="true"><IconCalendar size={18} /></span><h3>Tanítás nélküli napok</h3></div>
     <ul className="offl">{upcoming.map(c => {
       const st = resolveEventStyle(c.reason, 'other')
       return (
@@ -1155,9 +1130,6 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
     T,
     allBellPoints,
     notes,
-    winterEndMs,
-    winterIsLastDayCandidate,
-    winterSchoolDaysLeft,
     countdownMeta,
     chgs,
     menu,
@@ -1198,21 +1170,13 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   // ---- E heti rend (hétfő–péntek, plusz a hétvége, ha van rendje) ----
   const week: { date: string; i: number; dim: boolean; info: string }[] = weekFromBell ?? []
 
-  const partnersBox = !tv && partners.length > 0 && <section className="panel partners-panel"><div className="tag">🤝 Társoldalak és hasznos linkek</div><div className="partners-grid">{partners.map(p => <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" className="partner-card"><span className="p-ico" aria-hidden="true">{p.icon || '🌐'}</span><div className="p-info"><b>{p.name}</b>{p.desc && <small>{p.desc}</small>}</div><span className="p-arr" aria-hidden="true">↗</span></a>)}</div></section>
+  const partnersBox = !tv && partners.length > 0 && <section className="panel partners-panel"><div className="tag">Társoldalak és hasznos linkek</div><div className="partners-grid">{partners.map(p => <a key={p.id} href={p.url} target="_blank" rel="noopener noreferrer" className="partner-card"><span className="p-ico" aria-hidden="true">{p.icon || <IconLink size={16} />}</span><div className="p-info"><b>{p.name}</b>{p.desc && <small>{p.desc}</small>}</div><IconExternalLink size={14} className="p-arr" /></a>)}</div></section>
 
   const note = tv
     ? pickActiveTvNote(notes, nowMs)
     : (notes.length ? notes[Math.floor(nowMs / 10000) % notes.length] : null)
 
   // ---- Visszaszámláló kártyák ----
-  // Téli szünet visszaszámláló (december 18-ig, a napi órarend mellett)
-  const winterStarted = nowMs >= winterEndMs || z.date > WINTER_BREAK_DATE
-  const winterBreak = {
-    started: winterStarted,
-    isLastDay: !winterStarted && winterIsLastDayCandidate,
-    schoolDaysLeft: winterStarted ? 0 : winterSchoolDaysLeft,
-    hoursLeft: winterStarted ? 0 : Math.max(0, Math.ceil((winterEndMs - nowMs) / 3600000)),
-  }
   const evCard = (e: any, i: number) => {
     const st = resolveEventStyle(e.title, e.kind)
     const d = Math.floor(e.left / 86400), h = Math.floor((e.left % 86400) / 3600), m = Math.floor((e.left % 3600) / 60), sec = e.left % 60
@@ -1460,21 +1424,8 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
             else e.currentTarget.style.display = 'none'
           }}
         />
-        {showBrandHoliday && <SantaHatSvg />}
       </span>
-      <span className="brand-word">
-        {showBrandHoliday && APP_NAME.endsWith('l') ? (
-          <>
-            {APP_NAME.slice(0, -1)}
-            <span className="brand-stocking-letter">
-              {APP_NAME.slice(-1)}
-              <ChristmasStockingSvg />
-            </span>
-          </>
-        ) : (
-          APP_NAME
-        )}
-      </span>
+      <span className="brand-word">{APP_NAME}</span>
     </>
   )
 
@@ -1488,7 +1439,6 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               <div className="tv-hdr-left">
                 <span className="brand">
                   {brandLogoContent}
-                  {advent.litCandles > 0 && <AdventWreathIcon litCount={advent.litCandles} size="sm" />}
                 </span>
                 <div className="date">{dateText}</div>
                 {wx && (
@@ -1520,7 +1470,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
           {maintPrepBanner}
           {maintOverlay}
           {maintBypassPill}
-          {fx && <Fx phase={s.phase} bellKey={key} elapsed={s.elapsed} day={z.date} tv={tv} wx={wx?.c} night={isNight} sound={false} festiveSnow={advent.state.snowEnabled && !potato} />}
+          {fx && <Fx phase={s.phase} bellKey={key} elapsed={s.elapsed} day={z.date} tv={tv} wx={wx?.c} night={isNight} sound={false} festiveSnow={false} />}
           {isNewYearWindow && (
             <Suspense fallback={null}>
               <NewYearEffect date={z.date} secs={z.secs} tv={tv} enabled={fx && !potato} sound={false} preview={nyePreviewActive} />
@@ -1532,17 +1482,11 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
 
     return (
       <>
-        {showXmasAfterDec5 && (
-          <Suspense fallback={null}>
-            <PeekingSantaBg enabled={showXmasAfterDec5} fastPreview={xmasPreviewActive} />
-          </Suspense>
-        )}
         <main className={`tv${isUpdating ? ' is-updating' : ''}`}>
           <header className="tv-hdr">
             <div className="tv-hdr-left">
               <span className="brand">
                 {brandLogoContent}
-                {advent.litCandles > 0 && <AdventWreathIcon litCount={advent.litCandles} size="sm" />}
               </span>
               <div className="date">{dateText}</div>
               {wx && (
@@ -1573,10 +1517,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
 
           <div className="tv-main">
             <section className={`panel now ${s.phase}${lastMinuteGlow ? ' vip-last-min' : ''}`}>
-              <Ring s={s} lastMin={lastMinuteGlow} christmas={isXmasSkin} />
-              {isXmasSkin && (s.phase === 'lesson' || s.phase === 'break' || s.phase === 'before') && (
-                <div className="xmas-bar" aria-hidden="true"><i style={{ width: `${Math.round(s.progress * 100)}%` }} /></div>
-              )}
+              <Ring s={s} lastMin={lastMinuteGlow} />
               {data.settings.tv_show_next && (
                 pv && first
                   ? <NextDay label={pvWeekdayLabel} time={fmtHM(first.start_time)} until={until} />
@@ -1603,7 +1544,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                   )}
                   <div className="tv-subgrid">
                     {!vid && lunchBox}
-                    <VibePanel counts={vibeCounts} onSend={sendVibe} cooldown={vibeCooldown} tv christmas={isFestiveVibes} />
+                    <VibePanel counts={vibeCounts} onSend={sendVibe} cooldown={vibeCooldown} tv />
                     <Jukebox schoolId={data.id} day={z.date} breakKey={curJukeboxBreakKey} tv playedIds={musicSync.startedWishIds} nowPlayingId={musicSync.nowPlayingWishId} />
                     {tvInfoCard}
                   </div>
@@ -1615,7 +1556,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                   {restBox || (events[0] && evCard(events[0], 0))}
                   <div className="tv-subgrid">
                     {offCard}
-                    <VibePanel counts={vibeCounts} onSend={sendVibe} cooldown={vibeCooldown} tv christmas={isFestiveVibes} />
+                    <VibePanel counts={vibeCounts} onSend={sendVibe} cooldown={vibeCooldown} tv />
                     <Jukebox schoolId={data.id} day={z.date} breakKey={curJukeboxBreakKey} tv playedIds={musicSync.startedWishIds} nowPlayingId={musicSync.nowPlayingWishId} />
                     {tvInfoCard}
                   </div>
@@ -1654,11 +1595,6 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
 
           {overlay}
         </main>
-        {showXmasAfterDec5 && (
-          <Suspense fallback={null}>
-            <FlyingSleighTop enabled={showXmasAfterDec5} fastPreview={xmasPreviewActive} />
-          </Suspense>
-        )}
         {autoUpdate.countdownSec !== null && (
         <div className="auto-update-banner" role="status" aria-live="polite">
           <span>🔄 Új SuliBell verzió érkezett – frissítés {autoUpdate.countdownSec} mp múlva…</span>
@@ -1673,7 +1609,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
       {maintOverlay}
       {maintBypassPill}
         {!effectivePotato && <VibeOverlay floats={vibeFloats} />}
-        {fx && <Fx phase={s.phase} bellKey={key} elapsed={s.elapsed} day={z.date} tv={tv} wx={wx?.c} night={isNight} sound={!!data.settings.sound_enabled && audioOn} festiveSnow={effectiveSnow} />}
+        {fx && <Fx phase={s.phase} bellKey={key} elapsed={s.elapsed} day={z.date} tv={tv} wx={wx?.c} night={isNight} sound={!!data.settings.sound_enabled && audioOn} festiveSnow={false} />}
         <Celebrate enabled={fx} sound={!!data.settings.sound_enabled && audioOn} phase={s.phase} elapsed={s.elapsed} day={z.date} awayDays={awayDays} events={events} allowEasterEggs={false} />
         {isNewYearWindow && (
           <Suspense fallback={null}>
@@ -1689,19 +1625,14 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
   // ==================== NORMÁL (BENTO DASHBOARD) NÉZET ====================
   return (
     <>
-      {showXmasAfterDec5 && (
-        <Suspense fallback={null}>
-          <PeekingSantaBg enabled={showXmasAfterDec5} fastPreview={xmasPreviewActive} />
-        </Suspense>
-      )}
       <main className={`bento-app${isUpdating ? ' is-updating' : ''}`}>
         <header className="bento-hdr">
           <div className="hdr-brand-col">
             <span className="brand">
               {brandLogoContent}
               {advent.unlocked.hasSurvivorBadge && (
-                <span className="survivor-pill" title="2026. dec. 24. — Exkluzív adventi jelvény">
-                  🏅 Téli Túlélő ’26
+                <span className="survivor-pill" title="2026. dec. 24. — Téli Túlélő jelvény">
+                  Téli Túlélő ’26
                 </span>
               )}
             </span>
@@ -1709,9 +1640,8 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               <div className="date">{dateText}</div>
               {wx && (
                 <div className="wx">
-                  <span>{WX(wx.c, isNight)[0]}</span>
                   <b>{wx.t}°C, {WX(wx.c, isNight)[1]}</b>
-                  <small>{data.settings.weather_city} ({wx.min}–{wx.max}°C, 💧{wx.p}%)</small>
+                  <small>{data.settings.weather_city} ({wx.min}–{wx.max}°C • csap. {wx.p}%)</small>
                 </div>
               )}
             </div>
@@ -1720,86 +1650,144 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
           <HeaderClock text={hms(z.secs)} />
 
           <div className="tools">
-            {offline && <span className="pill">Offline mód</span>}
-            {data.settings.sound_enabled && (
-              <button className={muted ? 'cta' : ''} onClick={toggleMute}>{muted ? '🔊 Hang bekapcsolása' : '🔇 Hang letiltása'}</button>
-            )}
-            <button className={hasMySchedule ? 'on' : ''} onClick={() => setMyModalOpen(true)} title="Saját tantárgyak és termek beállítása">📚 Saját óráim</button>
-            <NotifyButton schoolId={data.id} />
-            {data.settings.particles !== false && (
-              <button className={fxOn && !potato ? 'on' : ''} onClick={() => { const v = !fxOn; localStorage.setItem('fx', v ? '1' : '0'); setFxOn(v) }} title="Háttéreffektek">✨</button>
-            )}
-            <button type="button" className={`potato-btn${potato ? ' on' : ''}`} onClick={togglePotato} title={potato ? 'Potato / Ratyi PC mód kikapcsolása' : 'Potato / Ratyi PC mód: minden nehéz effekt, átlátszóság és animáció kikapcsolása a maximális sebességért'}>🥔 {potato ? 'Potato: BE' : 'Potato PC'}</button>
-            <button
-              type="button"
-              className={`adv-hdr-btn${advent.availableCount > 0 ? ' has-new' : ''}${advent.activeTheme !== 'off' ? ' on' : ''}`}
-              onClick={() => setAdventModal({ open: true, tab: 'calendar' })}
-              title={`Adventi Kalendárium (Nov. 29. – Dec. 24.) • ${advent.litCandles}/4 gyertya ég`}
-            >
-              <span aria-hidden="true">🎁</span>
-              <span>Advent</span>
-              <AdventWreathIcon litCount={advent.litCandles} size="sm" />
-              {advent.availableCount > 0 && <b className="adv-dot">{advent.availableCount}</b>}
-            </button>
-            {data.settings.particles !== false && !potato && (
-              <button
-                type="button"
-                className={`snow-hdr-btn${advent.state.snowEnabled ? ' on' : ''}`}
-                onClick={() => handleToggleSnow()}
-                title={advent.state.snowEnabled ? 'Hóesés effekt kikapcsolása' : 'Hóesés háttéreffekt bekapcsolása'}
-                aria-label="Hóesés háttéreffekt kapcsolása"
-              >
-                ❄️
-              </button>
-            )}
-            <button
-              type="button"
-              className={`layout-btn${layoutMode === 'tabbed' ? ' on' : ''}`}
-              onClick={toggleLayoutMode}
-              title={
-                layoutMode === 'tabbed'
-                  ? 'Visszaváltás a klasszikus, egyoldalas nézetre (elmentve a böngészőben)'
-                  : 'Váltás a gyorsabb, többmenüs nézetre (elmentve a böngészőben)'
-              }
-            >
-              {layoutMode === 'tabbed' ? '🧩 Sima nézet' : '📑 Menüs nézet'}
-            </button>
-            <button onClick={() => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; localStorage.setItem('theme', t); setTheme(t) }}>Téma</button>
+            {offline && <span className="hdr-status-text">Offline</span>}
             {effectiveChampTier && (
               <span
                 className={`champ-badge hdr ${effectiveChampTier}`}
-                title={effectiveChampTier === 'monthly' ? 'Aktív Havi Nagy Győztes jutalomkeret' : 'Aktív Heti Nagy Győztes jutalomkeret'}
+                title={effectiveChampTier === 'monthly' ? 'Aktív Havi Győztes keret' : 'Aktív Heti Győztes keret'}
               >
-                {effectiveChampTier === 'monthly' ? '💎 Havi Bajnok' : '🏆 Heti Bajnok'}
+                <IconTrophy size={14} />
+                {effectiveChampTier === 'monthly' ? 'Havi bajnok' : 'Heti bajnok'}
               </span>
             )}
-            {profile.hasStaffAccess && (
+            {data.settings.sound_enabled && (
               <button
                 type="button"
-                className="staff-hdr-btn"
-                onClick={() => setQuickAdminOpen(true)}
-                title={profile.isAdmin ? 'Admin Gyorsmenü megnyitása' : 'Moderátor gyorsmenü megnyitása'}
+                className={`hdr-btn${!muted ? ' on' : ''}`}
+                onClick={toggleMute}
+                aria-label={muted ? 'Hang bekapcsolása' : 'Hang kikapcsolása'}
+                title={muted ? 'Hang bekapcsolása' : 'Hang kikapcsolása'}
               >
-                {profile.isAdmin ? '🛡️ Admin' : '⚔️ Moderátor'}
+                {muted ? <IconVolumeOff size={16} /> : <IconVolumeOn size={16} />}
+                <span>{muted ? 'Néma' : 'Hang'}</span>
               </button>
             )}
             <button
               type="button"
-              className={`profile-hdr-btn${profile.valid ? ' on' : ''}`}
-              onClick={() => setProfileModalOpen(true)}
-              title={profile.valid ? `Játékosprofil: ${profile.cleanName} (kattints a módosításhoz)` : 'Központi játékosprofil beállítása'}
+              className={`hdr-btn${hasMySchedule ? ' on' : ''}`}
+              onClick={() => setMyModalOpen(true)}
+              title="Saját tantárgyak és termek beállítása"
             >
-              {profile.valid ? `👤 ${profile.cleanName}` : '👤 Név megadása'}
+              <IconBook size={16} />
+              <span>Óráim</span>
             </button>
+            {profile.hasStaffAccess && (
+              <button
+                type="button"
+                className="hdr-btn staff-hdr-btn"
+                onClick={() => setQuickAdminOpen(true)}
+                title={profile.isAdmin ? 'Admin gyorsmenü' : 'Moderátor gyorsmenü'}
+              >
+                {profile.isAdmin ? <IconShield size={16} /> : <IconSwords size={16} />}
+                <span>{profile.isAdmin ? 'Admin' : 'Moderátor'}</span>
+              </button>
+            )}
             <button
               type="button"
-              className={`vip-hdr-btn${vip.status.active ? ' on' : ''}`}
-              onClick={openVipCode}
-              title={vip.status.active ? 'VIP Extrák & Támogatók fala' : 'VIP kód feloldása & Támogatók fala'}
-              aria-label={vip.status.active ? 'VIP Extrák megnyitása' : 'VIP feloldás megnyitása'}
+              className={`hdr-btn profile-hdr-btn${profile.valid ? ' on' : ''}`}
+              onClick={() => setProfileModalOpen(true)}
+              title={profile.valid ? `Játékosprofil: ${profile.cleanName}` : 'Játékosprofil beállítása'}
             >
-              {vip.status.active ? '👑' : '🔑'}
+              <IconUser size={16} />
+              <span>{profile.valid ? profile.cleanName : 'Profil'}</span>
             </button>
+            <div className="hdr-settings-wrap" ref={settingsRef}>
+              <button
+                type="button"
+                className={`hdr-btn settings-trigger${settingsOpen ? ' on' : ''}`}
+                onClick={() => setSettingsOpen(o => !o)}
+                aria-expanded={settingsOpen}
+                aria-haspopup="menu"
+                aria-label="Beállítások"
+                title="Beállítások"
+              >
+                <IconSliders size={16} />
+              </button>
+              {settingsOpen && (
+                <div className="hdr-settings-menu" role="menu" aria-label="Beállítások">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="hdr-menu-item"
+                    onClick={() => {
+                      const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
+                      localStorage.setItem('theme', t)
+                      setTheme(t)
+                    }}
+                  >
+                    {theme === 'light' || document.documentElement.dataset.theme === 'light' ? <IconSun size={16} /> : <IconMoon size={16} />}
+                    <span>Téma</span>
+                    <small>{document.documentElement.dataset.theme === 'light' ? 'Világos' : 'Sötét'}</small>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="hdr-menu-item"
+                    onClick={() => {
+                      toggleLayoutMode()
+                      setSettingsOpen(false)
+                    }}
+                  >
+                    {layoutMode === 'tabbed' ? <IconLayoutGrid size={16} /> : <IconPanelTop size={16} />}
+                    <span>Elrendezés</span>
+                    <small>{layoutMode === 'tabbed' ? 'Menüs' : 'Klasszikus'}</small>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={`hdr-menu-item${potato ? ' is-active' : ''}`}
+                    onClick={togglePotato}
+                  >
+                    <IconCpu size={16} />
+                    <span>Takarék mód</span>
+                    <small>{potato ? 'Be' : 'Ki'}</small>
+                  </button>
+                  {data.settings.particles !== false && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className={`hdr-menu-item${fxOn && !potato ? ' is-active' : ''}`}
+                      onClick={() => {
+                        const v = !fxOn
+                        localStorage.setItem('fx', v ? '1' : '0')
+                        setFxOn(v)
+                      }}
+                    >
+                      <IconSparkles size={16} />
+                      <span>Háttéreffektek</span>
+                      <small>{fxOn && !potato ? 'Be' : 'Ki'}</small>
+                    </button>
+                  )}
+                  <div className="hdr-menu-sep" role="separator" />
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className={`hdr-menu-item${vip.status.active ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setSettingsOpen(false)
+                      openVipCode()
+                    }}
+                  >
+                    {vip.status.active ? <IconCrown size={16} /> : <IconKey size={16} />}
+                    <span>{vip.status.active ? 'VIP extrák' : 'VIP kód'}</span>
+                    <small>{vip.status.active ? 'Aktív' : ''}</small>
+                  </button>
+                  <div className="hdr-menu-notify">
+                    <NotifyButton schoolId={data.id} />
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
@@ -1818,14 +1806,11 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                       onClick={zenAnim.openFocus}
                       title="Teljes képernyős, zavaró panelektől mentes Zen óra megnyitása"
                     >
-                      🧘 Zen óra{sandbox && !betaLiveIds.has('zen-clock-mode') ? ' • BÉTA' : ''}
+                      <IconZen size={14} /> Zen óra{sandbox && !betaLiveIds.has('zen-clock-mode') ? ' • Béta' : ''}
                     </button>
                   )}
                 </div>
-                <Ring s={s} my={myCur} lastMin={lastMinuteGlow} christmas={isXmasSkin} />
-                {isXmasSkin && (s.phase === 'lesson' || s.phase === 'break' || s.phase === 'before') && (
-                  <div className="xmas-bar" aria-hidden="true"><i style={{ width: `${Math.round(s.progress * 100)}%` }} /></div>
-                )}
+                <Ring s={s} my={myCur} lastMin={lastMinuteGlow} />
                 {pv && first
                   ? <NextDay label={pvWeekdayLabel} time={fmtHM(first.start_time)} until={until} />
                   : <Next s={s} secs={z.secs} my={myNext} />}
@@ -1834,6 +1819,9 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                 {stats && <div className="hero-stats">{stats}</div>}
                 {bells}
               </section>
+              {!isUpdating && !overlay && !gameFocusActive && !vipModal.open && !myModalOpen && !profileModalOpen && (
+                <ScrollCue layoutKey={`${layoutMode}:${activeTab}`} />
+              )}
             </div>
 
             {/* 2. OSZLOP (KÖZÉP): Mai napirend, változások, szüneti zene / pihenő mód, heti áttekintés */}
@@ -1841,15 +1829,6 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               {changesBox}
               {vid}
               {restBox}
-
-              <WinterBreakStrip
-                serverDate={advent.serverDate}
-                schoolDaysLeft={winterBreak.schoolDaysLeft}
-                hoursLeft={winterBreak.hoursLeft}
-                isLastDay={winterBreak.isLastDay}
-                started={winterBreak.started}
-                onOpenAdvent={openAdventCalendar}
-              />
 
               {L.length > 0 && (
                 <section className="panel board">
@@ -1859,7 +1838,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                       <h2>{tl.name}</h2>
                     </div>
                     <button type="button" className="my-btn" onClick={() => setMyModalOpen(true)}>
-                      ✏️ {hasMySchedule ? 'Óráim szerkesztése' : 'Saját órák megadása'}
+                      <IconPencil size={14} /> {hasMySchedule ? 'Óráim szerkesztése' : 'Saját órák megadása'}
                     </button>
                   </div>
                   <p className="meta">
@@ -1880,7 +1859,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                             <div className="l-main">
                               <b>{custom.title}</b>
                               {custom.sub && <small className="l-orig">{custom.sub}</small>}
-                              {custom.room && <span className="room-pill">📍 {fmtRoom(custom.room)}</span>}
+                              {custom.room && <span className="room-pill"><IconMapPin size={12} /> {fmtRoom(custom.room)}</span>}
                             </div>
                             <span className="t">{fmtHM(l.start_time)} – {fmtHM(l.end_time)}</span>
                             <span className="chip">{CHIP[cls] ?? (custom.isFree ? 'elmarad' : '')}</span>
@@ -1961,17 +1940,17 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
             {/* 3. OSZLOP (JOBB): Ko-fi Támogatás, Élő Hangulatfal, Zenegép, Mini-Aréna, Szavazás */}
             <div className="dash-col col-side">
               {kofiBox}
-              <VibePanel counts={vibeCounts} onSend={sendVibe} cooldown={vibeCooldown} christmas={isFestiveVibes} />
+              <VibePanel counts={vibeCounts} onSend={sendVibe} cooldown={vibeCooldown} />
               <PlayerProfileCard schoolId={data.id} compact />
 
-              <Jukebox schoolId={data.id} day={z.date} breakKey={curJukeboxBreakKey} sound={!!data.settings.sound_enabled && audioOn} christmas={isXmasSkin} playedIds={musicSync.startedWishIds} nowPlayingId={musicSync.nowPlayingWishId} djNow={djNow} />
+              <Jukebox schoolId={data.id} day={z.date} breakKey={curJukeboxBreakKey} sound={!!data.settings.sound_enabled && audioOn} playedIds={musicSync.startedWishIds} nowPlayingId={musicSync.nowPlayingWishId} djNow={djNow} />
 
               <Suspense fallback={null}>
                 <Arena schoolId={data.id} day={z.date} phase={s.phase} breakKey={curBreakKey} breakTotalSec={breakTotalSec} sound={!!data.settings.sound_enabled && audioOn} />
               </Suspense>
 
               <a className="panel gamestore-home-cta" href="/jatektar">
-                <span>🕹️</span>
+                <IconGamepad size={20} />
                 <div>
                   <b>SuliBell Játéktár</b>
                   <small>Nagyobb PC-s és mobilos játékok külön oldalakon →</small>
@@ -1993,7 +1972,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
             aria-current={activeTab === 'home' ? 'page' : undefined}
             onClick={() => navigateTab('home')}
           >
-            <span className="nav-ico" aria-hidden="true">⏱️</span>
+            <IconTimer size={16} className="nav-ico" />
             <span>Főoldal</span>
           </button>
           <button
@@ -2002,7 +1981,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
             aria-current={activeTab === 'schedule' ? 'page' : undefined}
             onClick={() => navigateTab('schedule')}
           >
-            <span className="nav-ico" aria-hidden="true">📅</span>
+            <IconCalendar size={16} className="nav-ico" />
             <span>Órarend</span>
             {chgs.length > 0 && <b className="nav-badge warn">{chgs.length}</b>}
           </button>
@@ -2012,7 +1991,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
             aria-current={activeTab === 'games' ? 'page' : undefined}
             onClick={() => navigateTab('games')}
           >
-            <span className="nav-ico" aria-hidden="true">🎮</span>
+            <IconGamepad size={16} className="nav-ico" />
             <span>Játékok</span>
             {(s.phase === 'break' || s.phase === 'closed') && (
               <b className="nav-badge live">{s.phase === 'closed' ? 'Pihi' : 'Szünet'}</b>
@@ -2024,9 +2003,9 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
             aria-current={activeTab === 'media' ? 'page' : undefined}
             onClick={() => navigateTab('media')}
           >
-            <span className="nav-ico" aria-hidden="true">🎵</span>
+            <IconMusic size={16} className="nav-ico" />
             <span>Zenegép</span>
-            {s.phase === 'break' && <b className="nav-badge live">ÉLŐ</b>}
+            {s.phase === 'break' && <b className="nav-badge live">Élő</b>}
           </button>
         </nav>
 
@@ -2067,14 +2046,11 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                       onClick={zenAnim.openFocus}
                       title="Teljes képernyős, zavaró panelektől mentes Zen óra megnyitása"
                     >
-                      🧘 Zen óra{sandbox && !betaLiveIds.has('zen-clock-mode') ? ' • BÉTA' : ''}
+                      <IconZen size={14} /> Zen óra{sandbox && !betaLiveIds.has('zen-clock-mode') ? ' • Béta' : ''}
                     </button>
                   )}
                 </div>
-                <Ring s={s} my={myCur} lastMin={lastMinuteGlow} christmas={isXmasSkin} />
-                {isXmasSkin && (s.phase === 'lesson' || s.phase === 'break' || s.phase === 'before') && (
-                  <div className="xmas-bar" aria-hidden="true"><i style={{ width: `${Math.round(s.progress * 100)}%` }} /></div>
-                )}
+                <Ring s={s} my={myCur} lastMin={lastMinuteGlow} />
                 {pv && first
                   ? <NextDay label={pvWeekdayLabel} time={fmtHM(first.start_time)} until={until} />
                   : <Next s={s} secs={z.secs} my={myNext} />}
@@ -2083,18 +2059,12 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                 {stats && <div className="hero-stats">{stats}</div>}
                 {bells}
               </section>
+              {!isUpdating && !overlay && !gameFocusActive && !vipModal.open && !myModalOpen && !profileModalOpen && (
+                <ScrollCue layoutKey={`${layoutMode}:${activeTab}`} />
+              )}
             </div>
 
             <div className="dash-col col-home-side">
-              <WinterBreakStrip
-                serverDate={advent.serverDate}
-                schoolDaysLeft={winterBreak.schoolDaysLeft}
-                hoursLeft={winterBreak.hoursLeft}
-                isLastDay={winterBreak.isLastDay}
-                started={winterBreak.started}
-                onOpenAdvent={openAdventCalendar}
-              />
-
               {changesBox}
               {lunchBox}
 
@@ -2138,7 +2108,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               {kofiBox}
 
               {/* Élő Hangulat- és Reakciófal a főoldalon */}
-              <VibePanel counts={vibeCounts} onSend={sendVibe} cooldown={vibeCooldown} christmas={isFestiveVibes} />
+              <VibePanel counts={vibeCounts} onSend={sendVibe} cooldown={vibeCooldown} />
 
               {/* A nap gondolata / érdekesség a főoldalon */}
               <Daily day={z.date} />
@@ -2161,34 +2131,34 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               <Suspense fallback={null}><FeedbackPanel /></Suspense>
 
               <section className="panel quick-nav-card">
-                <div className="tag" style={{ marginBottom: 8 }}>🚀 Gyors ugrás más menükre</div>
+                <div className="tag" style={{ marginBottom: 8 }}>Gyors ugrás</div>
                 <div className="quick-nav-btns">
                   <button type="button" onClick={() => navigateTab('schedule')}>
-                    <span>📅</span>
+                    <IconCalendar size={18} />
                     <div>
-                      <b>Órarend &amp; Naptár</b>
-                      <small>{L.length > 0 ? `${L.length} óra • vízszintes órarend & heti rend` : 'Vízszintes heti naptár'}</small>
+                      <b>Órarend és naptár</b>
+                      <small>{L.length > 0 ? `${L.length} óra • vízszintes órarend és heti rend` : 'Vízszintes heti naptár'}</small>
                     </div>
                     <i>→</i>
                   </button>
                   <button type="button" onClick={() => navigateTab('games')}>
-                    <span>🎮</span>
+                    <IconGamepad size={18} />
                     <div>
-                      <b>Játékok &amp; Szavazás</b>
-                      <small>{s.phase === 'closed' ? 'Snake / ünnepi játék + Mini-Aréna' : 'Szüneti Mini-Aréna & Szavazás'}</small>
+                      <b>Játékok és szavazás</b>
+                      <small>{s.phase === 'closed' ? 'Ünnepi játék és Mini-Aréna' : 'Szüneti Mini-Aréna és szavazás'}</small>
                     </div>
                     <i>→</i>
                   </button>
                   <button type="button" onClick={() => navigateTab('media')}>
-                    <span>🎵</span>
+                    <IconMusic size={18} />
                     <div>
-                      <b>Szüneti Zenegép</b>
-                      <small>{s.phase === 'break' ? 'Szünet van — nyisd meg a lejátszót!' : 'Kívánságlista & szavazás'}</small>
+                      <b>Szüneti zenegép</b>
+                      <small>{s.phase === 'break' ? 'Szünet van — nyisd meg a lejátszót' : 'Kívánságlista és szavazás'}</small>
                     </div>
                     <i>→</i>
                   </button>
                   <a className="quick-nav-link" href="/jatektar">
-                    <span>🕹️</span>
+                    <IconGamepad size={18} />
                     <div>
                       <b>SuliBell Játéktár</b>
                       <small>Nagyobb PC-s és mobilos játékok külön oldalakon</small>
@@ -2204,15 +2174,6 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
         {/* 2. MENÜ: VÍZSZINTES ÓRAREND & NAPTÁR */}
         {activeTab === 'schedule' && (
           <div className="page-schedule-h">
-            <WinterBreakStrip
-              serverDate={advent.serverDate}
-              schoolDaysLeft={winterBreak.schoolDaysLeft}
-              hoursLeft={winterBreak.hoursLeft}
-              isLastDay={winterBreak.isLastDay}
-              started={winterBreak.started}
-              onOpenAdvent={openAdventCalendar}
-            />
-
             {changesBox}
 
             {L.length > 0 && (
@@ -2248,7 +2209,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                           <div className="l-main">
                             <b>{custom.title}</b>
                             {custom.sub && <small className="l-orig">{custom.sub}</small>}
-                            {custom.room && <span className="room-pill">📍 {fmtRoom(custom.room)}</span>}
+                            {custom.room && <span className="room-pill"><IconMapPin size={12} /> {fmtRoom(custom.room)}</span>}
                           </div>
                         </li>
                         {gap > 0 && (
@@ -2315,7 +2276,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               audioUnlocked={ctxOn}
               waitForBell={bellRinging || bellPendingTransition}
               liveSync={!sandbox}
-              christmas={isXmasSkin}
+              christmas={false}
               extraRadioTracks={customRadio}
               djNow={djNow}
               isDj={profile.isDj}
@@ -2401,32 +2362,6 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
             />
           </Suspense>
         )}
-        {adventModal.open && (
-          <Suspense fallback={null}>
-            <AdventModal
-              open={adventModal.open}
-              initialTab={adventModal.tab}
-              onClose={() => setAdventModal(prev => ({ ...prev, open: false }))}
-              state={advent.state}
-              unlocked={advent.unlocked}
-              activeTheme={advent.activeTheme}
-              santaFrameActive={advent.santaFrameActive}
-              effectiveBell={advent.effectiveBell}
-              serverDate={advent.serverDate}
-              serverSynced={advent.serverSynced}
-              litCandles={advent.litCandles}
-              potato={potato}
-              muted={muted}
-              customBellUrl={data.settings.bell_sound_url}
-              onOpenDoor={advent.openDoor}
-              onSetThemeMode={handleSetHolidayTheme}
-              onToggleSnow={handleToggleSnow}
-              onToggleSantaFrame={advent.toggleSantaFrame}
-              onToggleSnakeSkin={advent.toggleSnakeSkin}
-              onSetHolidayBell={advent.setHolidayBell}
-            />
-          </Suspense>
-        )}
         {myModalOpen && (
           <Suspense fallback={null}>
             <MyScheduleModal
@@ -2467,11 +2402,6 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
         )}
         {overlay}
       </main>
-      {showXmasAfterDec5 && (
-        <Suspense fallback={null}>
-          <FlyingSleighTop enabled={showXmasAfterDec5} fastPreview={xmasPreviewActive} />
-        </Suspense>
-      )}
       {autoUpdate.countdownSec !== null && (
         <div className="auto-update-banner" role="status" aria-live="polite">
           <span>🔄 Új SuliBell verzió érkezett – frissítés {autoUpdate.countdownSec} mp múlva…</span>
@@ -2505,8 +2435,8 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               title={zenAnim.isCompactFocus ? 'Húzd az ablak mozgatásához (dupla kattintás: nagy méret)' : undefined}
             >
               <div className="game-focus-title">
-                <span>🧘 Zen Óra Fókusz</span>
-                <small className="game-focus-pill">⚡ Fókusz mód • 🕒 {hms(z.secs)} • háttér elrejtve</small>
+                <span className="inline-ico-lbl"><IconZen size={16} /> Zen óra</span>
+                <small className="game-focus-pill">Fókusz mód • {hms(z.secs)}</small>
               </div>
               <div className="game-focus-actions">
                 {zenAnim.canToggleSize && (
@@ -2516,11 +2446,11 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
                     onClick={zenAnim.toggleFocusSize}
                     title={zenAnim.isCompactFocus ? 'Nagy, teljes képernyős fókusz nézet' : 'Kompakt, kis ablakos fókusz nézet'}
                   >
-                    {zenAnim.isCompactFocus ? '⛶ Nagy' : '🗗 Kicsi'}
+                    {zenAnim.isCompactFocus ? <><IconMaximize size={14} /> Nagy</> : <><IconMinimize size={14} /> Kicsi</>}
                   </button>
                 )}
                 <button type="button" className="game-focus-close" onClick={zenAnim.closeFocus}>
-                  ✕ Kilépés
+                  <IconX size={14} /> Kilépés
                 </button>
               </div>
             </div>
@@ -2528,7 +2458,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
               className={`zen-clock-body ${s.phase}`}
               onPointerDown={zenAnim.isCompactFocus ? zenAnim.onDragPointerDown : undefined}
             >
-              <Ring s={s} my={myCur} lastMin={lastMinuteGlow} christmas={isXmasSkin} />
+              <Ring s={s} my={myCur} lastMin={lastMinuteGlow} />
               {pv && first
                 ? <NextDay label={pvWeekdayLabel} time={fmtHM(first.start_time)} until={until} />
                 : <Next s={s} secs={z.secs} my={myNext} />}
@@ -2539,7 +2469,7 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
         document.body
       )}
       {!effectivePotato && !gameFocusActive && (layoutMode === 'classic' || activeTab === 'home') && <VibeOverlay floats={vibeFloats} />}
-      {fx && <Fx phase={s.phase} bellKey={key} elapsed={s.elapsed} day={z.date} tv={tv} wx={wx?.c} night={isNight} sound={!!data.settings.sound_enabled && audioOn} festiveSnow={effectiveSnow} />}
+      {fx && <Fx phase={s.phase} bellKey={key} elapsed={s.elapsed} day={z.date} tv={tv} wx={wx?.c} night={isNight} sound={!!data.settings.sound_enabled && audioOn} festiveSnow={false} />}
       <Celebrate enabled={fx} sound={!!data.settings.sound_enabled && audioOn} phase={s.phase} elapsed={s.elapsed} day={z.date} awayDays={awayDays} events={events} />
       {isNewYearWindow && (
         <Suspense fallback={null}>
@@ -2568,9 +2498,6 @@ export default function App({ sandbox }: { sandbox?: boolean } = {}) {
             </div>
           </div>
         </div>
-      )}
-      {!isUpdating && !overlay && !gameFocusActive && !adventModal.open && !vipModal.open && !myModalOpen && !profileModalOpen && (
-        <ScrollCue layoutKey={`${layoutMode}:${activeTab}`} />
       )}
     </>
   )

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as PE } from 'react'
-import { ACCOUNT_SYNC_EVENT, isEffectiveAllUnlocked, recordBestScore } from './lib/accountSync'
+import { IconMaximize, IconMinimize, IconX } from './components/Icons'
+import { ACCOUNT_SYNC_EVENT, recordBestScore } from './lib/accountSync'
 import { calcSnakePoints, SNAKE_PTS_PER_APPLE } from './lib/arenaScore'
 import { botDir, drawSnakeBoard, newGame, step, type G, type P, type SnakeSkin } from './lib/snake'
-import { getAdventUnlocked, loadAdventState, saveAdventState } from './lib/advent'
 import type { ChampionTier } from './lib/champions'
 import { useAnimatedGameFocus } from './lib/gameFocus'
 import { focusPlayerProfile, usePlayerProfile } from './lib/usePlayerProfile'
@@ -96,33 +96,21 @@ export default function SnakeGame({
   const [diff, setDiff] = useState<SnakeDiff>(diffGet)
   const diffRef = useRef(diff)
   diffRef.current = diff
-  const [xmasUnlocked, setXmasUnlocked] = useState(() => isEffectiveAllUnlocked() || getAdventUnlocked(loadAdventState().openedDays).hasSnakeSkin)
-  const [xmasEnabled, setXmasEnabled] = useState(() => loadAdventState().snakeSkinEnabled)
   const [champPref, setChampPref] = useState<boolean>(loadChampSkinPref)
 
-  const skin: SnakeSkin =
-    championTier && champPref
-      ? 'champion'
-      : xmasUnlocked && xmasEnabled
-        ? 'christmas'
-        : 'neon'
+  const skin: SnakeSkin = championTier && champPref ? 'champion' : 'neon'
   const skinRef = useRef<SnakeSkin>(skin)
   skinRef.current = skin
 
   useEffect(() => {
     const syncSkin = () => {
-      const st = loadAdventState()
-      setXmasUnlocked(isEffectiveAllUnlocked() || getAdventUnlocked(st.openedDays).hasSnakeSkin)
-      setXmasEnabled(st.snakeSkinEnabled)
       setChampPref(loadChampSkinPref())
       setBest(bestGet())
     }
-    window.addEventListener('sulibell:advent-change', syncSkin)
     window.addEventListener('sulibell:champion-change', syncSkin)
     window.addEventListener(ACCOUNT_SYNC_EVENT, syncSkin)
     window.addEventListener('storage', syncSkin)
     return () => {
-      window.removeEventListener('sulibell:advent-change', syncSkin)
       window.removeEventListener('sulibell:champion-change', syncSkin)
       window.removeEventListener(ACCOUNT_SYNC_EVENT, syncSkin)
       window.removeEventListener('storage', syncSkin)
@@ -139,13 +127,6 @@ export default function SnakeGame({
     if (championTier) {
       setChampPref(false)
       try { localStorage.setItem(CHAMP_SKIN_KEY, '0') } catch { /* ignore */ }
-    }
-    if (target === 'christmas' && xmasUnlocked) {
-      setXmasEnabled(true)
-      saveAdventState({ ...loadAdventState(), snakeSkinEnabled: true })
-    } else {
-      setXmasEnabled(false)
-      saveAdventState({ ...loadAdventState(), snakeSkinEnabled: false })
     }
   }
 
@@ -377,8 +358,8 @@ export default function SnakeGame({
               title={isCompactFocus ? 'Húzd a fejlécet az ablak mozgatásához' : undefined}
             >
               <div className="game-focus-title">
-                <span>🐍 Neon Snake</span>
-                <small className="game-focus-pill">⚡ Fókusz mód • háttér-animációk szünetelve</small>
+                <span>🐍 Snake</span>
+                <small className="game-focus-pill">Fókusz mód • háttér-animációk szünetelve</small>
               </div>
               <div className="game-focus-actions">
                 {canToggleSize && (
@@ -388,11 +369,11 @@ export default function SnakeGame({
                     onClick={toggleFocusSize}
                     title={isCompactFocus ? 'Nagy, teljes képernyős fókusz nézet' : 'Kompakt, kis ablakos fókusz nézet'}
                   >
-                    {isCompactFocus ? '⛶ Nagy' : '🗗 Kicsi'}
+                    {isCompactFocus ? <><IconMaximize size={14} /> Nagy</> : <><IconMinimize size={14} /> Kicsi</>}
                   </button>
                 )}
                 <button type="button" className="game-focus-close" onClick={closeFocus}>
-                  ✕ Kilépés
+                  <IconX size={14} /> Kilépés
                 </button>
               </div>
             </div>
@@ -423,7 +404,7 @@ export default function SnakeGame({
                     {d.label} ({d.ptsPerApple}p)
                   </button>
                 ))}
-                {(championTier || xmasUnlocked) && (
+                {championTier && (
                   <>
                     <button
                       type="button"
@@ -432,26 +413,14 @@ export default function SnakeGame({
                     >
                       ⚡ Alap
                     </button>
-                    {xmasUnlocked && (
-                      <button
-                        type="button"
-                        className={skin === 'christmas' ? 'on' : ''}
-                        onClick={() => selectSkin(skin === 'christmas' ? 'neon' : 'christmas')}
-                        title="Adventi Karácsonyi Snake kinézet"
-                      >
-                        🎄 Karácsonyi
-                      </button>
-                    )}
-                    {championTier && (
-                      <button
-                        type="button"
-                        className={skin === 'champion' ? 'on champ-skin-btn' : 'champ-skin-btn'}
-                        onClick={() => selectSkin(skin === 'champion' ? 'neon' : 'champion')}
-                        title="Exkluzív arany Bajnok Snake kinézet"
-                      >
-                        👑 Bajnok skin
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className={skin === 'champion' ? 'on champ-skin-btn' : 'champ-skin-btn'}
+                      onClick={() => selectSkin(skin === 'champion' ? 'neon' : 'champion')}
+                      title="Exkluzív arany Bajnok Snake kinézet"
+                    >
+                      👑 Bajnok skin
+                    </button>
                   </>
                 )}
               </div>

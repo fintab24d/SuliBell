@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { IconEye, IconEyeOff, IconKey, IconLogOut, IconPencil, IconSave, IconShield, IconSwords, IconUser } from './components/Icons'
 import { rankProfileSuggestions, sanitizePinInput } from './lib/playerProfile'
 import { ACCOUNT_SYNC_EVENT, openQuickAdminModal } from './lib/accountSync'
 import { resend2faCode } from './lib/twoFactorClient'
@@ -278,9 +279,9 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
       aria-label="Központi játékosprofil"
     >
       <div className="panel-h">
-        <h2><span>👤</span> Játékosprofil</h2>
+        <h2><IconUser size={16} /> Játékosprofil</h2>
         <span className={`badge ${valid && hasPin ? 'ok' : 'warn'}`}>
-          {valid && hasPin ? (hasSession ? '🔒 PIN + Felhő' : '🔒 PIN védve') : valid ? 'PIN hiányzik' : 'Nincs név'}
+          {valid && hasPin ? (hasSession ? 'PIN + Felhő' : 'PIN védve') : valid ? 'PIN hiányzik' : 'Nincs név'}
         </span>
       </div>
 
@@ -323,7 +324,7 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
                   openQuickAdminModal()
                 }}
               >
-                {isAdmin ? '🛡️ Admin menü' : '⚔️ Moderátor menü'}
+                {isAdmin ? <><IconShield size={14} /> Admin menü</> : <><IconSwords size={14} /> Moderátor menü</>}
               </button>
             )}
             {canTestLab && (
@@ -379,7 +380,7 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
                 window.setTimeout(() => inputRef.current?.focus(), 60)
               }}
             >
-              ✏️ Módosítás
+              <IconPencil size={14} /> Módosítás
             </button>
             <button
               type="button"
@@ -393,7 +394,7 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
                 setMode('edit')
               }}
             >
-              🚪 Kilépés
+              <IconLogOut size={14} /> Kilépés
             </button>
           </div>
         </div>
@@ -448,7 +449,7 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
                   title={showPin ? 'PIN elrejtése' : 'PIN mutatása'}
                   aria-label={showPin ? 'PIN elrejtése' : 'PIN mutatása'}
                 >
-                  {showPin ? '🙈' : '👁️'}
+                  {showPin ? <IconEyeOff size={15} /> : <IconEye size={15} />}
                 </button>
               </div>
             )}
@@ -490,7 +491,7 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
             </button>
           </div>
           {twofaMsg && <p className="profile-ok" role="status">{twofaMsg}</p>}
-          {saveError && <p className="profile-err" role="alert">⚠️ {saveError}</p>}
+          {saveError && <p className="profile-err" role="alert">{saveError}</p>}
         </form>
       ) : mode === 'login' ? (
         <form className="profile-form" onSubmit={submitLogin}>
@@ -581,7 +582,7 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
                 title={showPin ? 'PIN elrejtése' : 'PIN mutatása'}
                 aria-label={showPin ? 'PIN elrejtése' : 'PIN mutatása'}
               >
-                {showPin ? '🙈' : '👁️'}
+                {showPin ? <IconEyeOff size={15} /> : <IconEye size={15} />}
               </button>
             </div>
             <button type="submit" className="cta" disabled={saving || !draft.trim() || (pin.length !== 4 && pin.length !== 6)}>
@@ -617,7 +618,7 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
               🆘 Elfelejtettem a PIN-kódot → Jelzés az adminnak
             </button>
           </div>
-          {saveError && <p className="profile-err" role="alert">⚠️ {saveError}</p>}
+          {saveError && <p className="profile-err" role="alert">{saveError}</p>}
         </form>
       ) : mode === 'forgot' ? (
         <form className="profile-form" onSubmit={submitForgotPin}>
@@ -740,10 +741,10 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
         <form className="profile-form" onSubmit={submitSave}>
           <p className="profile-desc">
             {force6
-              ? '🔐 Admin, Fejlesztő, Moderátor, Tesztelő és Tulajdonos ranghoz pontosan 6 számjegyű PIN-kód kötelező!'
+              ? 'Admin, Fejlesztő, Moderátor, Tesztelő és Tulajdonos ranghoz pontosan 6 számjegyű PIN-kód szükséges.'
               : valid && hasPin
                 ? 'Itt módosíthatod a neved vagy adhatsz meg új 4 jegyű PIN-kódot (hagyd üresen a PIN-t, ha marad a régi).'
-                : 'Add meg egyszer az osztályod, neved és egy 4 jegyű PIN-kódot! Így bármilyen másik gépen vagy telefonon vissza tudsz lépni a profilodba.'}
+                : 'Add meg egyszer az osztályod, neved és egy 4 jegyű PIN-kódot, így bármilyen másik gépen vagy telefonon vissza tudsz lépni.'}
           </p>
           <div className="profile-row">
             <input
@@ -783,7 +784,7 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
                 title={showPin ? 'PIN elrejtése' : 'PIN mutatása'}
                 aria-label={showPin ? 'PIN elrejtése' : 'PIN mutatása'}
               >
-                {showPin ? '🙈' : '👁️'}
+                {showPin ? <IconEyeOff size={15} /> : <IconEye size={15} />}
               </button>
             </div>
             <button
@@ -791,7 +792,7 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
               className="cta"
               disabled={saving || !draft.trim() || ((pinRequired || force6) && pin.length !== reqLen && !(valid && hasPin && !needsPinUpgrade && pin.length === 0))}
             >
-              {saving ? '⏳…' : '💾 Mentés'}
+              {saving ? 'Mentés…' : <><IconSave size={14} /> Mentés</>}
             </button>
             {valid && hasPin && !modal && (
               <button
@@ -822,11 +823,11 @@ export const PlayerProfileCard = memo(function PlayerProfileCard({ schoolId, com
                   window.setTimeout(() => inputRef.current?.focus(), 60)
                 }}
               >
-                🔑 Már van profilom másik gépen → Belépés PIN-nel
+                <IconKey size={14} /> Már van profilom másik gépen — Belépés PIN-nel
               </button>
             </div>
           )}
-          {saveError && <p className="profile-err" role="alert">⚠️ {saveError}</p>}
+          {saveError && <p className="profile-err" role="alert">{saveError}</p>}
         </form>
         )
       })()}

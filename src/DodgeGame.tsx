@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as PE } from 'react'
+import { IconMaximize, IconMinimize, IconX } from './components/Icons'
 import { ACCOUNT_SYNC_EVENT, recordBestScore } from './lib/accountSync'
 import { calcDodgePoints } from './lib/arenaScore'
 import { computeSleepDelayMs, isPotatoActive, POTATO_MAX_FPS, resolveCanvasDpr, shouldRenderFrame } from './lib/perfFrame'
@@ -818,8 +819,8 @@ export default function DodgeGame({
               title={isCompactFocus ? 'Húzd a fejlécet az ablak mozgatásához' : undefined}
             >
               <div className="game-focus-title">
-                <span>🌀 Neon Kitérő</span>
-                <small className="game-focus-pill">⚡ Fókusz mód • háttér-animációk szünetelve</small>
+                <span>🌀 Kitérő</span>
+                <small className="game-focus-pill">Fókusz mód • háttér-animációk szünetelve</small>
               </div>
               <div className="game-focus-actions">
                 {canToggleSize && (
@@ -829,11 +830,11 @@ export default function DodgeGame({
                     onClick={toggleFocusSize}
                     title={isCompactFocus ? 'Nagy, teljes képernyős fókusz nézet' : 'Kompakt, kis ablakos fókusz nézet'}
                   >
-                    {isCompactFocus ? '⛶ Nagy' : '🗗 Kicsi'}
+                    {isCompactFocus ? <><IconMaximize size={14} /> Nagy</> : <><IconMinimize size={14} /> Kicsi</>}
                   </button>
                 )}
                 <button type="button" className="game-focus-close" onClick={closeFocus}>
-                  ✕ Kilépés
+                  <IconX size={14} /> Kilépés
                 </button>
               </div>
             </div>

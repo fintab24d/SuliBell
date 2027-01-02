@@ -1,4 +1,5 @@
 import { memo, useState, type FormEvent } from 'react'
+import { IconBug, IconLightbulb, IconMessage } from './components/Icons'
 import { DISCORD_INVITE_URL, submitFeedbackToDiscord } from './lib/discord'
 import { checkProfanity } from './lib/moderation'
 
@@ -47,11 +48,11 @@ export default memo(function FeedbackPanel() {
     const cleanBy = by.trim()
 
     if (cleanTitle.length < 3) {
-      setStatus({ ok: false, text: 'Adj meg legalább 3 karakteres rövid címet!' })
+      setStatus({ ok: false, text: 'Adj meg legalább 3 karakteres rövid címet.' })
       return
     }
     if (cleanDetails.length < 5) {
-      setStatus({ ok: false, text: 'Írj legalább pár szót a részletekről (min. 5 karakter)!' })
+      setStatus({ ok: false, text: 'Írj legalább pár szót a részletekről (min. 5 karakter).' })
       return
     }
 
@@ -61,7 +62,7 @@ export default memo(function FeedbackPanel() {
     if (!profTitle.clean || !profDetails.clean || !profBy.clean) {
       setStatus({
         ok: false,
-        text: 'Kérjük, fogalmazz iskolabarát, kulturált stílusban!',
+        text: 'Kérjük, fogalmazz kulturált stílusban.',
       })
       return
     }
@@ -71,7 +72,7 @@ export default memo(function FeedbackPanel() {
       const leftSec = Math.ceil((COOLDOWN_MS - elapsed) / 1000)
       setStatus({
         ok: false,
-        text: `Várj még ${leftSec} másodpercet a következő beküldés előtt!`,
+        text: `Várj még ${leftSec} másodpercet a következő beküldés előtt.`,
       })
       return
     }
@@ -92,33 +93,33 @@ export default memo(function FeedbackPanel() {
         ok: true,
         text:
           mode === 'bug'
-            ? '✅ Köszi! A hibajelentésed megérkezett a Discord #🐛-hibajelentés szobába.'
-            : '✅ Köszi! Az ötleted megérkezett a Discord #💡-ötletek-javaslatok szobába.',
+            ? 'Köszi, a hibajelentésed megérkezett a Discord hibajelentés szobába.'
+            : 'Köszi, az ötleted megérkezett a Discord ötletek szobába.',
       })
       setTitle('')
       setDetails('')
       setMode(null)
     } else {
-      setStatus({ ok: false, text: res.error || 'A küldés nem sikerült. Próbáld meg Discordon!' })
+      setStatus({ ok: false, text: res.error || 'A küldés nem sikerült. Próbáld meg Discordon.' })
     }
   }
 
   return (
     <section className="panel feedback-panel">
-      <div className="tag">💬 Hibajelentés &amp; Ötletek</div>
+      <div className="tag">Hibajelentés és ötletek</div>
 
       <p className="feedback-desc">
         Találtál egy hibát az oldalon, vagy van egy jó ötleted a SuliBellhez? Írd meg{' '}
-        <b>közvetlenül itt</b> az űrlapon (azonnal továbbítjuk a fejlesztőknek), vagy csatlakozz a{' '}
-        <b>Discord szerverre</b>, ahol meg is beszélhetjük és szavazhatsz mások ötleteire!
+        <b>közvetlenül itt</b> az űrlapon, vagy csatlakozz a{' '}
+        <b>Discord szerverre</b>, ahol meg is beszélhetjük.
       </p>
 
       <div className="feedback-channels">
         <span>
-          🐛 Hibajelentés: <code>#🐛-hibajelentés</code>
+          Hibajelentés: <code>#hibajelentes</code>
         </span>
         <span>
-          💡 Ötletek: <code>#💡-ötletek-javaslatok</code>
+          Ötletek: <code>#otletek-javaslatok</code>
         </span>
       </div>
 
@@ -129,7 +130,7 @@ export default memo(function FeedbackPanel() {
           onClick={() => toggleMode('bug')}
           aria-expanded={mode === 'bug'}
         >
-          🐛 Hiba bejelentése
+          <IconBug size={15} /> Hiba bejelentése
         </button>
         <button
           type="button"
@@ -137,7 +138,7 @@ export default memo(function FeedbackPanel() {
           onClick={() => toggleMode('idea')}
           aria-expanded={mode === 'idea'}
         >
-          💡 Ötlet írása
+          <IconLightbulb size={15} /> Ötlet írása
         </button>
         <a
           href={DISCORD_INVITE_URL}
@@ -145,7 +146,7 @@ export default memo(function FeedbackPanel() {
           rel="noopener noreferrer"
           className="btn feedback-discord-btn"
         >
-          💬 Discord megnyitása
+          <IconMessage size={15} /> Discord megnyitása
         </a>
       </div>
 

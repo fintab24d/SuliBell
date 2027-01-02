@@ -1,4 +1,5 @@
 import { memo, useState } from 'react'
+import { IconLightbulb, IconRotate } from './components/Icons'
 
 const QUOTES: [string, string][] = [
   ['Nem az a fontos, hogy milyen lassan haladsz, hanem hogy ne állj meg.', 'Konfuciusz'],
@@ -60,14 +61,14 @@ export default memo(function Daily({ day }: { day: string }) {
     <section className="panel daily">
       <div className="daily-head">
         <div className="tag">A nap gondolata</div>
-        <button type="button" className="daily-next" onClick={() => setOffset(o => o + 1)} title="Másikat kérek">↻</button>
+        <button type="button" className="daily-next" onClick={() => setOffset(o => o + 1)} title="Másik gondolat" aria-label="Következő gondolat"><IconRotate size={14} /></button>
       </div>
       <blockquote className="daily-quote">
         <p>„{q[0]}”</p>
         <cite>— {q[1]}</cite>
       </blockquote>
       <div className="daily-fact">
-        <span className="daily-ico" aria-hidden="true">💡</span>
+        <span className="daily-ico" aria-hidden="true"><IconLightbulb size={16} /></span>
         <div>
           <b>Tudtad?</b>
           <p>{f}</p>

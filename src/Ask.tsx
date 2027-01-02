@@ -192,7 +192,7 @@ const Ask = memo(function Ask({
     <>
       {introWave && !open && (
         <div className="hex-greet" role="status" onClick={toggleOpen}>
-          Szia! Hex Cica vagyok 🔔
+          Szia, Hex Cica vagyok
         </div>
       )}
 
@@ -200,10 +200,14 @@ const Ask = memo(function Ask({
         className={`askfab hex-fab hex-fab-${activeMood}`}
         onClick={toggleOpen}
         aria-expanded={open}
+        title="Hex Cica — SuliBell asszisztens"
         aria-label={open ? 'Hex Cica bezárása' : 'Hex Cica megnyitása'}
       >
-        <HexCica mood={activeMood} size={78} paused={open} className="hex-fab-svg" />
-        <span className="hex-fab-txt">{open ? '✕' : 'Hex Cica'}</span>
+        {open ? (
+          <span className="hex-fab-txt" aria-hidden="true">✕</span>
+        ) : (
+          <HexCica mood={activeMood} size={46} paused={open} className="hex-fab-svg" />
+        )}
       </button>
 
       {open && (

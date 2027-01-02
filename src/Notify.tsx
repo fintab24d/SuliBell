@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { IconBell, IconBellOff } from './components/Icons'
 import { supabase } from './lib/supabase'
 
 const KEY: string = import.meta.env.VITE_VAPID_PUBLIC_KEY ?? ''
@@ -38,7 +39,10 @@ export default function NotifyButton({ schoolId }: { schoolId?: string }) {
     } catch { setNote('Nem sikerült bekapcsolni az értesítést.') } finally { setBusy(false) }
   }
   return <>
-    <button aria-pressed={on} className={on ? 'on' : ''} disabled={busy} onClick={toggle}>{on ? '🔔 Értesítések: be' : '🔔 Értesítések'}</button>
+    <button aria-pressed={on} className={on ? 'on' : ''} disabled={busy} onClick={toggle}>
+      {on ? <IconBell size={16} /> : <IconBellOff size={16} />}
+      <span>{on ? 'Értesítések bekapcsolva' : 'Értesítések'}</span>
+    </button>
     {note && <span className="pill">{note}</span>}
   </>
 }

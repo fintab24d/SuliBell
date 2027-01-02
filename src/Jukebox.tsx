@@ -1257,7 +1257,7 @@ export default memo(function Jukebox({
     return (
       <section className="panel jukebox-tv">
         <div className="tag" style={{ marginBottom: 4 }}>
-          🎵 Szüneti Zenegép — Következő számok
+          Szüneti zenegép — következő számok
         </div>
         <ol className="jb-list tv-jb">
           {top3.map((s, i) => (
@@ -1293,15 +1293,15 @@ export default memo(function Jukebox({
         <div className="jb-head">
           <div>
             <div className="tag" style={{ marginBottom: 4 }}>
-              🎵 Szüneti Zenegép
+              Szüneti zenegép
             </div>
             <p className="meta" style={{ margin: 0 }}>
-              Hétvégén a zenebeküldés és a szüneti lejátszás szünetel — hétfőn az első szünettel újra indul!
+              Hétvégén a zenebeküldés és a szüneti lejátszás szünetel — hétfőn az első szünettel újra indul.
             </p>
           </div>
         </div>
         <div className="jb-empty">
-          <span>🛌 Pihenj egyet hétvégén! Tanítási napokon újra vár a kívánságlista.</span>
+          <span>Pihenj egyet hétvégén. Tanítási napokon újra vár a kívánságlista.</span>
         </div>
       </section>
     )
@@ -1312,10 +1312,10 @@ export default memo(function Jukebox({
       <div className="jb-head">
         <div>
           <div className="tag" style={{ marginBottom: 4 }}>
-            🎵 Szüneti Zenegép &amp; SuliRádió
+            Szüneti zenegép és SuliRádió
           </div>
           <p className="meta" style={{ margin: 0 }}>
-            {`A beküldött zenék érkezési sorrendben szólnak reggel 07:40-től, a szünetekben és tanítás után 15:30-ig! Ha épp nincs kívánság, automatikusan a 📻 SuliRádió szól — válassz a listából${canCustomYouTube ? ' vagy küldj be egy YouTube-linket' : ''}, vagy írj a Discord ${musicRoom} szobába!`}
+            {`A beküldött zenék érkezési sorrendben szólnak reggel 07:40-től, a szünetekben és tanítás után 15:30-ig. Ha épp nincs kívánság, automatikusan a SuliRádió szól — válassz a listából${canCustomYouTube ? ' vagy küldj be egy YouTube-linket' : ''}, vagy írj a Discord ${musicRoom} szobába.`}
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>

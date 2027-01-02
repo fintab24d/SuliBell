@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { IconLock, IconMaximize, IconPlay, IconRotate, IconUser } from './components/Icons'
 import { supabase } from './lib/supabase'
 import { fxSound } from './lib/sound'
 import { voterId } from './lib/voter'
@@ -1022,7 +1023,7 @@ export default memo(function Arena({
     const top4 = visibleBoard.slice(0, 4)
     return (
       <section className="panel arena-tv">
-        <div className="tag" style={{ marginBottom: 6 }}>🏆 Szüneti Aréna — Napi Toplista</div>
+        <div className="tag" style={{ marginBottom: 6 }}>Szüneti aréna — napi toplista</div>
         {top4.length > 0 && (
           <ol className="arena-lb">
             {top4.map((b, i) => (
@@ -1059,7 +1060,7 @@ export default memo(function Arena({
   return (
     <section className="panel arena">
       <div className="arena-head">
-        <div className="tag" style={{ margin: 0 }}>🎮 Szüneti Mini-Aréna &amp; Napi Toplista</div>
+        <div className="tag" style={{ margin: 0 }}>Szüneti Mini-Aréna és napi toplista</div>
         {inLesson && (
           <button
             type="button"
@@ -1240,16 +1241,16 @@ export default memo(function Arena({
                             <p>Kapd el a felvillanó ⚡ (+{rCfg.basePts}) és ⭐ (+{rCfg.goldPts}) csempéket, de kerüld a 💣 bombát!</p>
                             {!profile.valid && (
                               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, margin: '4px 0' }}>
-                                <p style={{ color: '#ffb02e', fontSize: '0.85rem', margin: 0 }}>
-                                  🔒 {profile.validationError || 'Add meg a neved a Játékosprofil kártyán a játék indításához!'}
+                                <p className="inline-lock-note" style={{ fontSize: '0.85rem', margin: 0 }}>
+                                  <IconLock size={13} /> {profile.validationError || 'Add meg a neved a Játékosprofil kártyán a játék indításához.'}
                                 </p>
                                 <button type="button" className="profile-chip-cta" onClick={() => focusPlayerProfile()}>
-                                  👤 Név megadása
+                                  <IconUser size={14} /> Név megadása
                                 </button>
                               </div>
                             )}
                             {reflexAllowance.statusHint && (
-                              <p style={{ color: reflexAllowance.locked ? '#facc15' : '#4ade80', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
+                              <p style={{ color: reflexAllowance.locked ? '#facc15' : '#4ade80', fontSize: '0.85rem', margin: '4px 0', fontWeight: 500 }}>
                                 {reflexAllowance.statusHint}
                               </p>
                             )}
@@ -1258,14 +1259,14 @@ export default memo(function Arena({
                                 {reflexAllowance.locked
                                   ? reflexAllowance.lockButtonLabel
                                   : !tv && !reflexFocus
-                                    ? '⛶ Megnyitás Fókusz módban'
+                                    ? <><IconMaximize size={15} /> Megnyitás fókusz módban</>
                                     : rState === 'over'
                                       ? reflexAllowance.left !== null && reflexAllowance.maxPlays !== null
-                                        ? `🔄 Újra próbálom (még ${reflexAllowance.left}/${reflexAllowance.maxPlays})`
-                                        : '🔄 Újra próbálom'
+                                        ? <><IconRotate size={15} /> Újra próbálom (még {reflexAllowance.left}/{reflexAllowance.maxPlays})</>
+                                        : <><IconRotate size={15} /> Újra próbálom</>
                                       : reflexAllowance.left !== null && reflexAllowance.maxPlays !== null
-                                        ? `⚡ Játék indítása (20 mp • ${reflexAllowance.left}/${reflexAllowance.maxPlays})`
-                                        : '⚡ Játék indítása (20 mp)'}
+                                        ? <><IconPlay size={15} /> Játék indítása (20 mp • {reflexAllowance.left}/{reflexAllowance.maxPlays})</>
+                                        : <><IconPlay size={15} /> Játék indítása (20 mp)</>}
                               </button>
                               {!tv && reflexFocus && (
                                 <button type="button" className="game-exit-btn" onClick={closeReflexFocus}>
@@ -1369,16 +1370,16 @@ export default memo(function Arena({
                             <p>Mindenki ugyanazt a napi feladatsort kapja! Helyes válasz: <b>+{qCfg.bonusSec} mp</b>, hibás válasz: <b>−{qCfg.penSec} mp</b>.</p>
                             {!profile.valid && (
                               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, margin: '4px 0' }}>
-                                <p style={{ color: '#ffb02e', fontSize: '0.85rem', margin: 0 }}>
-                                  🔒 {profile.validationError || 'Add meg a neved a Játékosprofil kártyán a kvíz indításához!'}
+                                <p className="inline-lock-note" style={{ fontSize: '0.85rem', margin: 0 }}>
+                                  <IconLock size={13} /> {profile.validationError || 'Add meg a neved a Játékosprofil kártyán a kvíz indításához.'}
                                 </p>
                                 <button type="button" className="profile-chip-cta" onClick={() => focusPlayerProfile()}>
-                                  👤 Név megadása
+                                  <IconUser size={14} /> Név megadása
                                 </button>
                               </div>
                             )}
                             {quizAllowance.statusHint && (
-                              <p style={{ color: quizAllowance.locked ? '#facc15' : '#4ade80', fontSize: '0.85rem', margin: '4px 0', fontWeight: 600 }}>
+                              <p style={{ color: quizAllowance.locked ? '#facc15' : '#4ade80', fontSize: '0.85rem', margin: '4px 0', fontWeight: 500 }}>
                                 {quizAllowance.statusHint}
                               </p>
                             )}
@@ -1387,11 +1388,11 @@ export default memo(function Arena({
                                 {quizAllowance.locked
                                   ? quizAllowance.lockButtonLabel
                                   : !tv && !quizFocus
-                                    ? '⛶ Kvíz megnyitása Fókusz módban'
+                                    ? <><IconMaximize size={15} /> Kvíz megnyitása fókusz módban</>
                                     : qState === 'over'
                                       ? quizAllowance.left !== null && quizAllowance.maxPlays !== null
-                                        ? `🔄 Újra próbálom (még ${quizAllowance.left}/${quizAllowance.maxPlays})`
-                                        : '🔄 Újra próbálom'
+                                        ? <><IconRotate size={15} /> Újra próbálom (még {quizAllowance.left}/{quizAllowance.maxPlays})</>
+                                        : <><IconRotate size={15} /> Újra próbálom</>
                                       : quizAllowance.left !== null && quizAllowance.maxPlays !== null
                                         ? `🧠 Kvíz indítása (${qCfg.startSec} mp • ${quizAllowance.left}/${quizAllowance.maxPlays})`
                                         : `🧠 Kvíz indítása (${qCfg.startSec} mp)`}
@@ -1501,8 +1502,8 @@ export default memo(function Arena({
 
             <div className="champ-box">
               <div className="champ-head">
-                <div className="tag" style={{ margin: 0 }}>👑 Heti &amp; Havi Nagy Győztesek</div>
-                <small className="champ-sub">Minden napi #1 helyezés ({dodgeEnabled ? 'Reflex, Kvíz, Snake, Kitérő' : 'Reflex, Kvíz, Snake'}) 1 győzelmet ér!</small>
+                <div className="tag" style={{ margin: 0 }}>Heti és havi győztesek</div>
+                <small className="champ-sub">Minden napi #1 helyezés ({dodgeEnabled ? 'Reflex, Kvíz, Snake, Kitérő' : 'Reflex, Kvíz, Snake'}) 1 győzelmet ér.</small>
               </div>
 
               {myTier && (

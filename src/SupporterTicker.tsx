@@ -1,4 +1,5 @@
 import { memo, useEffect, useState } from 'react'
+import { IconCrown } from './components/Icons'
 import type { Supporter } from './lib/vip'
 
 export type VipModalTab = 'vip' | 'supporters'
@@ -43,7 +44,7 @@ export const SupporterTicker = memo(function SupporterTicker({ supporters, onOpe
   const inner = (
     <div className={`sup-ticker-inner${fading ? ' is-fading' : ''}`}>
       <span className="sup-ticker-badge" aria-hidden="true">
-        {cur.is_top_tier ? '👑' : '💚'}
+        {cur.is_top_tier ? <IconCrown size={14} /> : <span className="sup-ticker-dot" />}
       </span>
       <span className="sup-ticker-who">
         <b>{cur.name}</b>
